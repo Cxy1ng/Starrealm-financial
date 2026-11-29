@@ -1,71 +1,117 @@
-# 星界 (Star Realm) — 智能个人财务管理平台
+# 星界 (Star Realm)
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
-[![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.x-6DB33F.svg)](https://spring.io/projects/spring-boot)
-[![Vue](https://img.shields.io/badge/Vue-3.x-4FC08D.svg)](https://vuejs.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3.5-6DB33F.svg)](https://spring.io/projects/spring-boot)
+[![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D.svg)](https://vuejs.org/)
 
-**星界 (Star Realm)** 是一款融合 **DeepSeek 大语言模型智能账单诊断**、**多维 ECharts 可视化收支看板**、**多阶充能目标存钱计划** 与 **实时外汇换算** 的全栈个人财务管理平台。
+基于 Spring Boot 3.3.5 与 Vue 3.5 开发的个人收支记账与账单分析 Web 应用。
 
----
+## 主要功能
 
-## ✨ 核心特性
+- **收支记账与多渠道导入**
+  - 支持日常收支录入、多条件检索及 Excel 导出。
+  - 支持微信支付、支付宝、银行卡流水、PayPal 对账单的四步向导导入：后端读取 `category-rules.json` 规则匹配分类，并结合交易单号与滑动窗口指纹（微信/支付宝/银行卡 120 秒、PayPal 24 小时）跳过疑似重复入账。
+- **统计看板与汇率换算**
+  - 展示账户累计指标、分类预算进度条，以及基于 ECharts 的收支分类分布环形图；页面字号切换时看板文字与容器联动缩放。
+  - 侧边栏提供常见货币换算（需管理员在「网站公共配置」填入 `finexly_api_key`）。
+- **存钱计划与记账日记**
+  - 支持创建阶段性存钱目标与明细存入记录，进度条随充能阶梯动态变化。
+  - 内置富文本记账日记；单篇删除日记或用户主动注销账户时，同步清理正文内上传的图片附件。
+- **DeepSeek 账单分析**
+  - 用户在个人中心配置自己的 DeepSeek API Key 后开启；密钥在后端以 AES 加密落盘，详情接口仅返回是否已配置的状态，不回传密钥内容。
+  - 支持流式对话、会话历史保存，以及 24 小时敏感词与违规次数监测（触发后按 4 档时长阶梯限制调用）。
+- **角色权限与界面设置**
+  - 划分普通用户、管理员、超级管理员三级权限；初始密码账号未修改密码前受后端拦截器限制，仅放行改密与登出相关接口。
+  - 支持「7 天内自动登录」（168 小时 JWT 与 Cookie 同步）与普通会话模式；内置极客蓝、青翠绿、紫罗兰、蛋黄琥珀 4 套主题色、深浅色切换及全屏开屏与登录/登出双向转场。
 
-- **🎨 五套主题配色「随心配」与明暗聚光灯切换**：内置内联自适应矢量 SVG Logo，支持极客蓝、青翠绿、星云紫、珊瑚橙、琥珀金 5 套主题色及 View Transitions 聚光灯明暗动画。
-- **🤖 DeepSeek 智能财务顾问**：
-  - 采用 **用户自备专属 API Key 模式**（个人中心 AES 密文存储），无需运营方承担公用 Token 算力成本，隐私安全可控。
-  - 支持 SSE 流式平滑打字机输出、Markdown 表格与代码块一键复制、饼图悬浮景深预览。
-  - 对话历史与活跃会话支持 **云端数据库 + 本地双轨持久化**。
-  - 内置前后端多层安全护栏（**AES-128 密文封装**规避云端关键词扫描，运行时内存同步解密）与 24 小时违规监测，支持阶梯式 AI 对话限制（24小时 / 3天 / 1个月 / 永久）及管理员端统一审核解除/降级。
-- **⚡ 目标存钱计划（五阶进阶充能进度条）**：支持 0%~5X+ 顺时针旋转流光倍率徽章，到期自动锁定归档。
-- **🖼️ 交互式头像裁剪与镜面光环**：支持滚轮缩放、拖拽预览的正方形头像裁剪器，内置镜面高光光环动效与角色身份徽章体系。
-- **🔒 全链路隐私与凭证安全**：
-  - API Key 采用 AES-128 对称加密落盘，前端全链路脱敏。
-  - 内部账号（新管理员/新普通用户）创建生成初始凭证并支持带提示的一键复制，首次登录强制改密闭环，具备**后端拦截器级防 F12 绕过硬防护**与退出登录操作。
-  - 支持 7 天免签登录 + 后端 `HttpOnly` Cookie 双轨鉴权、主题偏好 Cookie 跨会话记忆及协议版本号绑定 Cookie。
+## 技术栈
 
----
+- **后端 (`springboot/`)**：Java 21、Spring Boot 3.3.5、MyBatis 3.0.3、PageHelper 1.4.7、MySQL 8、Spring WebFlux、Hutool 5.8.35、Apache POI 5.3.0、`java-jwt` 4.3.0
+- **前端 (`vue/`)**：Vue 3.5、Vite 6.2、Vue Router 4.5、Element Plus 2.14、ECharts 5.6、`@vueuse/core`、`@vueuse/motion`、`markdown-it`、`@wangeditor/editor`
 
-## 🛠️ 技术栈
+## 目录结构
 
-- **后端 (`springboot/`)**：Spring Boot 3 + MyBatis + PageHelper + MySQL 8 + `java-jwt` + Hutool + Apache POI
-- **前端 (`vue/`)**：Vue 3 (Composition API) + Vite + Vue Router 4 + Element Plus + `@vueuse/motion` + ECharts 5 + `markdown-it`
+```text
+PersonalFiPlat/
+├── springboot/     # Spring Boot 后端源码、Mapper 与账单分类规则库 (rules/)
+├── vue/            # Vue 3 前端源码、组件、工具逻辑与单元测试 (tests/)
+├── sql/            # MySQL 建表脚本与分类记忆扩展建表脚本
+├── docs/           # 首页界面设计评审归档文档
+└── LICENSE         # Apache 2.0 开源协议
+```
 
----
+## 本地运行
 
-## 🚀 快速启动指南
+### 前置环境
+
+- JDK 21、Maven 3.9+
+- MySQL 8.0+
+- Node.js 20+（含 `npm`）
 
 ### 1. 初始化数据库
-1. 创建 MySQL 数据库 `personal_fi_plat`（字符集 `utf8mb4`）。
-2. 导入初始化脚本：`sql/personal_fi_plat.sql`。
 
-### 2. 配置后端环境变量或私有配置
-后端支持通过系统环境变量或 `springboot/src/main/resources/application-local.yml`（已被 `.gitignore` 忽略，不会上传至 Git）配置私有参数：
+1. 创建 MySQL 数据库 `personal_fi_plat`（建议字符集 `utf8mb4`）。
+2. 导入基础建表与演示数据脚本：[sql/personal_fi_plat.sql](./sql/personal_fi_plat.sql)。
+3. 可选脚本：[sql/update_category_rules.sql](./sql/update_category_rules.sql) 为后续个人习惯与全局共识分类预留的建表结构，当前版本后端尚未读写这两张表。
 
-| 环境变量名 | 说明 | 默认值 |
+### 2. 配置后端参数
+
+可通过环境变量或私有文件 `springboot/src/main/resources/application-local.yml`（已被 `.gitignore` 忽略，不会入库）覆盖默认配置：
+
+| 参数 / 环境变量 | 说明 | 默认值 |
 | :--- | :--- | :--- |
 | `SERVER_PORT` | 后端服务端口 | `8080` |
 | `MYSQL_URL` | MySQL JDBC 连接串 | `jdbc:mysql://localhost:3306/personal_fi_plat?...` |
 | `MYSQL_USERNAME` | 数据库用户名 | `root` |
 | `MYSQL_PASSWORD` | 数据库密码 | `root` |
-| `STAR_REALM_AES_KEY` | API Key 落盘加密 16 位密钥 | 默认开发密钥 |
+| `ip`（`application.yml` 配置项） | 拼接上传文件访问地址的主机名 | `localhost` |
 
-启动后端：
+- **关于 `STAR_REALM_AES_KEY`**：`ApiKeyCryptoUtil` 与预置护栏解密工具 `GuardrailCryptoUtil` 当前共用该环境变量，若未在源码中重新加密生成护栏正则或解耦两者密钥，切勿直接改写该环境变量，否则 `DeepseekController` 初始化解密护栏规则时将失败并阻止后端启动。
+
+### 3. 启动后端
+
 ```bash
 cd springboot
 mvn spring-boot:run
 ```
 
-### 3. 启动前端
+### 4. 启动前端与登录说明
+
 ```bash
 cd vue
 npm install
 npm run dev
 ```
 
----
+启动后访问 `http://localhost:5173`。默认对接 `8080` 端口上的本地后端（除 [vue/src/utils/request.js](./vue/src/utils/request.js) 外，文件上传、Excel 导出及 DeepSeek 流式请求在部分页面视图中直接指向 `localhost:8080` 或 `127.0.0.1:8080`，如修改后端端口需同步调整对应视图代码）。
 
-## 📄 开源协议 (License)
+初始化脚本内置了以下可登录账号（预设资源路径若缺少本地 `files/` 上传目录可能裂图，重新上传即可）：
 
-本项目基于 **[Apache License 2.0](./LICENSE)** 开源协议发布。
+- **超级管理员**：`admin` / `superadmin`（需在登录页切换身份为「系统管理员」；管理员账号不支持前端自助注册）
+- **普通用户演示账号**：`Zirconium` / `12345`（也可点击注册创建新账号；若使用预设初始密码 `123456` 的测试账号登录，需按弹窗提示修改为强密码后使用）
+- **实时汇率功能**：需先以管理员身份登录，在「网站公共配置」页面填入 `finexly_api_key`。
 
-Copyright © 2026 **Star Realm Team**. All rights reserved.
+### 5. 构建与测试
+
+请在仓库根目录分别进入前后端目录执行（避免在同一终端连续相对路径跳转）：
+
+**前端测试与构建**（`vue/` 目录）：
+
+```bash
+node --test
+npm run build
+```
+
+**后端测试**（`springboot/` 目录）：
+
+```bash
+mvn test
+```
+
+> `SpringbootApplicationTests` 需连接本地已初始化的 MySQL，`ChannelBillParserTest` 依赖本地 `temp-examples/` 对账单样本；无数据库与样本环境时，可使用 Maven `-Dtest` 参数单独运行纯单测 `TokenUtilsTest`、`BillCategoryClassifierTest` 与 `BillDeduplicationEngineTest`。
+
+## 开源协议
+
+本项目基于 [Apache License 2.0](./LICENSE) 开源协议发布。
+
+Copyright © 2026 Star Realm Team
