@@ -234,13 +234,15 @@ import { ElMessage } from "element-plus";
 import { Plus, MagicStick, Bell, Wallet, TrendCharts, Histogram } from "@element-plus/icons-vue";
 import { useDark, useTransition } from '@vueuse/core';
 import * as echarts from "echarts";
-import { getStoredLoginUser, updateStoredLoginUser, clearLoginSession } from "@/utils/auth.js";
+import { getStoredLoginUser, updateStoredLoginUser } from "@/utils/auth.js";
+import { useAuthTransition } from "@/composables/useAuthTransition.js";
 import { getChartFontScale } from "@/utils/theme.js";
 // Validator rules for password validation
 import { validatePasswordRule } from "@/utils/validator.js";
 
 const router = useRouter();
 const isDark = useDark();
+const { logoutWithSplash } = useAuthTransition();
 
 // 时段问候语与公历+星期+农历日期生成
 const greetingWord = computed(() => {
@@ -329,9 +331,7 @@ const forcePwdRules = {
 };
 
 const handleForcePwdLogout = () => {
-  clearLoginSession();
-  request.post("/logout").catch(() => {});
-  router.replace("/login");
+  logoutWithSplash();
 };
 
 const checkNeedChangePwd = () => {
@@ -362,12 +362,14 @@ const handleForcePwdSubmit = () => {
     request.put('/password', payload).then(res => {
       submittingForcePwd.value = false;
       if (res.code === 200) {
-        ElMessage.success("初始密码重置成功，请使用新密码重新登录！");
         forcePwdVisible.value = false;
-        // 密码重置后立即强制退出登录并跳转至登录页
-        clearLoginSession();
-        request.post("/logout").catch(() => {});
-        router.replace("/login");
+        // 密码重置后立即以向心收束转场安全退出并跳转至登录页
+        logoutWithSplash({
+          hint: "初始密码已重置，正在返回安全登录…",
+          onAfterReveal: () => {
+            ElMessage.success("初始密码重置成功，请使用新密码重新登录！");
+          }
+        });
       } else {
         ElMessage.error(res.msg || "修改失败，请检查原密码是否正确");
       }

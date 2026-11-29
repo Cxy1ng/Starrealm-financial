@@ -13,8 +13,127 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+      (function () {
+        var readCookie = function (name) {
+          if (!document.cookie) return null;
+          var key = encodeURIComponent(name) + '=';
+          var parts = document.cookie.split(';');
+          for (var i = 0; i < parts.length; i++) {
+            var item = parts[i].trim();
+            if (item.indexOf(key) === 0) {
+              try {
+                return decodeURIComponent(item.slice(key.length));
+              } catch (e) {
+                return item.slice(key.length);
+              }
+            }
+          }
+          return null;
+        };
+
+        var palettes = {
+          blue:   { rgb: '22, 119, 255',  darkBg: '#060a14', lightBg: '#e2edff' },
+          teal:   { rgb: '13, 148, 136',  darkBg: '#040e0d', lightBg: '#dcf2ee' },
+          violet: { rgb: '124, 58, 237',  darkBg: '#0b0715', lightBg: '#e9e0ff' },
+          amber:  { rgb: '217, 119, 6',   darkBg: '#100b04', lightBg: '#faeccf' }
+        };
+
+        var darkCookie = readCookie('sr_dark_mode');
+        var storedScheme = null;
+        try {
+          storedScheme = localStorage.getItem('vueuse-color-scheme');
+        } catch (e) {}
+
+        var isDark = false;
+        if (darkCookie === '1') {
+          isDark = true;
+        } else if (darkCookie === '0') {
+          isDark = false;
+        } else if (storedScheme === 'dark') {
+          isDark = true;
+        } else if (storedScheme === 'light') {
+          isDark = false;
+        } else if (window.matchMedia) {
+          isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        }
+
+        if (darkCookie !== null && !storedScheme) {
+          try {
+            localStorage.setItem('vueuse-color-scheme', isDark ? 'dark' : 'light');
+          } catch (e) {}
+        }
+
+        var themeKey = readCookie('sr_theme_palette');
+        if (!themeKey) {
+          try {
+            themeKey = localStorage.getItem('dsh_accent_theme');
+          } catch (e) {}
+        }
+        var palette = palettes[themeKey] || palettes.blue;
+        var bg = isDark ? palette.darkBg : palette.lightBg;
+        var text = isDark ? '#f8fafc' : '#0f172a';
+        var reducedMotion = window.matchMedia
+          ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          : false;
+
+        var root = document.documentElement;
+        root.classList.toggle('dark', isDark);
+        root.classList.add('sr-preboot-active');
+        if (reducedMotion) {
+          root.classList.add('sr-reduced-motion');
+        }
+
+        // 同步注入首屏预热样式（避免 Vite 6 HTML <style> proxy 在 Windows 大小写盘符下报错）
+        // 仅在 sr-preboot-active 存活期间为 html 兜底底色，接管撤除后恢复 html 透明以免遮挡登录页负 z-index 视频层
+        var preStyle = document.createElement('style');
+        preStyle.id = 'sr-preboot-style';
+        preStyle.textContent =
+          'html.sr-preboot-active{background-color:' + bg + '}' +
+          '#sr-preboot-splash{position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;color:' + text + ';background:radial-gradient(circle at 50% 48%,rgba(' + palette.rgb + ',0.16),transparent 56%),' + bg + ';pointer-events:auto;user-select:none}' +
+          '.sr-preboot-stage{width:148px;height:148px;display:flex;align-items:center;justify-content:center}' +
+          '.sr-preboot-planet{transform-origin:100px 100px;animation:srPrebootPlanetIn 0.45s cubic-bezier(0.22,1,0.36,1) both}' +
+          'html.sr-reduced-motion .sr-preboot-planet{animation:none}' +
+          '@keyframes srPrebootPlanetIn{0%{opacity:0;transform:scale(0.84)}100%{opacity:1;transform:scale(1)}}' +
+          '.sr-preboot-ph-title{margin-top:14px;font-size:21px;line-height:1.4;opacity:0}' +
+          '.sr-preboot-ph-sub{margin-top:4px;font-size:10px;line-height:1.4;opacity:0}' +
+          '.sr-preboot-ph-hint{margin-top:22px;font-size:12px;line-height:1.5;opacity:0}';
+        document.head.appendChild(preStyle);
+
+        window.__SR_BOOT_META__ = {
+          startTs: typeof performance !== 'undefined' ? performance.now() : Date.now(),
+          reducedMotion: reducedMotion
+        };
+      })();
+    </script>
   </head>
   <body>
+    <div id="sr-preboot-splash" aria-hidden="true">
+      <div class="sr-preboot-stage">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="108" height="108">
+          <g class="sr-preboot-planet">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              d="M 83 6 L 94 6 L 94 25.5 L 100 22 L 106 25.5 L 106 6 L 117 6 L 117 30 L 166 58 L 166 142 L 117 170 L 117 194 L 106 194 L 106 174.5 L 100 178 L 94 174.5 L 94 194 L 83 194 L 83 170 L 34 142 L 34 58 L 83 30 Z M 100 50 L 138 72 L 138 128 L 100 150 L 62 128 L 62 72 Z"
+            />
+          </g>
+        </svg>
+      </div>
+      <div class="sr-preboot-ph-title">星界</div>
+      <div class="sr-preboot-ph-sub">STAR REALM</div>
+      <div class="sr-preboot-ph-hint">正在唤醒星界工作台…</div>
+    </div>
+    <script>
+      // 极端异常时安全兜底移除预热遮罩，避免永久阻断页面交互
+      setTimeout(function () {
+        document.documentElement.classList.remove('sr-preboot-active');
+        var el = document.getElementById('sr-preboot-splash');
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+        var st = document.getElementById('sr-preboot-style');
+        if (st && st.parentNode) st.parentNode.removeChild(st);
+      }, 6500);
+    </script>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

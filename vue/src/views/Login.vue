@@ -11,8 +11,6 @@
         preload="auto"
         disablePictureInPicture
         controlsList="nodownload"
-        @ended="handleVideoLoop"
-        @timeupdate="handleVideoTimeUpdate"
     ></video>
     <div class="bg-overlay"></div>
     <ParticleBackground :isDark="isDark" :particleCount="55" />
@@ -188,12 +186,15 @@ import {
   readRememberedAccountFromCookie
 } from "@/utils/cookie.js";
 import { saveLoginUser } from "@/utils/auth.js";
+import { playRouteTransition } from "@/composables/useSplashTransition.js";
+import { useLoopingVideo } from "@/composables/useLoopingVideo.js";
 import loginBgVideoUrl from "@/assets/loginbg1080.mp4";
 
 const router = useRouter();
 const loading = ref(false);
 const formRef = ref();
 const bgVideoRef = ref(null);
+useLoopingVideo(bgVideoRef);
 const isDark = useDark();
 const { presets, activeThemeKey, applyThemePalette, activeFontSize, applyGlobalFontSize } = useThemePalette();
 
@@ -214,37 +215,12 @@ const handleAgreeLegal = () => {
   legalDialogVisible.value = false;
 };
 
-const ensureVideoLooping = () => {
-  const v = bgVideoRef.value;
-  if (!v) return;
-  v.muted = true;
-  v.loop = true;
-  if (v.paused) {
-    v.play().catch(() => {});
-  }
-};
 
-const handleVideoLoop = (e) => {
-  const v = e?.target || bgVideoRef.value;
-  if (!v) return;
-  v.currentTime = 0;
-  v.play().catch(() => {});
-};
-
-const handleVideoTimeUpdate = (e) => {
-  const v = e?.target || bgVideoRef.value;
-  if (!v || !v.duration) return;
-  if (v.duration - v.currentTime <= 0.12) {
-    v.currentTime = 0;
-    v.play().catch(() => {});
-  }
-};
 
 onMounted(() => {
   data.form.perm = '1';
   applyThemePalette(activeThemeKey.value, isDark.value);
   applyGlobalFontSize(activeFontSize.value);
-  ensureVideoLooping();
 });
 
 const runSpotlightTransition = (event, stateMutator) => {
@@ -304,9 +280,18 @@ const login = () => {
       }).then(res => {
         loading.value = false;
         if (res.code === 200) {
-          saveLoginUser(res.data, rememberMe.value, data.form.perm);
-          ElMessage.success('登录成功，欢迎回来！');
-          router.push('/main/home');
+          playRouteTransition(
+            'login',
+            async () => {
+              saveLoginUser(res.data, rememberMe.value, data.form.perm);
+              await router.push('/main/home');
+            },
+            {
+              onAfterReveal: () => {
+                ElMessage.success('登录成功，欢迎回来！');
+              }
+            }
+          );
         } else {
           ElMessage.error(res.msg);
         }
@@ -320,6 +305,7 @@ const login = () => {
 
 <style scoped>
 .auth-container {
+  isolation: isolate;
   position: relative;
   height: 100vh;
   width: 100vw;
@@ -336,14 +322,17 @@ const login = () => {
   width: 100%;
   height: 100%;
   z-index: -2;
+  transform: translateZ(0) scale(1.02);
+  filter: blur(3px);
+  will-change: transform;
 }
 
 .bg-overlay {
   position: fixed;
   inset: 0;
   background: radial-gradient(circle at 20% 50%, rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.78));
-  backdrop-filter: blur(4px);
   z-index: -1;
+  pointer-events: none;
 }
 
 .auth-shell {

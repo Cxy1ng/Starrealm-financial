@@ -537,12 +537,14 @@ import defaultAvatar from "@/assets/avatar.jpg";
 import { useThemePalette } from "@/utils/theme.js";
 
 import { validatePasswordRule, validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
-import { getStoredLoginUser, updateStoredLoginUser, clearLoginSession } from "@/utils/auth.js";
+import { getStoredLoginUser, updateStoredLoginUser } from "@/utils/auth.js";
+import { useAuthTransition } from "@/composables/useAuthTransition.js";
 
 const route = useRoute();
 const router = useRouter();
 const emit = defineEmits(["updateUser"]);
 const { fontSizePresets, activeFontSize: currentFontSize, applyGlobalFontSize } = useThemePalette();
+const { logoutWithSplash } = useAuthTransition();
 
 const handleFontSizeChange = (val) => {
   applyGlobalFontSize(val);
@@ -807,10 +809,14 @@ const submitDeleteAccount = async () => {
     });
     submittingDeleteAccount.value = false;
     if (res.code === 200) {
-      ElMessage.success('账户已成功注销，关联数据与图片已清除');
       deleteAccountDialogVisible.value = false;
-      clearLoginSession();
-      router.replace('/login');
+      logoutWithSplash({
+        notifyBackend: false,
+        hint: '账户注销完成，正在退回安全登录…',
+        onAfterReveal: () => {
+          ElMessage.success('账户已成功注销，关联数据与图片已清除');
+        }
+      });
     } else {
       ElMessage.error(res.msg || '注销失败，请核对密码是否正确');
     }
@@ -871,11 +877,13 @@ const submitPwdChange = () => {
       .put("/password", payload)
       .then((res) => {
         if (res.code === 200) {
-          ElMessage.success("密码修改成功，请重新登录");
           pwdDialogVisible.value = false;
-          clearLoginSession();
-          request.post('/logout').catch(() => {});
-          router.replace('/login');
+          logoutWithSplash({
+            hint: "密码已更新，正在安全退出会话…",
+            onAfterReveal: () => {
+              ElMessage.success("密码修改成功，请重新登录");
+            }
+          });
         } else {
           ElMessage.error(res.msg || "密码修改失败");
         }

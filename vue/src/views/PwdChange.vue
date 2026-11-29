@@ -29,13 +29,13 @@
 <script setup>
 import { ElMessage } from "element-plus";
 import { ref, reactive } from "vue";
-import { useRouter } from "vue-router";
 import request from "@/utils/request.js";
 import {ArrowRight} from "@element-plus/icons-vue";
 import { validatePasswordRule } from "@/utils/validator.js";
-import { getStoredLoginUser, clearLoginSession } from "@/utils/auth.js";
+import { getStoredLoginUser } from "@/utils/auth.js";
+import { useAuthTransition } from "@/composables/useAuthTransition.js";
 
-const router = useRouter();
+const { logoutWithSplash } = useAuthTransition();
 
 const validatePass = (rule, value, callback) => {
   if (!value) {
@@ -74,10 +74,12 @@ const updatePwd = () => {
     if (valid) {
       request.put('/password', data.form).then(res => {
         if (res.code === 200) {
-          ElMessage.success('密码修改成功，请重新登录')
-          clearLoginSession()
-          request.post('/logout').catch(() => {})
-          router.replace('/login')
+          logoutWithSplash({
+            hint: '密码已更新，正在安全退出会话…',
+            onAfterReveal: () => {
+              ElMessage.success('密码修改成功，请重新登录')
+            }
+          })
         } else {
           ElMessage.error(res.msg)
         }

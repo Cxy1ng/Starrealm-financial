@@ -4,7 +4,25 @@
       <component :is="Component" />
     </Transition>
   </RouterView>
+  <GlobalSplashOverlay />
 </template>
+
+<script setup>
+import { useDark } from '@vueuse/core'
+import { useRouter } from 'vue-router'
+import GlobalSplashOverlay from '@/components/GlobalSplashOverlay.vue'
+import { useThemePalette } from '@/utils/theme.js'
+import { useSplashTransition } from '@/composables/useSplashTransition.js'
+
+const isDark = useDark()
+const router = useRouter()
+const { activeThemeKey, applyThemePalette } = useThemePalette()
+const { startBootTransition } = useSplashTransition()
+
+// 根组件第一时间注入主题 CSS 变量并启动首屏方案五护航动效
+applyThemePalette(activeThemeKey.value, isDark.value)
+startBootTransition(router.isReady())
+</script>
 
 <style>
 html, body {

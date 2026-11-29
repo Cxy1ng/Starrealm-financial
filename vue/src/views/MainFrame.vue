@@ -269,7 +269,8 @@ import Exchange from "@/views/Exchange.vue";
 import ParticleBackground from "@/components/ParticleBackground.vue";
 import avatarFallback from "@/assets/avatar.jpg";
 import { useThemePalette } from "@/utils/theme.js";
-import { getStoredLoginUser, clearLoginSession } from "@/utils/auth.js";
+import { getStoredLoginUser } from "@/utils/auth.js";
+import { useAuthTransition } from "@/composables/useAuthTransition.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -278,6 +279,7 @@ const isCollapsed = ref(false);
 const showExchangeDrawer = ref(false);
 
 const { presets, activeThemeKey, applyThemePalette } = useThemePalette();
+const { logoutWithSplash } = useAuthTransition();
 
 const data = reactive({
   user: getStoredLoginUser()
@@ -346,9 +348,7 @@ const toggleRightAside = () => {
 };
 
 const logout = () => {
-  clearLoginSession();
-  request.post("/logout").catch(() => {});
-  router.replace("/login");
+  logoutWithSplash();
 };
 
 const updateUser = () => {

@@ -11,8 +11,6 @@
         preload="auto"
         disablePictureInPicture
         controlsList="nodownload"
-        @ended="handleVideoLoop"
-        @timeupdate="handleVideoTimeUpdate"
     ></video>
     <div class="bg-overlay"></div>
     <ParticleBackground :isDark="isDark" :particleCount="55" />
@@ -156,6 +154,7 @@ import ParticleBackground from "@/components/ParticleBackground.vue";
 import LegalAgreementDialog from "@/components/LegalAgreementDialog.vue";
 import ContactSupportPopover from "@/components/ContactSupportPopover.vue";
 import { useThemePalette } from "@/utils/theme.js";
+import { useLoopingVideo } from "@/composables/useLoopingVideo.js";
 import { hasAgreedLegalTerms, setAgreedLegalTerms } from "@/utils/cookie.js";
 import { validatePasswordRule, validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
 import loginBgVideoUrl from "@/assets/loginbg1080.mp4";
@@ -164,6 +163,7 @@ const router = useRouter();
 const loading = ref(false);
 const formRef = ref();
 const bgVideoRef = ref(null);
+useLoopingVideo(bgVideoRef);
 const isDark = useDark();
 const { presets, activeThemeKey, applyThemePalette, activeFontSize, applyGlobalFontSize } = useThemePalette();
 
@@ -182,36 +182,11 @@ const handleAgreeLegal = () => {
   legalDialogVisible.value = false;
 };
 
-const ensureVideoLooping = () => {
-  const v = bgVideoRef.value;
-  if (!v) return;
-  v.muted = true;
-  v.loop = true;
-  if (v.paused) {
-    v.play().catch(() => {});
-  }
-};
 
-const handleVideoLoop = (e) => {
-  const v = e?.target || bgVideoRef.value;
-  if (!v) return;
-  v.currentTime = 0;
-  v.play().catch(() => {});
-};
-
-const handleVideoTimeUpdate = (e) => {
-  const v = e?.target || bgVideoRef.value;
-  if (!v || !v.duration) return;
-  if (v.duration - v.currentTime <= 0.12) {
-    v.currentTime = 0;
-    v.play().catch(() => {});
-  }
-};
 
 onMounted(() => {
   applyThemePalette(activeThemeKey.value, isDark.value);
   applyGlobalFontSize(activeFontSize.value);
-  ensureVideoLooping();
 });
 
 const runSpotlightTransition = (event, stateMutator) => {
@@ -293,6 +268,7 @@ const register = () => {
 
 <style scoped>
 .auth-container {
+  isolation: isolate;
   position: relative;
   height: 100vh;
   width: 100vw;
@@ -309,14 +285,17 @@ const register = () => {
   width: 100%;
   height: 100%;
   z-index: -2;
+  transform: translateZ(0) scale(1.02);
+  filter: blur(3px);
+  will-change: transform;
 }
 
 .bg-overlay {
   position: fixed;
   inset: 0;
   background: radial-gradient(circle at 20% 50%, rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.78));
-  backdrop-filter: blur(4px);
   z-index: -1;
+  pointer-events: none;
 }
 
 .auth-shell {

@@ -10,7 +10,7 @@ export const THEME_PRESETS = [
     darkPrimary: '#2f6feb',
     darkPrimaryHover: '#388bfd',
     secondary: '#06b6d4',
-    rgb: '22, 119, 255',
+    rgb: '22, 119, 255', secondaryRgb: '6, 182, 212',
     darkParticleRgb: '125, 211, 252', // 暗色下更清透亮眼的冰蓝色粒子
     lightParticleRgb: '22, 119, 255',
     lightBg: '#eaf2ff',
@@ -39,7 +39,7 @@ export const THEME_PRESETS = [
     darkPrimary: '#0f766e',
     darkPrimaryHover: '#14b8a6',
     secondary: '#10b981',
-    rgb: '13, 148, 136',
+    rgb: '13, 148, 136', secondaryRgb: '16, 185, 129',
     darkParticleRgb: '94, 234, 212', // 暗色下明亮薄荷青粒子
     lightParticleRgb: '13, 148, 136',
     lightBg: '#e6f7f4',
@@ -68,7 +68,7 @@ export const THEME_PRESETS = [
     darkPrimary: '#6d28d9',
     darkPrimaryHover: '#8b5cf6',
     secondary: '#ec4899',
-    rgb: '124, 58, 237',
+    rgb: '124, 58, 237', secondaryRgb: '236, 72, 153',
     darkParticleRgb: '196, 181, 253', // 暗色下星云亮紫罗兰粒子
     lightParticleRgb: '124, 58, 237',
     lightBg: '#f1ebff',
@@ -97,7 +97,7 @@ export const THEME_PRESETS = [
     darkPrimary: '#b45309',
     darkPrimaryHover: '#f59e0b',
     secondary: '#eab308',
-    rgb: '217, 119, 6',
+    rgb: '217, 119, 6', secondaryRgb: '234, 179, 8',
     darkParticleRgb: '253, 224, 71', // 暗色下明亮温暖蛋黄色粒子
     lightParticleRgb: '217, 119, 6',
     lightBg: '#fdf4e3',
@@ -122,7 +122,7 @@ export const THEME_PRESETS = [
 
 const cookiePrefs = readThemePreferencesFromCookie()
 const savedKey = cookiePrefs.themeKey || (typeof localStorage !== 'undefined' ? (localStorage.getItem('dsh_accent_theme') || 'blue') : 'blue')
-const activeThemeKey = ref(THEME_PRESETS.some(t => t.key === savedKey) ? savedKey : 'blue')
+const activeThemeKey = ref(THEME_PRESETS.some(t => t.key === savedKey) ? savedKey : 'blue'); if (typeof window !== 'undefined' && cookiePrefs.isDark !== null && !localStorage.getItem('vueuse-color-scheme')) { localStorage.setItem('vueuse-color-scheme', cookiePrefs.isDark ? 'dark' : 'light'); } export function resolveThemePreset(themeKey = activeThemeKey.value) { return THEME_PRESETS.find(t => t.key === themeKey) || THEME_PRESETS[0]; }
 
 function mixHex(hex1, hex2, weight) {
   const d2h = (d) => d.toString(16).padStart(2, '0')
