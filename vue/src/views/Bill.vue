@@ -5,40 +5,136 @@
       <div class="control-filter-row">
         <div class="filter-inputs-grid">
           <el-input
-              v-model="data.type"
-              class="search-input"
-              placeholder="账单类型（支出/收入）"
+              v-model="data.keyword"
+              class="filter-keyword-input"
+              placeholder="搜索商户、说明、金额、备注..."
               clearable
               :prefix-icon="Search"
-              @keyup.enter="load"
+              @keyup.enter="handleSearch"
+              @clear="handleSearch"
           />
-          <el-input
-              v-model="data.category"
-              class="search-input"
-              placeholder="输入账单分类查询"
-              clearable
-              :prefix-icon="Search"
-              @keyup.enter="load"
-          />
-          <el-date-picker
-              class="search-date"
-              format="YYYY/MM/DD"
-              value-format="YYYY-MM-DD"
-              v-model="data.start"
-              placeholder="查询开始日期"
-          />
-          <el-date-picker
-              class="search-date"
-              format="YYYY/MM/DD"
-              value-format="YYYY-MM-DD"
-              v-model="data.end"
-              placeholder="查询结束日期"
-              :disabled-date="disabledDate"
-              :shortcuts="shortcuts"
-          />
+
+          <el-popover
+              v-model:visible="categoryPopoverVisible"
+              placement="bottom-start"
+              :width="350"
+              trigger="click"
+              popper-class="bill-category-popover"
+              @show="ensureCategoriesLoaded"
+          >
+            <template #reference>
+              <button
+                  type="button"
+                  class="category-filter-trigger"
+                  :class="{ 'is-open': categoryPopoverVisible, 'has-value': Boolean(data.category) }"
+              >
+                <span class="trigger-main">
+                  <template v-if="data.category">
+                    <span class="cat-pill trigger-cat-pill" :class="getCategoryClass(data.category)">
+                      {{ data.category }}
+                    </span>
+                    <span v-if="data.type" class="trigger-type-tag">{{ data.type }}</span>
+                  </template>
+                  <span v-else class="trigger-placeholder">全部分类</span>
+                </span>
+                <span class="trigger-suffix">
+                  <el-icon
+                      v-if="data.category"
+                      class="trigger-clear-icon"
+                      @click.stop="clearCategoryFilter"
+                  >
+                    <CircleClose />
+                  </el-icon>
+                  <el-icon class="trigger-arrow-icon" :class="{ 'is-rotated': categoryPopoverVisible }">
+                    <ArrowDown />
+                  </el-icon>
+                </span>
+              </button>
+            </template>
+
+            <div class="category-popover-panel">
+              <div class="category-popover-header">
+                <span class="popover-title">按收支选择分类</span>
+                <button
+                    v-if="data.category"
+                    type="button"
+                    class="popover-clear-btn"
+                    @click="clearCategoryFilter"
+                >
+                  全部
+                </button>
+              </div>
+              <div class="category-columns-grid">
+                <div class="category-col">
+                  <div class="category-col-heading is-expense">
+                    <span class="col-dot"></span>
+                    <span>支出</span>
+                  </div>
+                  <div class="category-pill-list">
+                    <button
+                        v-for="item in groupedCategories.expense"
+                        :key="`expense-${item.id ?? item.name}`"
+                        type="button"
+                        class="category-pill-btn"
+                        :class="{ 'is-selected': isCategorySelected(item) }"
+                        @click="selectCategoryFilter(item)"
+                    >
+                      <span class="cat-pill" :class="getCategoryClass(item.name)">{{ item.name }}</span>
+                    </button>
+                    <span v-if="!groupedCategories.expense.length" class="category-empty-tip">暂无支出分类</span>
+                  </div>
+                </div>
+                <div class="category-col is-income-col">
+                  <div class="category-col-heading is-income">
+                    <span class="col-dot"></span>
+                    <span>收入</span>
+                  </div>
+                  <div class="category-pill-list">
+                    <button
+                        v-for="item in groupedCategories.income"
+                        :key="`income-${item.id ?? item.name}`"
+                        type="button"
+                        class="category-pill-btn"
+                        :class="{ 'is-selected': isCategorySelected(item) }"
+                        @click="selectCategoryFilter(item)"
+                    >
+                      <span class="cat-pill" :class="getCategoryClass(item.name)">{{ item.name }}</span>
+                    </button>
+                    <span v-if="!groupedCategories.income.length" class="category-empty-tip">暂无收入分类</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </el-popover>
+
+          <div
+              ref="dateRangeWrapRef"
+              class="filter-daterange-wrap"
+              @mousedown.capture="handleDateMouseDownCapture"
+              @input.capture="handleDateInputCapture"
+              @focusout.capture="handleDateFocusOutCapture"
+              @keydown.enter.capture="handleDateEnterCapture"
+          >
+            <el-date-picker
+                v-model="data.dateRange"
+                type="daterange"
+                unlink-panels
+                range-separator="至"
+                start-placeholder="开始日期"
+                end-placeholder="结束日期"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                :shortcuts="dateShortcuts"
+                :disabled-date="disabledDate"
+                :editable="true"
+                clearable
+                popper-class="bill-daterange-popper"
+                @change="handleDateRangeChange"
+            />
+          </div>
         </div>
         <div class="filter-query-actions">
-          <el-button class="btn-action btn-toolbar-search" :icon="Search" @click="load">查询</el-button>
+          <el-button class="btn-action btn-toolbar-search" :icon="Search" @click="handleSearch">查询</el-button>
           <el-button class="btn-action btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         </div>
       </div>
@@ -313,16 +409,26 @@
 </template>
 
 <script setup>
-import { reactive, ref } from "vue";
-import { Delete, Edit, Search, Refresh, Plus, Download, Upload } from "@element-plus/icons-vue";
+import { computed, nextTick, onMounted, reactive, ref } from "vue";
+import { Delete, Edit, Search, Refresh, Plus, Download, Upload, ArrowDown, CircleClose } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { request } from "@/utils/request.js";
 import dayjs from "dayjs";
 import BillImportModal from "@/components/BillImportModal.vue";
 import { getStoredLoginUser } from "@/utils/auth.js";
+import {
+  buildBillQueryParams,
+  buildBillRangeShortcuts,
+  groupCategoriesByType,
+  isBillDateDisabled,
+  resolveDateChangeGuard,
+  validateBillDateRange,
+} from "@/utils/billFilter.js";
 
 const importModalVisible = ref(false);
 const layoutMode = ref('single'); // 'single' | 'double'
+const categoryPopoverVisible = ref(false);
+const dateRangeWrapRef = ref(null);
 
 const getMerchantDisplay = (row) => {
   if (!row) return { title: '-', sub: '', hasSub: false };
@@ -389,10 +495,11 @@ const data = reactive({
   form: {},
   name: null,
   tableData: [],
-  type: null,
-  category: null,
-  start: null,
-  end: null,
+  keyword: '',
+  type: '',
+  category: '',
+  dateRange: [],
+  allCategories: [],
   pageNum: 1,
   pageSize: 10,
   total: 0,
@@ -418,29 +525,189 @@ const data = reactive({
 });
 
 const formRef = ref();
+const groupedCategories = computed(() => groupCategoriesByType(data.allCategories));
+
+// 加载全部分类用于顶部双列筛选下拉菜单
+const fetchAllCategories = () => {
+  return request.get('/categories/all').then(res => {
+    data.allCategories = res.data || [];
+  }).catch(() => {});
+};
+
+const ensureCategoriesLoaded = () => {
+  if (!data.allCategories.length) {
+    fetchAllCategories();
+  }
+};
+
+const isCategorySelected = (item) => {
+  return Boolean(item) && data.category === item.name && data.type === item.type;
+};
+
+const selectCategoryFilter = (item) => {
+  if (!item) return;
+  data.category = item.name;
+  data.type = item.type || '';
+  categoryPopoverVisible.value = false;
+  handleSearch();
+};
+
+const clearCategoryFilter = () => {
+  data.category = '';
+  data.type = '';
+  categoryPopoverVisible.value = false;
+  handleSearch();
+};
+
+// 记录手输日期文本以捕获并提示非法输入或区间倒置
+let pendingRawDateInputs = null;
+let lastValidDateRange = [];
+let clearedByRangeIcon = false;
+let lastDateWarnMsg = '';
+let lastDateWarnAt = 0;
+
+const warnDateOnce = (message) => {
+  const now = Date.now();
+  if (message === lastDateWarnMsg && now - lastDateWarnAt < 400) return;
+  lastDateWarnMsg = message;
+  lastDateWarnAt = now;
+  ElMessage.warning(message);
+};
+
+const readDateDomInputs = () => {
+  const inputs = dateRangeWrapRef.value?.querySelectorAll('input');
+  if (!inputs || inputs.length < 2) return null;
+  return [inputs[0].value ?? '', inputs[1].value ?? ''];
+};
+
+const syncDateDomInputs = (rangePair) => {
+  nextTick(() => {
+    const inputs = dateRangeWrapRef.value?.querySelectorAll('input');
+    if (!inputs || inputs.length < 2) return;
+    const [startVal, endVal] = Array.isArray(rangePair) && rangePair.length === 2
+      ? rangePair
+      : ['', ''];
+    inputs[0].value = startVal;
+    inputs[1].value = endVal;
+  });
+};
+
+const handleDateMouseDownCapture = (event) => {
+  const target = event?.target;
+  clearedByRangeIcon = Boolean(target && typeof target.closest === 'function' && target.closest('.el-range__close-icon'));
+};
+
+const handleDateInputCapture = () => {
+  clearedByRangeIcon = false;
+  const vals = readDateDomInputs();
+  if (vals) {
+    pendingRawDateInputs = vals;
+  }
+};
+
+const handleDateFocusOutCapture = (event) => {
+  const nextTarget = event?.relatedTarget;
+  if (dateRangeWrapRef.value && nextTarget && dateRangeWrapRef.value.contains(nextTarget)) {
+    return;
+  }
+  if (!pendingRawDateInputs) return;
+  const result = validateBillDateRange({
+    rawStart: pendingRawDateInputs[0],
+    rawEnd: pendingRawDateInputs[1],
+  });
+  if (!result.valid) {
+    warnDateOnce(result.message);
+  } else {
+    pendingRawDateInputs = null;
+  }
+};
+
+const handleDateEnterCapture = () => {
+  const vals = readDateDomInputs();
+  if (vals) {
+    pendingRawDateInputs = vals;
+  }
+  handleSearch();
+};
+
+const getValidatedDateFilter = () => {
+  const rawCandidate = pendingRawDateInputs;
+  const result = rawCandidate
+    ? validateBillDateRange({ rawStart: rawCandidate[0], rawEnd: rawCandidate[1] })
+    : validateBillDateRange({ modelRange: data.dateRange });
+
+  if (!result.valid) {
+    warnDateOnce(result.message);
+    return null;
+  }
+  return result;
+};
+
+const handleDateRangeChange = (nextVal) => {
+  const guard = resolveDateChangeGuard({
+    pendingRaw: pendingRawDateInputs,
+    nextModelRange: nextVal,
+    lastValidRange: lastValidDateRange,
+    clearedByIcon: clearedByRangeIcon,
+  });
+  pendingRawDateInputs = null;
+  clearedByRangeIcon = false;
+
+  if (!guard.accepted) {
+    data.dateRange = guard.rollbackRange;
+    syncDateDomInputs(guard.rollbackRange);
+    warnDateOnce(guard.message);
+    return;
+  }
+
+  lastValidDateRange = [...guard.validRange];
+  handleSearch();
+};
 
 const load = () => {
+  const dateValidation = getValidatedDateFilter();
+  if (!dateValidation) return;
+
+  const filterParams = buildBillQueryParams({
+    keyword: data.keyword,
+    category: data.category,
+    type: data.type,
+    startTime: dateValidation.startTime,
+    endTime: dateValidation.endTime,
+  });
+
   request.get('/bills', {
     params: {
       pageNum: data.pageNum,
       pageSize: data.pageSize,
-      type: data.type,
-      category: data.category,
-      start: data.start,
-      end: data.end,
+      ...filterParams,
     }
   }).then(res => {
     data.tableData = res.data?.list || [];
     data.total = res.data?.total || 0;
   });
 };
+
+const handleSearch = () => {
+  data.pageNum = 1;
+  load();
+};
+
 load();
+onMounted(() => {
+  fetchAllCategories();
+});
 
 const reset = () => {
-  data.type = null;
-  data.category = null;
-  data.start = null;
-  data.end = null;
+  data.keyword = '';
+  data.type = '';
+  data.category = '';
+  data.dateRange = [];
+  lastValidDateRange = [];
+  pendingRawDateInputs = null;
+  clearedByRangeIcon = false;
+  syncDateDomInputs([]);
+  data.pageNum = 1;
   load();
 };
 
@@ -537,13 +804,23 @@ const delBatch = () => {
 };
 
 const exportData = () => {
-  let idsStr = data.ids.join(",");
-  let url = `http://localhost:8080/bills/export?ids=${idsStr}`;
-  let token = data.user.token;
-  if (token) {
-    url += `&token=${token}`;
+  const dateValidation = getValidatedDateFilter();
+  if (!dateValidation) return;
+
+  const searchParams = new URLSearchParams(
+    buildBillQueryParams({
+      keyword: data.keyword,
+      category: data.category,
+      type: data.type,
+      startTime: dateValidation.startTime,
+      endTime: dateValidation.endTime,
+      ids: data.ids.join(','),
+    })
+  );
+  if (data.user.token) {
+    searchParams.set('token', data.user.token);
   }
-  window.open(url);
+  window.open(`http://localhost:8080/bills/export?${searchParams.toString()}`);
 };
 
 const getCategoryList = () => {
@@ -559,28 +836,10 @@ const getCategoryList = () => {
   });
 };
 
-const shortcuts = [
-  { text: '今天', value: new Date() },
-  {
-    text: '昨天',
-    value: () => {
-      const date = new Date();
-      date.setTime(date.getTime() - 3600 * 1000 * 24);
-      return date;
-    },
-  },
-  {
-    text: '一周前',
-    value: () => {
-      const date = new Date();
-      date.setTime(date.getTime() - 3600 * 1000 * 24 * 7);
-      return date;
-    },
-  },
-];
+const dateShortcuts = buildBillRangeShortcuts();
 
 const disabledDate = (time) => {
-  return time.getTime() > Date.now();
+  return isBillDateDisabled(time);
 };
 
 const splitDateTime = (timeStr) => {
@@ -682,27 +941,48 @@ const getPaymentMiniSvg = (paymentText) => {
 
 .control-filter-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: calc(10px * var(--app-font-scale, 1));
   padding-bottom: calc(12px * var(--app-font-scale, 1));
   border-bottom: 1px solid var(--border-subtle, var(--table-divider, rgba(15, 23, 42, 0.06)));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.control-filter-row::-webkit-scrollbar {
+  display: none;
 }
 
 .filter-inputs-grid {
-  flex: 1 1 calc(660px * var(--app-font-scale, 1));
+  flex: 0 1 auto;
   min-width: 0;
-  display: grid;
-  grid-template-columns: 1.28fr 1.06fr 0.83fr 0.83fr;
-  gap: calc(10px * var(--app-font-scale, 1));
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: calc(8px * var(--app-font-scale, 1));
+}
+
+.filter-keyword-input {
+  flex: 0 1 calc(218px * var(--app-font-scale, 1));
+  width: calc(218px * var(--app-font-scale, 1));
+  min-width: calc(155px * var(--app-font-scale, 1));
+}
+
+.filter-daterange-wrap {
+  flex: 0 1 calc(248px * var(--app-font-scale, 1));
+  width: calc(248px * var(--app-font-scale, 1));
+  min-width: calc(206px * var(--app-font-scale, 1));
 }
 
 .filter-inputs-grid :deep(.el-input),
-.filter-inputs-grid :deep(.el-date-editor.el-input) {
+.filter-inputs-grid :deep(.el-date-editor.el-input),
+.filter-inputs-grid :deep(.el-date-editor.el-date-editor--daterange) {
   width: 100% !important;
   --el-date-editor-width: 100%;
-  min-width: 0;
+  --el-date-editor-daterange-width: 100%;
+  min-width: 0 !important;
 }
 
 .filter-inputs-grid :deep(.el-input:not(.el-input--small):not(.el-input--large) .el-input__wrapper),
@@ -711,46 +991,143 @@ const getPaymentMiniSvg = (paymentText) => {
   width: 100% !important;
   min-height: calc(36px * var(--app-font-scale, 1)) !important;
   height: calc(36px * var(--app-font-scale, 1)) !important;
-  padding: 0 calc(12px * var(--app-font-scale, 1)) !important;
+  padding: 0 calc(10px * var(--app-font-scale, 1)) !important;
   background-color: var(--bg-input, var(--el-fill-color-blank, #f8fafc)) !important;
   box-shadow: 0 0 0 1px var(--border-subtle, var(--table-border-color, rgba(15, 23, 42, 0.08))) inset !important;
   border-radius: 8px !important;
   transition: box-shadow 0.18s ease;
 }
 
+.filter-daterange-wrap :deep(.el-range-input) {
+  width: 41% !important;
+  min-width: 0;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  color: var(--text-main, #0f172a);
+}
+
+.filter-daterange-wrap :deep(.el-range-separator) {
+  flex: 0 0 auto;
+  padding: 0 3px;
+  font-size: calc(12px * var(--app-font-scale, 1));
+  color: var(--text-muted, #94a3b8);
+}
+
 .filter-inputs-grid :deep(.el-input__wrapper:hover),
 .filter-inputs-grid :deep(.el-select__wrapper:hover),
-.filter-inputs-grid :deep(.el-date-editor.el-input__wrapper:hover) {
+.filter-inputs-grid :deep(.el-date-editor.el-input__wrapper:hover),
+.category-filter-trigger:hover {
   box-shadow: 0 0 0 1px var(--border-strong, rgba(15, 23, 42, 0.14)) inset !important;
 }
 
 .filter-inputs-grid :deep(.el-input__wrapper.is-focus),
 .filter-inputs-grid :deep(.el-select__wrapper.is-focused),
-.filter-inputs-grid :deep(.el-date-editor.is-active) {
+.filter-inputs-grid :deep(.el-date-editor.is-active),
+.category-filter-trigger.is-open {
   box-shadow: 0 0 0 1px var(--theme-primary, #1677ff) inset !important;
+}
+
+.category-filter-trigger {
+  flex: 0 1 calc(172px * var(--app-font-scale, 1));
+  width: calc(172px * var(--app-font-scale, 1));
+  min-width: calc(138px * var(--app-font-scale, 1));
+  height: calc(36px * var(--app-font-scale, 1));
+  min-height: calc(36px * var(--app-font-scale, 1));
+  padding: 0 calc(10px * var(--app-font-scale, 1));
+  border: none;
+  border-radius: 8px;
+  background-color: var(--bg-input, var(--el-fill-color-blank, #f8fafc));
+  box-shadow: 0 0 0 1px var(--border-subtle, var(--table-border-color, rgba(15, 23, 42, 0.08))) inset;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  transition: box-shadow 0.18s ease;
+  color: var(--text-regular, #334155);
+  font-family: inherit;
+  text-align: left;
+  user-select: none;
+}
+
+.category-filter-trigger .trigger-main {
+  min-width: 0;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+}
+
+.category-filter-trigger .trigger-placeholder {
+  font-size: calc(13px * var(--app-font-scale, 1));
+  color: var(--el-text-color-placeholder, var(--text-muted, #94a3b8));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.category-filter-trigger .trigger-cat-pill {
+  padding: calc(1.5px * var(--app-font-scale, 1)) calc(7px * var(--app-font-scale, 1));
+  font-size: calc(12px * var(--app-font-scale, 1));
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.category-filter-trigger .trigger-type-tag {
+  font-size: calc(11px * var(--app-font-scale, 1));
+  color: var(--text-muted, #94a3b8);
+  flex-shrink: 0;
+}
+
+.category-filter-trigger .trigger-suffix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--text-muted, #94a3b8);
+}
+
+.category-filter-trigger .trigger-clear-icon {
+  font-size: 14px;
+  color: var(--text-muted, #94a3b8);
+  transition: color 0.15s ease;
+}
+
+.category-filter-trigger .trigger-clear-icon:hover {
+  color: var(--text-main, #0f172a);
+}
+
+.category-filter-trigger .trigger-arrow-icon {
+  font-size: 13px;
+  transition: transform 0.2s ease;
+}
+
+.category-filter-trigger .trigger-arrow-icon.is-rotated {
+  transform: rotate(180deg);
 }
 
 .filter-query-actions {
   display: flex;
   align-items: center;
-  gap: calc(10px * var(--app-font-scale, 1));
+  gap: calc(8px * var(--app-font-scale, 1));
   flex-shrink: 0;
-  margin-left: auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .control-toolbar-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: calc(10px * var(--app-font-scale, 1));
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-@media (max-width: 1120px) {
-  .filter-inputs-grid {
-    flex: 1 1 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.control-toolbar-row::-webkit-scrollbar {
+  display: none;
 }
 
 .kpi-strip {
@@ -782,15 +1159,19 @@ const getPaymentMiniSvg = (paymentText) => {
 .toolbar-left {
   display: flex;
   align-items: center;
-  gap: calc(10px * var(--app-font-scale, 1));
-  flex-wrap: wrap;
+  gap: calc(8px * var(--app-font-scale, 1));
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .toolbar-right {
   display: flex;
   align-items: center;
-  gap: calc(10px * var(--app-font-scale, 1));
-  flex-wrap: wrap;
+  gap: calc(8px * var(--app-font-scale, 1));
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  white-space: nowrap;
   margin-left: auto;
 }
 
@@ -799,7 +1180,7 @@ const getPaymentMiniSvg = (paymentText) => {
   border-radius: 8px !important;
   font-weight: 600 !important;
   font-size: calc(13.5px * var(--app-font-scale, 1)) !important;
-  padding: 0 calc(14px * var(--app-font-scale, 1)) !important;
+  padding: 0 calc(12px * var(--app-font-scale, 1)) !important;
   height: calc(36px * var(--app-font-scale, 1)) !important;
   min-height: calc(36px * var(--app-font-scale, 1)) !important;
   border-width: 1px !important;
@@ -809,6 +1190,8 @@ const getPaymentMiniSvg = (paymentText) => {
   margin: 0 !important;
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   gap: calc(5px * var(--app-font-scale, 1)) !important;
 }
 
@@ -861,8 +1244,9 @@ const getPaymentMiniSvg = (paymentText) => {
 
 .btn-toolbar-import {
   background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%) !important;
+  border-color: transparent !important;
   color: #ffffff !important;
-  box-shadow: 0 3px 10px -2px rgba(14, 165, 233, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  box-shadow: 0 3px 10px -2px rgba(14, 165, 233, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
 }
 
 .btn-toolbar-import:hover {
@@ -871,8 +1255,9 @@ const getPaymentMiniSvg = (paymentText) => {
 
 .btn-toolbar-export {
   background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%) !important;
+  border-color: transparent !important;
   color: #ffffff !important;
-  box-shadow: 0 3px 10px -2px rgba(99, 102, 241, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  box-shadow: 0 3px 10px -2px rgba(99, 102, 241, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
 }
 
 .btn-toolbar-export:hover {
@@ -1037,39 +1422,7 @@ html.dark .segmented-btn.is-active {
   color: var(--text-muted, #94a3b8);
 }
 
-/* 柔和色点分类徽标 */
-.cat-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: calc(2.5px * var(--app-font-scale, 1)) calc(8px * var(--app-font-scale, 1));
-  border-radius: 6px;
-  font-size: calc(12.5px * var(--app-font-scale, 1));
-  font-weight: 500;
-  line-height: 1.45;
-  white-space: nowrap;
-  border: 1px solid transparent;
-}
-
-.cat-pill.cat-food { background: rgba(249, 115, 22, 0.11); color: #fb923c; border-color: rgba(249, 115, 22, 0.2); }
-.cat-pill.cat-transport { background: rgba(14, 165, 233, 0.11); color: #38bdf8; border-color: rgba(14, 165, 233, 0.2); }
-.cat-pill.cat-shopping { background: rgba(236, 72, 153, 0.11); color: #f472b6; border-color: rgba(236, 72, 153, 0.2); }
-.cat-pill.cat-finance { background: rgba(16, 185, 129, 0.11); color: #34d399; border-color: rgba(16, 185, 129, 0.2); }
-.cat-pill.cat-health { background: rgba(244, 63, 94, 0.11); color: #fb7185; border-color: rgba(244, 63, 94, 0.2); }
-.cat-pill.cat-utility { background: rgba(99, 102, 241, 0.11); color: #818cf8; border-color: rgba(99, 102, 241, 0.2); }
-.cat-pill.cat-tech { background: rgba(6, 182, 212, 0.11); color: #22d3ee; border-color: rgba(6, 182, 212, 0.2); }
-.cat-pill.cat-transfer { background: rgba(168, 85, 247, 0.12); color: #c084fc; border-color: rgba(168, 85, 247, 0.24); }
-.cat-pill.cat-refund { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border-color: rgba(245, 158, 11, 0.24); }
-.cat-pill.tag-cat { background: rgba(148, 163, 184, 0.12); color: var(--text-regular, #334155); border-color: rgba(148, 163, 184, 0.2); }
-
-html:not(.dark) .cat-pill.cat-food { color: #ea580c; }
-html:not(.dark) .cat-pill.cat-transport { color: #0284c7; }
-html:not(.dark) .cat-pill.cat-shopping { color: #db2777; }
-html:not(.dark) .cat-pill.cat-finance { color: #059669; }
-html:not(.dark) .cat-pill.cat-health { color: #e11d48; }
-html:not(.dark) .cat-pill.cat-utility { color: #4f46e5; }
-html:not(.dark) .cat-pill.cat-tech { color: #0891b2; }
-html:not(.dark) .cat-pill.cat-transfer { color: #9333ea; }
-html:not(.dark) .cat-pill.cat-refund { color: #d97706; }
+/* 分类胶囊样式已提升至底部非 scoped 区块，与 Teleport 下拉菜单共享同一套色板 */
 
 /* 商户与商品说明容器 */
 .cell-merchant-product {
@@ -1401,5 +1754,201 @@ html.dark :deep(.el-pagination.is-background .el-pager li.is-active) {
 .empty-table-sub {
   font-size: calc(13px * var(--app-font-scale, 1));
   color: var(--text-sub, #64748b);
+}
+</style>
+
+<style>
+/* 表格与 Teleported 双列分类下拉菜单共享同一套分类胶囊色板 */
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: calc(2.5px * var(--app-font-scale, 1)) calc(8px * var(--app-font-scale, 1));
+  border-radius: 6px;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-food { background: rgba(249, 115, 22, 0.11); color: #fb923c; border-color: rgba(249, 115, 22, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-transport { background: rgba(14, 165, 233, 0.11); color: #38bdf8; border-color: rgba(14, 165, 233, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-shopping { background: rgba(236, 72, 153, 0.11); color: #f472b6; border-color: rgba(236, 72, 153, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-finance { background: rgba(16, 185, 129, 0.11); color: #34d399; border-color: rgba(16, 185, 129, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-health { background: rgba(244, 63, 94, 0.11); color: #fb7185; border-color: rgba(244, 63, 94, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-utility { background: rgba(99, 102, 241, 0.11); color: #818cf8; border-color: rgba(99, 102, 241, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-tech { background: rgba(6, 182, 212, 0.11); color: #22d3ee; border-color: rgba(6, 182, 212, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-transfer { background: rgba(168, 85, 247, 0.12); color: #c084fc; border-color: rgba(168, 85, 247, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-refund { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border-color: rgba(245, 158, 11, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.tag-cat { background: rgba(148, 163, 184, 0.12); color: var(--text-regular, #334155); border-color: rgba(148, 163, 184, 0.2); }
+
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-food { color: #ea580c; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-transport { color: #0284c7; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-shopping { color: #db2777; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-finance { color: #059669; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-health { color: #e11d48; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-utility { color: #4f46e5; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-tech { color: #0891b2; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-transfer { color: #9333ea; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-refund { color: #d97706; }
+
+/* 账单分类双列胶囊下拉弹窗（强制实底不透背景） */
+.el-popover.el-popper.bill-category-popover,
+.el-popper.is-light.bill-category-popover {
+  padding: 12px 14px !important;
+  border-radius: 12px !important;
+  --el-popover-bg-color: #ffffff !important;
+  --el-bg-color-overlay: #ffffff !important;
+  --el-fill-color-blank: #ffffff !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  z-index: 3000 !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 16px 38px -6px rgba(15, 23, 42, 0.2), 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+}
+
+.el-popper.bill-category-popover.el-zoom-in-top-enter-active,
+.el-popper.bill-category-popover.el-zoom-in-top-leave-active {
+  transition-duration: 0.08s !important;
+}
+
+.el-popper.bill-category-popover .el-popper__arrow::before {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.dark .el-popover.el-popper.bill-category-popover,
+html.dark .el-popper.is-light.bill-category-popover {
+  --el-popover-bg-color: #111b2e !important;
+  --el-bg-color-overlay: #111b2e !important;
+  --el-fill-color-blank: #111b2e !important;
+  background: #111b2e !important;
+  background-color: #111b2e !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.78) !important;
+}
+
+html.dark .el-popper.bill-category-popover .el-popper__arrow::before {
+  background: #111b2e !important;
+  background-color: #111b2e !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+
+.bill-category-popover .category-popover-panel {
+  background-color: #ffffff;
+  border-radius: 8px;
+}
+
+html.dark .bill-category-popover .category-popover-panel {
+  background-color: #111b2e;
+}
+
+.bill-category-popover .category-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 9px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.08));
+}
+
+.bill-category-popover .popover-title {
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  font-weight: 600;
+  color: var(--text-sub, #64748b);
+}
+
+.bill-category-popover .popover-clear-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: calc(12px * var(--app-font-scale, 1));
+  color: var(--theme-primary, #1677ff);
+  cursor: pointer;
+}
+
+.bill-category-popover .popover-clear-btn:hover {
+  background: rgba(var(--theme-rgb, 37, 99, 235), 0.1);
+}
+
+.bill-category-popover .category-columns-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bill-category-popover .category-col.is-income-col {
+  padding-left: 12px;
+  border-left: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.08));
+}
+
+.bill-category-popover .category-col-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(12px * var(--app-font-scale, 1));
+  font-weight: 600;
+  color: var(--text-regular, #334155);
+  margin-bottom: 8px;
+}
+
+.bill-category-popover .col-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.bill-category-popover .category-col-heading.is-expense .col-dot {
+  background: #f97316;
+}
+
+.bill-category-popover .category-col-heading.is-income .col-dot {
+  background: #10b981;
+}
+
+.bill-category-popover .category-pill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.bill-category-popover .category-pill-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 7px;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bill-category-popover .category-pill-btn:hover {
+  transform: translateY(-1px);
+}
+
+.bill-category-popover .category-pill-btn:hover .cat-pill {
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09);
+}
+
+.bill-category-popover .category-pill-btn.is-selected .cat-pill {
+  box-shadow: 0 0 0 1.5px var(--theme-primary, #1677ff);
+}
+
+.bill-category-popover .category-empty-tip {
+  font-size: 12px;
+  color: var(--text-muted, #94a3b8);
+}
+
+/* 双日历弹出框暗色头部与快捷键微调 */
+html.dark .bill-daterange-popper .el-picker-panel__icon-btn {
+  color: #cbd5e1;
+}
+
+html.dark .bill-daterange-popper .el-picker-panel__icon-btn:hover {
+  color: var(--theme-light, #60a5fa);
 }
 </style>

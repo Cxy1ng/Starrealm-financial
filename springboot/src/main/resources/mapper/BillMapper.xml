@@ -14,12 +14,40 @@
         left join user
         on bill.user_id = user.id
         <where>
-            <if test="category != null"> and bill.category like concat('%', #{category}, '%')</if>
-            <if test="type != null"> and bill.type = #{type}</if>
-            <if test="userName != null"> and user.username like concat('%', #{userName}, '%')</if>
+            <if test="category != null and category.trim() != ''">
+                <bind name="trimmedCategory" value="category.trim()" />
+                and bill.category = #{trimmedCategory}
+            </if>
+            <if test="type != null and type.trim() != ''">
+                <bind name="trimmedType" value="type.trim()" />
+                and bill.type = #{trimmedType}
+            </if>
+            <if test="userName != null and userName.trim() != ''"> and user.username like concat('%', #{userName}, '%')</if>
             <if test="userId != null"> and bill.user_id = #{userId}</if>
-            <if test="start != null"> and bill.time >= #{start}</if>
-            <if test="end != null"> and bill.time &lt;= #{end}</if>
+            <if test="start != null and start.trim() != ''">
+                <bind name="normalizedStart" value="start.trim().length() == 10 ? start.trim() + ' 00:00:00' : start.trim()" />
+                and bill.time >= #{normalizedStart}
+            </if>
+            <if test="end != null and end.trim() != ''">
+                <bind name="normalizedEnd" value="end.trim().length() == 10 ? end.trim() + ' 23:59:59' : end.trim()" />
+                and bill.time &lt;= #{normalizedEnd}
+            </if>
+            <if test="keyword != null and keyword.trim() != ''">
+                <bind name="kwPattern" value="'%' + keyword.trim() + '%'" />
+                and (
+                    bill.payee like #{kwPattern}
+                    or bill.detail like #{kwPattern}
+                    or bill.category like #{kwPattern}
+                    or bill.type like #{kwPattern}
+                    or bill.payment like #{kwPattern}
+                    or bill.status like #{kwPattern}
+                    or bill.comment like #{kwPattern}
+                    or CAST(bill.id AS CHAR) like #{kwPattern}
+                    or CAST(bill.amount AS CHAR) like #{kwPattern}
+                    or DATE_FORMAT(bill.time, '%Y-%m-%d %H:%i:%s') like #{kwPattern}
+                    or user.username like #{kwPattern}
+                )
+            </if>
             <if test="ids != null and ids != ''">
                 and bill.id in
                 <foreach collection="idsArr" open="(" close=")" separator="," item="id">

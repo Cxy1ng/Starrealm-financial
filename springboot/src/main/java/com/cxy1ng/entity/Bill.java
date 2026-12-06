@@ -22,6 +22,7 @@ public class Bill implements Serializable {
     private String userName;
     private String start;
     private String end;
+    private String keyword;
     private Integer percent;
     private String ids;
     private String[] idsArr;
@@ -138,6 +139,14 @@ public class Bill implements Serializable {
         this.end = end;
     }
 
+    public String getKeyword() {
+        return keyword;
+    }
+
+    public void setKeyword(String keyword) {
+        this.keyword = keyword;
+    }
+
     public Integer getPercent() {
         return percent;
     }
@@ -179,6 +188,7 @@ public class Bill implements Serializable {
                 ", userName='" + userName + '\'' +
                 ", start='" + start + '\'' +
                 ", end='" + end + '\'' +
+                ", keyword='" + keyword + '\'' +
                 ", percent=" + percent +
                 ", ids='" + ids + '\'' +
                 ", idsArr=" + Arrays.toString(idsArr) +

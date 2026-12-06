@@ -1331,23 +1331,33 @@ html.dark .el-button.btn-toolbar-reset:hover {
 
 .btn-toolbar-export,
 .el-button.btn-toolbar-export {
-  background: #6366f1 !important;
-  border-color: #4f46e5 !important;
+  background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%) !important;
+  border-color: transparent !important;
   color: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.25) !important;
+  box-shadow: 0 3px 10px -2px rgba(99, 102, 241, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
 }
 
 .btn-toolbar-export:hover,
 .el-button.btn-toolbar-export:hover {
-  background: #4f46e5 !important;
-  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.38) !important;
+  background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%) !important;
+  border-color: transparent !important;
+  filter: brightness(1.07);
+  box-shadow: 0 5px 14px -2px rgba(99, 102, 241, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
 html.dark .btn-toolbar-export,
 html.dark .el-button.btn-toolbar-export {
-  background: rgba(99, 102, 241, 0.82) !important;
-  border-color: rgba(165, 180, 252, 0.35) !important;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.92) 0%, rgba(67, 56, 202, 0.96) 100%) !important;
+  border-color: transparent !important;
   color: #ffffff !important;
+  box-shadow: 0 3px 10px -2px rgba(99, 102, 241, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+
+html.dark .btn-toolbar-export:hover,
+html.dark .el-button.btn-toolbar-export:hover {
+  background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%) !important;
+  border-color: transparent !important;
+  filter: brightness(1.07);
 }
 
 .contact-support-popover {
@@ -1359,29 +1369,33 @@ html.dark .el-button.btn-toolbar-export {
 /* 工具栏操作：导入按钮 (采用天空海青蓝，与导出 Indigo 形成冷色数据 I/O 对，与新建 Emerald Green 彻底绝缘) */
 .btn-toolbar-import,
 .el-button.btn-toolbar-import {
-  background: #0284c7 !important;
-  border-color: #0369a1 !important;
+  background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%) !important;
+  border-color: transparent !important;
   color: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25) !important;
+  box-shadow: 0 3px 10px -2px rgba(14, 165, 233, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
 }
 
 .btn-toolbar-import:hover,
 .el-button.btn-toolbar-import:hover {
-  background: #0369a1 !important;
-  border-color: #075985 !important;
-  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.38) !important;
+  background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%) !important;
+  border-color: transparent !important;
+  filter: brightness(1.07);
+  box-shadow: 0 5px 14px -2px rgba(14, 165, 233, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
 html.dark .btn-toolbar-import,
 html.dark .el-button.btn-toolbar-import {
-  background: rgba(2, 132, 199, 0.85) !important;
-  border-color: rgba(56, 189, 248, 0.35) !important;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.92) 0%, rgba(3, 105, 161, 0.96) 100%) !important;
+  border-color: transparent !important;
   color: #ffffff !important;
+  box-shadow: 0 3px 10px -2px rgba(14, 165, 233, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
 }
 
 html.dark .btn-toolbar-import:hover,
 html.dark .el-button.btn-toolbar-import:hover {
-  background: #0284c7 !important;
+  background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%) !important;
+  border-color: transparent !important;
+  filter: brightness(1.07);
 }
 
 
