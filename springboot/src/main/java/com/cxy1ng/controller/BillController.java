@@ -90,6 +90,34 @@ public class BillController {
         return Result.success(page);
     }
 
+    private static final List<String> EXPORT_HEADERS = List.of(
+            "交易时间", "交易分类", "收款方", "交易说明", "收/支", "金额", "收/付款方式", "交易状态", "备注"
+    );
+
+    /**
+     * 构造账单导出行数据，将交易时间格式化为可读字符串，避免 Excel 导出为数字序列
+     */
+    public static List<Map<String, Object>> buildExportRows(List<Bill> billList) {
+        if (billList == null || billList.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Map<String, Object>> rows = new ArrayList<>(billList.size());
+        for (Bill item : billList) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("交易时间", item.getTime() != null ? DateUtil.format(item.getTime(), "yyyy-MM-dd HH:mm:ss") : "");
+            row.put("交易分类", StrUtil.nullToEmpty(item.getCategory()));
+            row.put("收款方", StrUtil.nullToEmpty(item.getPayee()));
+            row.put("交易说明", StrUtil.nullToEmpty(item.getDetail()));
+            row.put("收/支", StrUtil.nullToEmpty(item.getType()));
+            row.put("金额", item.getAmount());
+            row.put("收/付款方式", StrUtil.nullToEmpty(item.getPayment()));
+            row.put("交易状态", StrUtil.nullToEmpty(item.getStatus()));
+            row.put("备注", StrUtil.nullToEmpty(item.getComment()));
+            rows.add(row);
+        }
+        return rows;
+    }
+
     @GetMapping("/export")
     public void export(Bill bill,  HttpServletResponse response) throws IOException {
         Account currentUser = TokenUtils.getCurrentUser();
@@ -111,20 +139,21 @@ public class BillController {
         }
         List<Bill> billList = billService.selectAll(bill);
         ExcelWriter excelWriter = ExcelUtil.getWriter(true);
-
-        excelWriter.addHeaderAlias("time", "交易时间");
-        excelWriter.addHeaderAlias("category", "交易分类");
-        excelWriter.addHeaderAlias("payee", "收款方");
-        excelWriter.addHeaderAlias("detail", "交易说明");
-        excelWriter.addHeaderAlias("type", "收/支");
-        excelWriter.addHeaderAlias("amount", "金额");
-        excelWriter.addHeaderAlias("payment", "收/付款方式");
-        excelWriter.addHeaderAlias("status", "交易状态");
-        excelWriter.addHeaderAlias("comment", "备注");
-//        excelWriter.addHeaderAlias("userName", "用户名称");
-        excelWriter.setOnlyAlias(true);
-
-        excelWriter.write(billList);
+        List<Map<String, Object>> exportRows = buildExportRows(billList);
+        if (exportRows.isEmpty()) {
+            excelWriter.writeHeadRow(EXPORT_HEADERS);
+        } else {
+            excelWriter.write(exportRows, true);
+        }
+        excelWriter.setColumnWidth(0, 22);
+        excelWriter.setColumnWidth(1, 14);
+        excelWriter.setColumnWidth(2, 22);
+        excelWriter.setColumnWidth(3, 30);
+        excelWriter.setColumnWidth(4, 10);
+        excelWriter.setColumnWidth(5, 14);
+        excelWriter.setColumnWidth(6, 18);
+        excelWriter.setColumnWidth(7, 14);
+        excelWriter.setColumnWidth(8, 22);
 
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=utf-8");
         response.setHeader("Content-Disposition", "attachment;filename=" + URLEncoder.encode("账单数据", StandardCharsets.UTF_8) + ".xlsx");
