@@ -68,6 +68,13 @@ body {
   padding-bottom: calc(8px * var(--app-font-scale, 1)) !important;
 }
 
+.sider-clock-card.is-collapsed {
+  height: calc(34px * var(--app-font-scale, 1)) !important;
+  min-height: calc(34px * var(--app-font-scale, 1)) !important;
+  margin: 6px calc(8px * var(--app-font-scale, 1)) 8px calc(8px * var(--app-font-scale, 1)) !important;
+  padding: calc(4px * var(--app-font-scale, 1)) calc(6px * var(--app-font-scale, 1)) !important;
+}
+
 .sider-clock-card.is-collapsed .clock-time {
   font-size: calc(12px * var(--app-font-scale, 1)) !important;
 }
@@ -734,10 +741,22 @@ body {
 
 
 /* ================= View Transitions 聚光灯扩散主题切换动画 ================= */
+html.sr-theme-switching *,
+html.sr-theme-switching *::before,
+html.sr-theme-switching *::after {
+  transition: none !important;
+}
+
+::view-transition-group(root) {
+  animation: none;
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+  width: 100%;
+  height: 100%;
 }
 
 ::view-transition-old(root) {
@@ -1237,6 +1256,21 @@ code {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
+  gap: calc(6px * var(--app-font-scale, 1));
+  flex-shrink: 0;
+}
+
+@media (max-width: 1279px) {
+  .exchange-pill-btn {
+    width: calc(36px * var(--app-font-scale, 1)) !important;
+    min-width: calc(36px * var(--app-font-scale, 1)) !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+  }
+
+  .exchange-pill-btn .exchange-btn-label {
+    display: none !important;
+  }
 }
 
 .header-icon-btn {
@@ -1260,7 +1294,8 @@ code {
 }
 
 /* 用户头像尺寸约束与等比例缩放 */
-.user-profile-trigger .avatar-shimmer-ring {
+.user-profile-trigger .avatar-shimmer-ring,
+.sider-user-card .avatar-shimmer-ring {
   width: calc(34px * var(--app-font-scale, 1)) !important;
   height: calc(34px * var(--app-font-scale, 1)) !important;
   min-width: calc(34px * var(--app-font-scale, 1)) !important;
@@ -1276,7 +1311,14 @@ code {
   font-size: calc(14px * var(--app-font-scale, 1)) !important;
 }
 
-/* 左侧边栏宽度随字阶等比延展（避免大字模式下菜单文字挤压） */
+/* 左侧边栏宽度随字阶等比延展（补全 flex-basis/max-width 过渡保证收起展开丝滑流畅） */
+.antd-sider {
+  transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              max-width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              flex-basis 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.28s ease !important;
+}
+
 .antd-sider:not(.is-collapsed) {
   width: calc(236px * var(--app-font-scale, 1)) !important;
   max-width: calc(236px * var(--app-font-scale, 1)) !important;

@@ -5,7 +5,14 @@
 
     <!-- Ant Design Pro + Mica 云母毛玻璃侧边栏 Sider -->
     <el-aside :width="isCollapsed ? '68px' : '236px'" class="antd-sider" :class="{ 'is-collapsed': isCollapsed }">
-      <div class="sider-logo" @click="router.push('/main/home')">
+      <div
+          class="sider-logo"
+          role="button"
+          tabindex="0"
+          :title="isCollapsed ? '展开侧边导航' : '收起侧边导航'"
+          @click="isCollapsed = !isCollapsed"
+          @keydown.enter.prevent="isCollapsed = !isCollapsed"
+      >
         <div class="logo-badge">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="logo-img xingjie-logo-svg" aria-label="星界 Logo">
             <path fill="currentColor" d="M 83 6 L 94 6 L 94 25.5 L 100 22 L 106 25.5 L 106 6 L 117 6 L 117 30 L 166 58 L 166 86 L 138 86 L 138 72 L 100 50 L 68.4 68.3 L 88 79.1 L 83.6 87.1 L 89.2 90.2 L 86 96 L 80.4 92.9 L 75.9 100.9 L 34 77.7 L 34 67.8 L 76.2 91.2 L 79.9 84.5 L 34 59.1 L 34 58 L 83 30 Z" />
@@ -15,7 +22,7 @@
             </g>
           </svg>
         </div>
-        <div v-show="!isCollapsed" class="logo-text-group">
+        <div class="logo-text-group" :class="{ 'is-collapsed': isCollapsed }">
           <span class="logo-text">星界</span>
           <span class="logo-sub">Star Realm</span>
         </div>
@@ -84,15 +91,71 @@
       <!-- 侧边栏底部实时数字时钟（时:分:秒 + 日期小字） -->
       <div class="sider-clock-card" :class="{ 'is-collapsed': isCollapsed }">
         <div class="clock-time num-font">{{ isCollapsed ? (clockTimeShort || '00:00') : (clockTimeFull || '00:00:00') }}</div>
-        <div v-if="!isCollapsed" class="clock-date num-font">{{ clockDateSub }}</div>
+        <div class="clock-date num-font" :class="{ 'is-collapsed': isCollapsed }">{{ clockDateSub }}</div>
       </div>
 
-      <div class="sider-footer" @click="isCollapsed = !isCollapsed">
-        <el-icon :size="16">
-          <Expand v-if="isCollapsed" />
-          <Fold v-else />
-        </el-icon>
-        <span v-show="!isCollapsed" class="collapse-label">收起侧边导航</span>
+      <!-- 左下角用户资料卡与悬浮上方菜单 -->
+      <div class="sider-user-footer" :class="{ 'is-collapsed': isCollapsed }">
+        <el-popover
+            v-model:visible="userMenuVisible"
+            placement="top-start"
+            :width="228"
+            :offset="10"
+            trigger="click"
+            popper-class="sider-user-popover"
+        >
+          <template #reference>
+            <button
+                type="button"
+                class="sider-user-card"
+                :class="{ 'is-collapsed': isCollapsed, 'is-open': userMenuVisible }"
+                :title="isCollapsed ? `${data.user.nickname || data.user.username} · ${userRoleLabel}` : ''"
+            >
+              <div class="avatar-shimmer-ring" :class="avatarRingClass">
+                <el-avatar
+                    :size="30"
+                    :src="data.user.avatar || avatarFallback"
+                    class="user-avatar-inner"
+                />
+              </div>
+              <div class="sider-user-meta" :class="{ 'is-collapsed': isCollapsed }">
+                <span class="user-name" :class="userNameClass">{{ data.user.nickname || data.user.username }}</span>
+                <span class="user-role-badge" :class="userRoleBadgeClass">{{ userRoleLabel }}</span>
+              </div>
+              <el-icon class="sider-user-chevron" :class="{ 'is-collapsed': isCollapsed, 'is-open': userMenuVisible }">
+                <ArrowUp />
+              </el-icon>
+            </button>
+          </template>
+
+          <div class="sider-user-menu-panel">
+            <div class="user-menu-header">
+              <div class="avatar-shimmer-ring is-menu-lg" :class="avatarRingClass">
+                <el-avatar
+                    :size="38"
+                    :src="data.user.avatar || avatarFallback"
+                    class="user-avatar-inner"
+                />
+              </div>
+              <div class="user-menu-identity">
+                <div class="user-menu-nickname" :class="userNameClass">{{ data.user.nickname || data.user.username }}</div>
+                <div v-if="data.user.username" class="user-menu-username">@{{ data.user.username }}</div>
+                <span class="user-menu-role-tag" :class="userRoleBadgeClass">{{ userRoleLabel }}</span>
+              </div>
+            </div>
+            <div class="user-menu-divider"></div>
+            <div class="user-menu-actions">
+              <button type="button" class="user-menu-item" @click="goPersonalCenter">
+                <el-icon><Setting /></el-icon>
+                <span>个人中心 &amp; 安全设置</span>
+              </button>
+              <button type="button" class="user-menu-item is-danger" @click="handleLogoutFromMenu">
+                <el-icon><SwitchButton /></el-icon>
+                <span>退出登录</span>
+              </button>
+            </div>
+          </div>
+        </el-popover>
       </div>
     </el-aside>
 
@@ -101,16 +164,6 @@
       <!-- 云母半透明顶栏 Header -->
       <el-header class="antd-header">
         <div class="header-left">
-          <el-button
-              link
-              class="trigger-btn"
-              @click="isCollapsed = !isCollapsed"
-          >
-            <el-icon :size="18">
-              <Expand v-if="isCollapsed" />
-              <Fold v-else />
-            </el-icon>
-          </el-button>
           <el-breadcrumb separator="/" class="antd-breadcrumb">
             <el-breadcrumb-item :to="{ path: '/main/home' }">星界</el-breadcrumb-item>
             <el-breadcrumb-item>{{ currentTitle }}</el-breadcrumb-item>
@@ -118,13 +171,14 @@
         </div>
 
         <div class="header-right">
-          <!-- 汇率 & AI 助手侧边抽屉入口 -->
+          <!-- 汇率 & AI 助手侧边抽屉入口（大屏展示文字，中小屏仅保留图标） -->
           <el-button
               class="exchange-pill-btn"
+              title="汇率与 AI 助手"
               @click="toggleRightAside"
           >
-            <el-icon :size="15" style="margin-right: 6px"><Coin /></el-icon>
-            <span>汇率 & AI 助手</span>
+            <el-icon :size="16"><Coin /></el-icon>
+            <span class="exchange-btn-label">汇率 &amp; AI 助手</span>
           </el-button>
 
           <!-- 主题调色盘弹出选择器（极客蓝 / 青翠绿 / 紫罗兰 / 蛋黄琥珀） -->
@@ -135,7 +189,7 @@
               popper-class="palette-popover"
           >
             <template #reference>
-              <button type="button" class="header-icon-btn palette-trigger" title="切换主题色与粒子色彩">
+              <button type="button" class="header-icon-btn palette-trigger" title="切换主题配色">
                 <!-- Ant Design BgColors 风格矢量调色盘图标 -->
                 <svg viewBox="0 0 1024 1024" width="18" height="18" fill="currentColor">
                   <path d="M512 64C264.6 64 64 250.6 64 480.8c0 126.3 61.1 241.6 164.6 318.2 35.8 26.5 85.4 7.8 97.4-34.8 8.3-29.4 35.2-49.8 65.8-49.8h54.4c151 0 273.6-114.2 273.6-255 0-38.4 31.1-69.5 69.5-69.5h81.1c52.8 0 89.6-52.2 71.9-101.9C885.8 140.4 712.9 64 512 64zm-224 384a48 48 0 1 1 0-96 48 48 0 0 1 0 96zm128-128a48 48 0 1 1 0-96 48 48 0 0 1 0 96zm192 0a48 48 0 1 1 0-96 48 48 0 0 1 0 96zm128 128a48 48 0 1 1 0-96 48 48 0 0 1 0 96z" />
@@ -168,11 +222,11 @@
             </div>
           </el-popover>
 
-          <!-- 聚光灯扩散动画明暗主题切换按钮 -->
+          <!-- 明暗主题切换按钮 -->
           <button
               type="button"
               class="header-icon-btn spotlight-theme-btn"
-              :title="isDark ? '切换至浅色模式 (聚光灯渲染)' : '切换至暗夜模式 (聚光灯渲染)'"
+              :title="isDark ? '切换浅色模式' : '切换暗夜模式'"
               @click="handleSpotlightThemeToggle($event)"
           >
             <Transition name="icon-spin" mode="out-in">
@@ -180,42 +234,6 @@
               <el-icon v-else key="sun" :size="18" class="sun-icon"><Sunny /></el-icon>
             </Transition>
           </button>
-
-          <!-- 个人头像下拉菜单 -->
-          <el-dropdown trigger="click">
-            <div class="user-profile-trigger">
-              <div
-                  class="avatar-shimmer-ring"
-                  :class="{
-                    'ring-super-admin': data.user.perm === 15,
-                    'ring-admin': data.user.perm >= 10 && data.user.perm < 15,
-                    'ring-user': !data.user.perm || data.user.perm < 10
-                  }"
-              >
-                <el-avatar
-                    :size="30"
-                    :src="data.user.avatar || avatarFallback"
-                    class="user-avatar-inner"
-                />
-              </div>
-              <div class="user-meta">
-                <span class="user-name" :class="{ 'name-super-admin': data.user.perm === 15, 'name-admin': data.user.perm >= 10 && data.user.perm < 15 }">{{ data.user.nickname || data.user.username }}</span>
-                <span class="user-role-badge" :class="{ 'is-super-admin': data.user.perm === 15, 'is-admin': data.user.perm >= 10 && data.user.perm < 15, 'is-user': !data.user.perm || data.user.perm < 10 }">
-                  {{ data.user.perm === 15 ? '超级管理员' : (data.user.perm >= 10 ? '管理员' : '个人账户') }}
-                </span>
-              </div>
-            </div>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item @click="router.push('/main/stats')">
-                  <el-icon><Setting /></el-icon>个人中心 &amp; 安全设置
-                </el-dropdown-item>
-                <el-dropdown-item divided @click="logout">
-                  <el-icon><SwitchButton /></el-icon>退出登录
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
         </div>
       </el-header>
 
@@ -249,13 +267,11 @@
 import { ref, computed, reactive, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
+  ArrowUp,
   Check,
   Coin,
   DataAnalysis,
-  Expand,
-  Fold,
   House,
-  Key,
   MessageBox,
   Moon,
   Setting,
@@ -264,7 +280,6 @@ import {
   User
 } from "@element-plus/icons-vue";
 import { useDark } from "@vueuse/core";
-import request from "@/utils/request.js";
 import Exchange from "@/views/Exchange.vue";
 import ParticleBackground from "@/components/ParticleBackground.vue";
 import avatarFallback from "@/assets/avatar.jpg";
@@ -277,6 +292,7 @@ const router = useRouter();
 const isDark = useDark();
 const isCollapsed = ref(false);
 const showExchangeDrawer = ref(false);
+const userMenuVisible = ref(false);
 
 const { presets, activeThemeKey, applyThemePalette } = useThemePalette();
 const { logoutWithSplash } = useAuthTransition();
@@ -294,18 +310,54 @@ const currentTitle = computed(() => {
   return raw.replace(/^星界\s*-\s*/, "");
 });
 
-// 聚光灯从点击位置发散至全屏的实时渲染切换效果 (View Transitions API + Web Animations clipPath)
+const userRoleLabel = computed(() => {
+  const perm = data.user?.perm || 0;
+  if (perm === 15) return "超级管理员";
+  if (perm >= 10) return "管理员";
+  return "个人账户";
+});
+
+const avatarRingClass = computed(() => {
+  const perm = data.user?.perm || 0;
+  if (perm === 15) return "ring-super-admin";
+  if (perm >= 10) return "ring-admin";
+  return "ring-user";
+});
+
+const userNameClass = computed(() => {
+  const perm = data.user?.perm || 0;
+  if (perm === 15) return "name-super-admin";
+  if (perm >= 10) return "name-admin";
+  return "";
+});
+
+const userRoleBadgeClass = computed(() => {
+  const perm = data.user?.perm || 0;
+  if (perm === 15) return "is-super-admin";
+  if (perm >= 10) return "is-admin";
+  return "is-user";
+});
+
+// 从触发按钮中心向全屏扩散的圆形主题过渡动画（采用百分比坐标避免高分屏 DPR 下像素偏移）
 const runSpotlightTransition = (event, stateMutator) => {
-  const x = event?.clientX ?? window.innerWidth - 80;
-  const y = event?.clientY ?? 32;
-  const endRadius = Math.hypot(
-    Math.max(x, window.innerWidth - x),
-    Math.max(y, window.innerHeight - y)
-  );
+  const vw = Math.max(1, document.documentElement.clientWidth || window.innerWidth);
+  const vh = Math.max(1, document.documentElement.clientHeight || window.innerHeight);
+  const rect = event?.currentTarget?.getBoundingClientRect?.();
+  const hasPointer = event && Number.isFinite(event.clientX) && Number.isFinite(event.clientY) && (event.clientX > 0 || event.clientY > 0);
+  const x = hasPointer ? event.clientX : (rect ? rect.left + rect.width / 2 : vw - 44);
+  const y = hasPointer ? event.clientY : (rect ? rect.top + rect.height / 2 : 32);
+  const endRadius = Math.ceil(Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y))) + 4;
+  const refLength = Math.hypot(vw, vh) / Math.SQRT2 || 1;
+  const xPct = Number(((x / vw) * 100).toFixed(4));
+  const yPct = Number(((y / vh) * 100).toFixed(4));
+  const endRadiusPct = Number(((endRadius / refLength) * 100).toFixed(3));
+
   if (!document.startViewTransition) {
     stateMutator();
     return;
   }
+
+  document.documentElement.classList.add("sr-theme-switching");
   const transition = document.startViewTransition(async () => {
     stateMutator();
     await nextTick();
@@ -315,18 +367,21 @@ const runSpotlightTransition = (event, stateMutator) => {
       document.documentElement.animate(
         {
           clipPath: [
-            `circle(0px at ${x}px ${y}px)`,
-            `circle(${endRadius}px at ${x}px ${y}px)`
+            `circle(0% at ${xPct}% ${yPct}%)`,
+            `circle(${endRadiusPct}% at ${xPct}% ${yPct}%)`
           ]
         },
         {
-          duration: 540,
+          duration: 500,
           easing: "cubic-bezier(0.22, 1, 0.36, 1)",
           pseudoElement: "::view-transition-new(root)"
         }
       );
     })
     .catch(() => {});
+  transition.finished.finally(() => {
+    document.documentElement.classList.remove("sr-theme-switching");
+  });
 };
 
 const handleSpotlightThemeToggle = (event) => {
@@ -349,6 +404,16 @@ const toggleRightAside = () => {
 
 const logout = () => {
   logoutWithSplash();
+};
+
+const goPersonalCenter = () => {
+  userMenuVisible.value = false;
+  router.push("/main/stats");
+};
+
+const handleLogoutFromMenu = () => {
+  userMenuVisible.value = false;
+  logout();
 };
 
 const updateUser = () => {
@@ -452,6 +517,13 @@ html:not(.dark) .antd-pro-layout {
   border-bottom: 1px solid var(--antd-border-color);
   overflow: hidden;
   white-space: nowrap;
+  transition: padding 0.32s cubic-bezier(0.22, 1, 0.36, 1), gap 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.antd-sider.is-collapsed .sider-logo {
+  padding: 0;
+  gap: 0;
+  justify-content: center;
 }
 
 .logo-badge {
@@ -489,6 +561,20 @@ html.dark .xingjie-logo-svg {
   display: flex;
   flex-direction: column;
   line-height: 1.2;
+  min-width: 0;
+  max-width: 150px;
+  opacity: 1;
+  transform: translateX(0);
+  overflow: hidden;
+  white-space: nowrap;
+  transition: opacity 0.2s ease, max-width 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.logo-text-group.is-collapsed {
+  max-width: 0;
+  opacity: 0;
+  transform: translateX(-8px);
+  pointer-events: none;
 }
 
 .logo-text {
@@ -518,6 +604,12 @@ html.dark .xingjie-logo-svg {
   border-right: none !important;
   padding: 10px;
   background-color: transparent !important;
+  transition: padding 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.antd-sider.is-collapsed .antd-menu {
+  padding: 10px 8px;
+  width: 100% !important;
 }
 
 /* 胶囊式流光菜单项 */
@@ -529,7 +621,9 @@ html.dark .xingjie-logo-svg {
   border-radius: 10px !important;
   font-size: 14px;
   font-weight: 500;
-  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+  white-space: nowrap;
+  transition: background-color 0.22s ease, color 0.22s ease, padding 0.3s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :deep(.el-sub-menu .el-menu-item) {
@@ -544,11 +638,45 @@ html.dark .xingjie-logo-svg {
   transform: translateX(3px);
 }
 
+.antd-sider.is-collapsed :deep(.el-menu--collapse) {
+  width: 100% !important;
+}
+
+.antd-sider.is-collapsed :deep(.el-menu-item),
+.antd-sider.is-collapsed :deep(.el-sub-menu__title),
+.antd-sider.is-collapsed :deep(.el-menu-tooltip__trigger) {
+  width: 100% !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.antd-sider.is-collapsed :deep(.el-menu-item .el-icon),
+.antd-sider.is-collapsed :deep(.el-sub-menu__title .el-icon) {
+  margin-right: 0 !important;
+  margin-left: 0 !important;
+}
+
+.antd-sider.is-collapsed :deep(.el-sub-menu__icon-arrow) {
+  display: none !important;
+}
+
+.antd-sider.is-collapsed :deep(.el-menu-item:hover),
+.antd-sider.is-collapsed :deep(.el-sub-menu__title:hover) {
+  transform: none;
+}
+
 :deep(.el-menu-item.is-active) {
   background: var(--antd-menu-active-bg) !important;
   color: var(--el-color-primary) !important;
   font-weight: 600;
   box-shadow: inset 3px 0 0 var(--el-color-primary);
+}
+
+.antd-sider.is-collapsed :deep(.el-menu-item.is-active),
+.antd-sider.is-collapsed :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+  box-shadow: none;
 }
 
 .sider-clock-card {
@@ -564,13 +692,16 @@ html.dark .xingjie-logo-svg {
   align-items: center;
   justify-content: center;
   text-align: center;
-  transition: all 0.2s ease;
+  overflow: hidden;
+  transition: margin 0.32s cubic-bezier(0.22, 1, 0.36, 1), padding 0.32s cubic-bezier(0.22, 1, 0.36, 1), min-height 0.32s cubic-bezier(0.22, 1, 0.36, 1), height 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sider-clock-card.is-collapsed {
-  margin: 6px 6px 8px 6px;
-  padding: 8px 4px;
-  min-height: 38px;
+  margin: 6px 8px 8px 8px;
+  padding: 4px 6px;
+  height: 34px;
+  min-height: 34px;
+  border-radius: 9px;
 }
 
 .clock-time {
@@ -581,6 +712,7 @@ html.dark .xingjie-logo-svg {
   line-height: 1.3;
   color: var(--theme-primary, #1677ff) !important;
   -webkit-text-fill-color: var(--theme-primary, #1677ff) !important;
+  transition: font-size 0.25s ease;
 }
 
 html.dark .clock-time {
@@ -596,11 +728,22 @@ html.dark .clock-time {
 .clock-date {
   display: block;
   margin-top: 3px;
+  max-height: 24px;
+  opacity: 1;
   font-size: 11.5px;
   font-weight: 500;
   color: var(--el-text-color-regular, #475569) !important;
   -webkit-text-fill-color: var(--el-text-color-regular, #475569) !important;
   letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity 0.2s ease, max-height 0.28s ease, margin-top 0.28s ease;
+}
+
+.clock-date.is-collapsed {
+  max-height: 0;
+  opacity: 0;
+  margin-top: 0;
 }
 
 html.dark .clock-date {
@@ -608,23 +751,94 @@ html.dark .clock-date {
   -webkit-text-fill-color: #94a3b8 !important;
 }
 
-.sider-footer {
+/* 左下角用户资料卡 */
+.sider-user-footer {
   flex-shrink: 0;
-  height: 46px;
+  padding: 8px 10px 10px;
   border-top: 1px solid var(--antd-border-color);
+  transition: padding 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sider-user-footer.is-collapsed {
+  height: calc(68px * var(--app-font-scale, 1));
+  padding: calc(8px * var(--app-font-scale, 1));
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  color: var(--el-text-color-secondary);
-  font-size: 13px;
-  transition: all 0.2s;
 }
 
-.sider-footer:hover {
-  color: var(--el-color-primary);
-  background-color: rgba(var(--theme-rgb), 0.06);
+.sider-user-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background-color 0.2s ease, border-color 0.2s ease, width 0.3s cubic-bezier(0.22, 1, 0.36, 1), height 0.3s cubic-bezier(0.22, 1, 0.36, 1), padding 0.3s cubic-bezier(0.22, 1, 0.36, 1), gap 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sider-user-card:hover,
+.sider-user-card.is-open {
+  background-color: rgba(var(--theme-rgb), 0.08);
+  border-color: rgba(var(--theme-rgb), 0.2);
+}
+
+.sider-user-card.is-collapsed {
+  width: calc(52px * var(--app-font-scale, 1));
+  height: calc(52px * var(--app-font-scale, 1));
+  padding: 0;
+  margin: 0 auto;
+  gap: 0;
+  justify-content: center;
+}
+
+.sider-user-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.25;
+  max-width: 140px;
+  opacity: 1;
+  overflow: hidden;
+  transition: opacity 0.2s ease, max-width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sider-user-meta.is-collapsed {
+  flex: 0 0 0;
+  max-width: 0;
+  opacity: 0;
+}
+
+.sider-user-meta .user-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sider-user-chevron {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  transition: transform 0.22s ease, opacity 0.2s ease, width 0.28s ease;
+}
+
+.sider-user-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.sider-user-chevron.is-collapsed {
+  width: 0;
+  opacity: 0;
+  overflow: hidden;
 }
 
 /* 顶部云母导航栏 Header */
@@ -652,26 +866,52 @@ html.dark .clock-date {
 }
 
 .header-left {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12px;
+  overflow: hidden;
 }
 
-.trigger-btn {
-  padding: 8px;
-  border-radius: 8px;
-  color: var(--el-text-color-regular);
+.antd-breadcrumb {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-.trigger-btn:hover {
-  color: var(--el-color-primary);
-  background-color: rgba(var(--theme-rgb), 0.08);
+.antd-breadcrumb :deep(.el-breadcrumb__item) {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.antd-breadcrumb :deep(.el-breadcrumb__inner) {
+  display: inline-block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .antd-breadcrumb :deep(.el-breadcrumb__item:first-child) {
+    display: none;
+  }
+
+  .antd-breadcrumb :deep(.el-breadcrumb__inner) {
+    max-width: 150px;
+  }
 }
 
 .header-right {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .exchange-pill-btn {
@@ -982,5 +1222,140 @@ html.dark .user-role-badge.is-user {
   opacity: 0;
   transform: translateY(-8px) scale(0.996);
   filter: blur(4px);
+}
+</style>
+
+<style>
+/* 左下角悬浮用户资料菜单（强制实底跟随主题，不透背景） */
+.el-popover.el-popper.sider-user-popover,
+.el-popper.is-light.sider-user-popover {
+  padding: 10px !important;
+  border-radius: 14px !important;
+  --el-popover-bg-color: #ffffff !important;
+  --el-bg-color-overlay: #ffffff !important;
+  --el-fill-color-blank: #ffffff !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 18px 40px -8px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+  z-index: 3000 !important;
+}
+
+.el-popper.sider-user-popover .el-popper__arrow::before {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.dark .el-popover.el-popper.sider-user-popover,
+html.dark .el-popper.is-light.sider-user-popover {
+  --el-popover-bg-color: #111b2e !important;
+  --el-bg-color-overlay: #111b2e !important;
+  --el-fill-color-blank: #111b2e !important;
+  background: #111b2e !important;
+  background-color: #111b2e !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+  box-shadow: 0 20px 44px rgba(2, 6, 23, 0.78) !important;
+}
+
+html.dark .el-popper.sider-user-popover .el-popper__arrow::before {
+  background: #111b2e !important;
+  background-color: #111b2e !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+}
+
+.sider-user-menu-panel .user-menu-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 10px;
+}
+
+.sider-user-menu-panel .avatar-shimmer-ring.is-menu-lg {
+  width: calc(42px * var(--app-font-scale, 1)) !important;
+  height: calc(42px * var(--app-font-scale, 1)) !important;
+  min-width: calc(42px * var(--app-font-scale, 1)) !important;
+  min-height: calc(42px * var(--app-font-scale, 1)) !important;
+}
+
+.sider-user-menu-panel .user-menu-identity {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sider-user-menu-panel .user-menu-nickname {
+  font-size: calc(14px * var(--app-font-scale, 1));
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sider-user-menu-panel .user-menu-username {
+  font-size: calc(12px * var(--app-font-scale, 1));
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sider-user-menu-panel .user-menu-role-tag {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: calc(11px * var(--app-font-scale, 1));
+  font-weight: 600;
+}
+
+.sider-user-menu-panel .user-menu-role-tag.is-super-admin { color: #d97706; }
+html.dark .sider-user-menu-panel .user-menu-role-tag.is-super-admin { color: #fbbf24; }
+.sider-user-menu-panel .user-menu-role-tag.is-admin { color: #059669; }
+html.dark .sider-user-menu-panel .user-menu-role-tag.is-admin { color: #34d399; }
+.sider-user-menu-panel .user-menu-role-tag.is-user { color: #2563eb; }
+html.dark .sider-user-menu-panel .user-menu-role-tag.is-user { color: #60a5fa; }
+
+.sider-user-menu-panel .user-menu-divider {
+  height: 1px;
+  margin: 4px 0 6px;
+  background: var(--el-border-color-light, rgba(148, 163, 184, 0.2));
+}
+
+.sider-user-menu-panel .user-menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sider-user-menu-panel .user-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--el-text-color-regular);
+  font-size: calc(13px * var(--app-font-scale, 1));
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.sider-user-menu-panel .user-menu-item:hover {
+  background: rgba(var(--theme-rgb), 0.1);
+  color: var(--el-color-primary);
+}
+
+.sider-user-menu-panel .user-menu-item.is-danger:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
 }
 </style>
