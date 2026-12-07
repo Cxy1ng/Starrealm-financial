@@ -9,6 +9,9 @@ import {
   resolveDateChangeGuard,
   buildBillQueryParams,
   buildBillRangeShortcuts,
+  getCategoryPillClass,
+  resolveBillLayoutMode,
+  createDebouncedTask,
 } from '../src/utils/billFilter.js'
 
 test('groupCategoriesByType 正确拆分支出与收入两列并保留同名跨列分类', () => {
@@ -174,4 +177,79 @@ test('resolveDateChangeGuard 拦截 2026-02-30 进位为 2026-03-02 并回滚区
   })
   assert.equal(accepted.accepted, true)
   assert.deepEqual(accepted.validRange, ['2026-12-01', '2026-12-06'])
+})
+
+test('getCategoryPillClass 覆盖现库全部已有标签且仅将其他/未分类/扫二维码付款标灰', () => {
+  assert.equal(getCategoryPillClass('扫二维码付款'), 'tag-cat')
+  assert.equal(getCategoryPillClass('其他'), 'tag-cat')
+  assert.equal(getCategoryPillClass('未分类'), 'tag-cat')
+  assert.equal(getCategoryPillClass(''), 'tag-cat')
+
+  // 现库高频与字典分类必须各自着色，不得再 fallback 为 tag-cat
+  const coloredExisting = [
+    '商户消费',
+    '文化休闲',
+    '生活服务',
+    '餐饮美食',
+    '交通出行',
+    '工资',
+    '微信红包',
+    '转账',
+    '转账红包',
+    '群收款',
+    '退款',
+    '美团平台商户-退款',
+    '收入',
+    '数码科技',
+    '医疗健康',
+    '二手闲置',
+  ]
+  for (const name of coloredExisting) {
+    assert.notEqual(getCategoryPillClass(name), 'tag-cat', `${name} 不应退化为灰色`)
+  }
+  assert.equal(getCategoryPillClass('商户消费'), 'cat-shopping')
+  assert.equal(getCategoryPillClass('文化休闲'), 'cat-culture')
+  assert.equal(getCategoryPillClass('收入'), 'cat-finance')
+  assert.equal(getCategoryPillClass('群收款'), 'cat-transfer')
+
+  // 自定义未知新分类应稳定哈希到彩色扩展类，且两次调用一致
+  const customA1 = getCategoryPillClass('房租水电网')
+  const customA2 = getCategoryPillClass('房租水电网')
+  assert.equal(customA1, customA2)
+  assert.match(customA1, /^cat-ext-\d+$/)
+})
+
+test('resolveBillLayoutMode 按容器净宽与字体缩放自动切换单/双行并带迟滞防抖', () => {
+  // 1440px 展开侧栏 (~1149px) 及 1366px 收起侧栏 (~1248px) 均保持单行
+  assert.equal(resolveBillLayoutMode({ containerWidth: 1149, fontScale: 1, currentMode: 'single' }), 'single')
+  assert.equal(resolveBillLayoutMode({ containerWidth: 1149, fontScale: 1, currentMode: 'double' }), 'single')
+  assert.equal(resolveBillLayoutMode({ containerWidth: 1248, fontScale: 1, currentMode: 'double' }), 'single')
+
+  // 1366px 展开侧栏 (1080px)、1100px 窄屏 (814px) 及 1.25x 大字体下切换双行
+  assert.equal(resolveBillLayoutMode({ containerWidth: 1080, fontScale: 1, currentMode: 'single' }), 'double')
+  assert.equal(resolveBillLayoutMode({ containerWidth: 814, fontScale: 1, currentMode: 'single' }), 'double')
+  assert.equal(resolveBillLayoutMode({ containerWidth: 1200, fontScale: 1.25, currentMode: 'single' }), 'double')
+
+  // 迟滞区间 (1110 ~ 1135) 内维持当前模式，避免临界抖动
+  assert.equal(resolveBillLayoutMode({ containerWidth: 1122, fontScale: 1, currentMode: 'single' }), 'single')
+  assert.equal(resolveBillLayoutMode({ containerWidth: 1122, fontScale: 1, currentMode: 'double' }), 'double')
+})
+
+test('createDebouncedTask 支持防抖合并及取消', async () => {
+  let count = 0
+  const task = createDebouncedTask(() => {
+    count += 1
+  }, 40)
+
+  task.trigger()
+  task.trigger()
+  assert.equal(task.isPending(), true)
+  await new Promise((r) => setTimeout(r, 70))
+  assert.equal(count, 1)
+  assert.equal(task.isPending(), false)
+
+  task.trigger()
+  task.cancel()
+  await new Promise((r) => setTimeout(r, 70))
+  assert.equal(count, 1)
 })

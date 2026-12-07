@@ -4,6 +4,104 @@
  */
 
 const STRICT_YMD_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+const NEUTRAL_GRAY_CATEGORIES = new Set(['其他', '其它', '未分类', '未知', '扫二维码付款'])
+const EXTENDED_CATEGORY_CLASSES = [
+  'cat-ext-0',
+  'cat-ext-1',
+  'cat-ext-2',
+  'cat-ext-3',
+  'cat-ext-4',
+  'cat-ext-5',
+  'cat-ext-6',
+  'cat-ext-7',
+]
+
+const SEMANTIC_CATEGORY_RULES = [
+  { pattern: /数码|技术|云端|订阅|科技|软件/, className: 'cat-tech' },
+  { pattern: /文化|休闲|娱乐|游戏|影音|电影|旅游|运动/, className: 'cat-culture' },
+  { pattern: /餐饮|美食|小吃|外卖|咖啡|奶茶|食品|果蔬|生鲜/, className: 'cat-food' },
+  { pattern: /交通|出行|打车|地铁|公交|加油|通行费|停车|火车|机票/, className: 'cat-transport' },
+  { pattern: /医疗|健康|保险|药/, className: 'cat-health' },
+  { pattern: /生活|缴费|服务|电费|水费|燃气|物业|话费|宽带/, className: 'cat-utility' },
+  { pattern: /退款|退还|待确认/, className: 'cat-refund' },
+  { pattern: /红包|转账|群收款|礼金/, className: 'cat-transfer' },
+  { pattern: /理财|投资|薪资|报酬|奖金|收益|利息|工资|副业|外快|补贴|奖励|^收入$/, className: 'cat-finance' },
+  { pattern: /二手|闲置|转卖|回收/, className: 'cat-secondhand' },
+  { pattern: /商户消费|购物|百货|超市|服饰|日用/, className: 'cat-shopping' },
+]
+
+/**
+ * 根据分类名称计算胶囊样式类名：
+ * 仅空值、其他/未分类与泛渠道“扫二维码付款”保留中性灰，
+ * 已知分类命中语义色板，其余未知或新增自定义分类按确定性哈希稳定上色。
+ * @param {string} catName 分类名称
+ * @returns {string} 样式类名
+ */
+export function getCategoryPillClass(catName) {
+  const name = String(catName || '').trim()
+  if (!name || NEUTRAL_GRAY_CATEGORIES.has(name)) {
+    return 'tag-cat'
+  }
+  for (const rule of SEMANTIC_CATEGORY_RULES) {
+    if (rule.pattern.test(name)) {
+      return rule.className
+    }
+  }
+  let hash = 2166136261
+  for (let i = 0; i < name.length; i += 1) {
+    hash ^= name.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return EXTENDED_CATEGORY_CLASSES[(hash >>> 0) % EXTENDED_CATEGORY_CLASSES.length]
+}
+
+/**
+ * 基于表格容器实际净宽与全局字体缩放倍率自动决策单行/双行布局模式（带迟滞防抖阈值）。
+ * @param {Object} options 参数
+ * @param {number} options.containerWidth 表格容器实测宽度(px)
+ * @param {number} [options.fontScale=1] 当前全局字体缩放倍率
+ * @param {'single'|'double'} [options.currentMode='single'] 当前模式
+ * @returns {'single'|'double'} 目标模式
+ */
+export function resolveBillLayoutMode({
+  containerWidth,
+  fontScale = 1,
+  currentMode = 'single',
+} = {}) {
+  if (!Number.isFinite(containerWidth) || containerWidth <= 0) {
+    return currentMode === 'double' ? 'double' : 'single'
+  }
+  const safeScale = Number.isFinite(fontScale) && fontScale > 0 ? fontScale : 1
+  const effectiveWidth = containerWidth / safeScale
+  if (currentMode === 'double') {
+    return effectiveWidth >= 1135 ? 'single' : 'double'
+  }
+  return effectiveWidth < 1110 ? 'double' : 'single'
+}
+
+/**
+ * 创建可取消的防抖调度器（用于分类/日期选择后 3s 自动查询与重置时立即取消）。
+ * @param {Function} fn 回调函数
+ * @param {number} [delayMs=3000] 延迟毫秒数
+ */
+export function createDebouncedTask(fn, delayMs = 3000) {
+  let timerId = null
+  const cancel = () => {
+    if (timerId !== null) {
+      clearTimeout(timerId)
+      timerId = null
+    }
+  }
+  const trigger = (...args) => {
+    cancel()
+    timerId = setTimeout(() => {
+      timerId = null
+      fn(...args)
+    }, delayMs)
+  }
+  const isPending = () => timerId !== null
+  return { trigger, cancel, isPending }
+}
 
 /**
  * 将 Date 对象格式化为本地 YYYY-MM-DD 字符串。

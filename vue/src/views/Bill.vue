@@ -1,18 +1,29 @@
 <template>
-  <div class="bill-page-wrap">
+  <div ref="billPageWrapRef" class="bill-page-wrap">
     <!-- 1. 顶部检索与操作统一控制卡片 -->
     <div class="surface-card bill-control-card">
-      <div class="control-filter-row">
+      <div class="control-filter-row" :class="{ 'is-wrapped': isCompactFilterRow }">
         <div class="filter-inputs-grid">
           <el-input
               v-model="data.keyword"
               class="filter-keyword-input"
-              placeholder="搜索商户、说明、金额、备注..."
+              placeholder="搜索账单关键词"
               clearable
               :prefix-icon="Search"
               @keyup.enter="handleSearch"
               @clear="handleSearch"
-          />
+          >
+            <template #suffix>
+              <button
+                  type="button"
+                  class="inline-search-btn"
+                  title="查询"
+                  @click.stop="handleSearch"
+              >
+                查询
+              </button>
+            </template>
+          </el-input>
 
           <el-popover
               v-model:visible="categoryPopoverVisible"
@@ -134,12 +145,11 @@
           </div>
         </div>
         <div class="filter-query-actions">
-          <el-button class="btn-action btn-toolbar-search" :icon="Search" @click="handleSearch">查询</el-button>
           <el-button class="btn-action btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         </div>
       </div>
 
-      <div class="control-toolbar-row">
+      <div class="control-toolbar-row" :class="{ 'is-wrapped': isCompactToolbarRow }">
         <div class="toolbar-left">
           <el-button
               class="btn-action btn-toolbar-create"
@@ -181,30 +191,12 @@
               <span class="kpi-val num-font" style="color: var(--text-main);">{{ data.total }} 笔</span>
             </div>
           </div>
-          <div class="segmented-switch" role="group" aria-label="表格行密度切换">
-            <button
-                type="button"
-                class="segmented-btn"
-                :class="{ 'is-active': layoutMode === 'single' }"
-                @click="layoutMode = 'single'"
-            >
-              单行紧凑
-            </button>
-            <button
-                type="button"
-                class="segmented-btn"
-                :class="{ 'is-active': layoutMode === 'double' }"
-                @click="layoutMode = 'double'"
-            >
-              双行聚合
-            </button>
-          </div>
         </div>
       </div>
     </div>
 
     <!-- 3. 无竖线金融账单大表卡片 -->
-    <div class="surface-card bill-table-card">
+    <div ref="tableCardRef" class="surface-card bill-table-card">
       <el-table
           :data="data.tableData"
           class="custom-bill-table main-bill-table"
@@ -221,13 +213,13 @@
         </template>
 
         <el-table-column type="selection" width="38" align="center"/>
-        <el-table-column label="ID" prop="id" width="60" align="center" sortable class-name="num-font"/>
+        <el-table-column label="ID" prop="id" width="56" align="center" sortable class-name="num-font"/>
 
-        <!-- 交易时间（支持单行/双行响应式排版） -->
+        <!-- 交易时间（按容器宽度自动切换单行/双行排版） -->
         <el-table-column
             label="交易时间"
             prop="time"
-            :min-width="layoutMode === 'double' ? 95 : 150"
+            :width="layoutMode === 'double' ? Math.round(108 * currentFontScale) : Math.round(166 * currentFontScale)"
             class-name="num-font"
             sortable
         >
@@ -240,14 +232,14 @@
         </el-table-column>
 
         <!-- 柔和色点分类徽标 -->
-        <el-table-column label="交易分类" prop="category" min-width="95">
+        <el-table-column label="交易分类" prop="category" :width="Math.round(98 * currentFontScale)">
           <template #default="{ row }">
             <span class="cat-pill" :class="getCategoryClass(row.category)">{{ row.category || '未分类' }}</span>
           </template>
         </el-table-column>
 
-        <!-- 商户 / 商品说明（双行/单行商户商品与分割线） -->
-        <el-table-column label="商户 / 商品说明" :min-width="layoutMode === 'double' ? 200 : 250">
+        <!-- 商户 / 商品说明（主力弹性列：大屏单行将多余横向空间优先分配给商品说明） -->
+        <el-table-column label="商户 / 商品说明" :min-width="layoutMode === 'double' ? 180 : 250">
           <template #default="{ row }">
             <div class="cell-merchant-product" :class="{ 'is-double-line': layoutMode === 'double' }">
               <el-tooltip v-if="row.rawPayee && row.rawPayee !== row.payee" :content="'原始商户: ' + row.rawPayee" placement="top" :show-after="180">
@@ -270,14 +262,14 @@
         </el-table-column>
 
         <!-- 账单类型徽标 -->
-        <el-table-column label="类型" prop="type" width="65" align="center">
+        <el-table-column label="类型" prop="type" :width="Math.round(58 * currentFontScale)" align="center">
           <template #default="{ row }">
             <span class="type-badge" :class="row.type === '支出' ? 'is-expense' : 'is-income'">{{ row.type || '支出' }}</span>
           </template>
         </el-table-column>
 
         <!-- 核心金额排版 -->
-        <el-table-column label="金额（元）" prop="amount" min-width="110" align="right">
+        <el-table-column label="金额（元）" prop="amount" :width="Math.round(102 * currentFontScale)" align="right">
           <template #default="{ row }">
             <div class="num-font amount-main" :class="row.type === '支出' ? 'amount-expense' : 'amount-income'">
               {{ row.type === '支出' ? '-' : '+' }}¥{{ Number(row.amount || 0).toFixed(2) }}
@@ -287,19 +279,19 @@
         </el-table-column>
 
         <!-- 收付款方式 -->
-        <el-table-column label="收付款方式" prop="payment" min-width="125">
+        <el-table-column label="收付款方式" prop="payment" :width="Math.round(132 * currentFontScale)">
           <template #default="{ row }">
             <el-tooltip :content="row.payment || '-'" placement="top" :show-after="200">
               <div class="payment-cell-badge">
                 <span class="payment-mini-icon" v-html="getPaymentMiniSvg(row.payment)"></span>
-                <span style="overflow: hidden; text-overflow: ellipsis;">{{ row.payment || '-' }}</span>
+                <span class="payment-label-text">{{ row.payment || '-' }}</span>
               </div>
             </el-tooltip>
           </template>
         </el-table-column>
 
         <!-- 交易状态（带 status-dot 呼吸小圆点动效） -->
-        <el-table-column label="交易状态" prop="status" min-width="95" align="center">
+        <el-table-column label="交易状态" prop="status" :width="Math.round(96 * currentFontScale)" align="center">
           <template #default="{ row }">
             <el-tooltip :content="row.status || (row.type === '收入' ? '已入账' : '支付成功')" placement="top" :show-after="150">
               <span class="status-pill" :class="'status-' + getStatusMeta(row.status, row.type).type">
@@ -310,11 +302,10 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="备注" prop="comment" show-overflow-tooltip min-width="90"/>
-        <el-table-column v-if="data.user.perm >= 10" label="用户ID" prop="userId" width="80" align="center" show-overflow-tooltip/>
+        <el-table-column v-if="data.user.perm >= 10" label="用户ID" prop="userId" width="74" align="center" show-overflow-tooltip/>
 
         <!-- 操作链接按钮组 -->
-        <el-table-column label="操作" align="center" width="130" fixed="right">
+        <el-table-column label="操作" align="center" :width="Math.round(132 * currentFontScale)" fixed="right" class-name="bill-action-col">
           <template #default="scope">
             <div class="table-action-group">
               <button type="button" class="action-link-btn is-edit" @click="handleUpdate(scope.row)">
@@ -409,24 +400,33 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { Delete, Edit, Search, Refresh, Plus, Download, Upload, ArrowDown, CircleClose } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { request } from "@/utils/request.js";
 import dayjs from "dayjs";
 import BillImportModal from "@/components/BillImportModal.vue";
 import { getStoredLoginUser } from "@/utils/auth.js";
+import { getChartFontScale } from "@/utils/theme.js";
 import {
   buildBillQueryParams,
   buildBillRangeShortcuts,
+  createDebouncedTask,
+  getCategoryPillClass,
   groupCategoriesByType,
   isBillDateDisabled,
+  resolveBillLayoutMode,
   resolveDateChangeGuard,
   validateBillDateRange,
 } from "@/utils/billFilter.js";
 
 const importModalVisible = ref(false);
-const layoutMode = ref('single'); // 'single' | 'double'
+const billPageWrapRef = ref(null);
+const tableCardRef = ref(null);
+const currentFontScale = ref(getChartFontScale());
+const layoutMode = ref('single'); // 由容器实际净宽与字体倍率自动切换：'single' | 'double'
+const isCompactFilterRow = ref(false);
+const isCompactToolbarRow = ref(false);
 const categoryPopoverVisible = ref(false);
 const dateRangeWrapRef = ref(null);
 
@@ -549,14 +549,14 @@ const selectCategoryFilter = (item) => {
   data.category = item.name;
   data.type = item.type || '';
   categoryPopoverVisible.value = false;
-  handleSearch();
+  scheduleAutoSearch();
 };
 
 const clearCategoryFilter = () => {
   data.category = '';
   data.type = '';
   categoryPopoverVisible.value = false;
-  handleSearch();
+  scheduleAutoSearch();
 };
 
 // 记录手输日期文本以捕获并提示非法输入或区间倒置
@@ -661,7 +661,7 @@ const handleDateRangeChange = (nextVal) => {
   }
 
   lastValidDateRange = [...guard.validRange];
-  handleSearch();
+  scheduleAutoSearch();
 };
 
 const load = () => {
@@ -688,17 +688,69 @@ const load = () => {
   });
 };
 
-const handleSearch = () => {
+const autoFilterSearch = createDebouncedTask(() => {
   data.pageNum = 1;
   load();
+}, 3000);
+
+const scheduleAutoSearch = () => {
+  autoFilterSearch.trigger();
+};
+
+const handleSearch = () => {
+  autoFilterSearch.cancel();
+  data.pageNum = 1;
+  load();
+};
+
+const updateResponsiveLayout = () => {
+  const scale = getChartFontScale();
+  currentFontScale.value = scale;
+  const containerEl = tableCardRef.value || billPageWrapRef.value;
+  const width = containerEl?.clientWidth || 0;
+  if (width > 0) {
+    layoutMode.value = resolveBillLayoutMode({
+      containerWidth: width,
+      fontScale: scale,
+      currentMode: layoutMode.value,
+    });
+    isCompactFilterRow.value = (width / scale) < 775;
+    isCompactToolbarRow.value = (width / scale) < 550;
+  }
+};
+
+let tableResizeObserver = null;
+const handleFontSizeChange = () => {
+  nextTick(updateResponsiveLayout);
 };
 
 load();
 onMounted(() => {
   fetchAllCategories();
+  updateResponsiveLayout();
+  if (typeof ResizeObserver !== 'undefined') {
+    const target = tableCardRef.value || billPageWrapRef.value;
+    if (target) {
+      tableResizeObserver = new ResizeObserver(() => {
+        updateResponsiveLayout();
+      });
+      tableResizeObserver.observe(target);
+    }
+  }
+  window.addEventListener('font-size-change', handleFontSizeChange);
+});
+
+onBeforeUnmount(() => {
+  autoFilterSearch.cancel();
+  if (tableResizeObserver) {
+    tableResizeObserver.disconnect();
+    tableResizeObserver = null;
+  }
+  window.removeEventListener('font-size-change', handleFontSizeChange);
 });
 
 const reset = () => {
+  autoFilterSearch.cancel();
   data.keyword = '';
   data.type = '';
   data.category = '';
@@ -849,19 +901,7 @@ const splitDateTime = (timeStr) => {
   return { date: parts[0] || '', clock: parts[1] || '' };
 };
 
-const getCategoryClass = (catName) => {
-  const name = String(catName || '');
-  if (/餐饮|美食|小吃|外卖|咖啡|食品|果蔬/.test(name)) return 'cat-food';
-  if (/交通|出行|打车|地铁|公交|加油|通行费|停车/.test(name)) return 'cat-transport';
-  if (/购物|百货|超市|服饰|数码/.test(name)) return 'cat-shopping';
-  if (/理财|投资|薪资|报酬|奖金|收益|利息|工资|副业|外快|补贴|奖励/.test(name)) return 'cat-finance';
-  if (/医疗|健康|保险|药/.test(name)) return 'cat-health';
-  if (/生活|缴费|电费|水费|燃气|物业/.test(name)) return 'cat-utility';
-  if (/技术|云端|服务|订阅|娱乐|游戏|科技/.test(name)) return 'cat-tech';
-  if (/红包|转账/.test(name)) return 'cat-transfer';
-  if (/退款|退还|待确认/.test(name)) return 'cat-refund';
-  return 'tag-cat';
-};
+const getCategoryClass = getCategoryPillClass;
 
 const STATUS_TAXONOMY = [
   { type: 'warning', label: '部分退款', regex: /已退款\s*\([¥￥]?([0-9.]+)\)|部分退款|退差价/ },
@@ -947,12 +987,13 @@ const getPaymentMiniSvg = (paymentText) => {
   gap: calc(10px * var(--app-font-scale, 1));
   padding-bottom: calc(12px * var(--app-font-scale, 1));
   border-bottom: 1px solid var(--border-subtle, var(--table-divider, rgba(15, 23, 42, 0.06)));
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
-.control-filter-row::-webkit-scrollbar {
-  display: none;
+.control-filter-row.is-wrapped {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(8px * var(--app-font-scale, 1));
+  align-items: center;
 }
 
 .filter-inputs-grid {
@@ -964,16 +1005,39 @@ const getPaymentMiniSvg = (paymentText) => {
   gap: calc(8px * var(--app-font-scale, 1));
 }
 
+.control-filter-row.is-wrapped .filter-inputs-grid {
+  display: contents;
+}
+
+.control-filter-row.is-wrapped .filter-keyword-input,
+.control-filter-row.is-wrapped .category-filter-trigger,
+.control-filter-row.is-wrapped .filter-daterange-wrap {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+.control-filter-row.is-wrapped .filter-query-actions {
+  justify-self: start;
+  width: auto;
+}
+
+@media (max-width: 560px) {
+  .control-filter-row.is-wrapped {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .filter-keyword-input {
-  flex: 0 1 calc(218px * var(--app-font-scale, 1));
-  width: calc(218px * var(--app-font-scale, 1));
-  min-width: calc(155px * var(--app-font-scale, 1));
+  flex: 0 1 calc(242px * var(--app-font-scale, 1));
+  width: calc(242px * var(--app-font-scale, 1));
+  min-width: calc(192px * var(--app-font-scale, 1));
 }
 
 .filter-daterange-wrap {
-  flex: 0 1 calc(248px * var(--app-font-scale, 1));
-  width: calc(248px * var(--app-font-scale, 1));
-  min-width: calc(206px * var(--app-font-scale, 1));
+  flex: 0 1 calc(240px * var(--app-font-scale, 1));
+  width: calc(240px * var(--app-font-scale, 1));
+  min-width: calc(202px * var(--app-font-scale, 1));
 }
 
 .filter-inputs-grid :deep(.el-input),
@@ -1017,6 +1081,51 @@ const getPaymentMiniSvg = (paymentText) => {
 .filter-inputs-grid :deep(.el-date-editor.el-input__wrapper:hover),
 .category-filter-trigger:hover {
   box-shadow: 0 0 0 1px var(--border-strong, rgba(15, 23, 42, 0.14)) inset !important;
+}
+
+.filter-keyword-input :deep(.el-input__wrapper) {
+  padding-right: calc(5px * var(--app-font-scale, 1)) !important;
+}
+
+.filter-keyword-input :deep(.el-input__suffix-inner) {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4px * var(--app-font-scale, 1));
+}
+
+.filter-keyword-input :deep(.el-input__clear) {
+  order: 1;
+  margin-left: 0 !important;
+}
+
+.inline-search-btn {
+  order: 2;
+  height: calc(26px * var(--app-font-scale, 1));
+  padding: 0 calc(9px * var(--app-font-scale, 1));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--theme-grad-start, #3b82f6) 0%, var(--theme-grad-end, #1d4ed8) 100%);
+  color: #ffffff;
+  font-size: calc(12px * var(--app-font-scale, 1));
+  font-weight: 600;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: 0 2px 6px -1px rgba(var(--theme-rgb, 37, 99, 235), 0.35);
+  transition: filter 0.16s ease, transform 0.16s ease;
+}
+
+.inline-search-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-0.5px);
+}
+
+.inline-search-btn:active {
+  transform: scale(0.97);
 }
 
 .filter-inputs-grid :deep(.el-input__wrapper.is-focus),
@@ -1122,12 +1231,15 @@ const getPaymentMiniSvg = (paymentText) => {
   justify-content: space-between;
   flex-wrap: nowrap;
   gap: calc(10px * var(--app-font-scale, 1));
-  overflow-x: auto;
-  scrollbar-width: none;
+  overflow: visible;
 }
 
-.control-toolbar-row::-webkit-scrollbar {
-  display: none;
+.control-toolbar-row.is-wrapped {
+  flex-wrap: wrap;
+}
+
+.control-toolbar-row.is-wrapped .toolbar-left {
+  flex-wrap: wrap;
 }
 
 .kpi-strip {
@@ -1199,18 +1311,6 @@ const getPaymentMiniSvg = (paymentText) => {
   transform: translateY(-1px);
 }
 
-.btn-toolbar-search {
-  background: linear-gradient(135deg, var(--theme-grad-start, #3b82f6) 0%, var(--theme-grad-end, #1d4ed8) 100%) !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  color: #ffffff !important;
-  box-shadow: 0 3px 12px -2px rgba(var(--theme-rgb, 37, 99, 235), 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-}
-
-.btn-toolbar-search:hover {
-  filter: brightness(1.08);
-  box-shadow: 0 6px 18px -2px rgba(var(--theme-rgb, 37, 99, 235), 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-}
-
 .btn-toolbar-reset {
   background: var(--bg-elevated, var(--table-row-alt-bg, #f8fafc)) !important;
   border-color: var(--border-strong, rgba(15, 23, 42, 0.14)) !important;
@@ -1264,50 +1364,6 @@ const getPaymentMiniSvg = (paymentText) => {
   filter: brightness(1.07);
 }
 
-/* 分段切换器（单行紧凑 / 双行聚合） */
-.segmented-switch {
-  display: inline-flex;
-  align-items: stretch;
-  height: calc(36px * var(--app-font-scale, 1));
-  padding: 3px;
-  border-radius: 8px;
-  background: var(--bg-elevated, var(--table-row-alt-bg, #f8fafc));
-  border: 1px solid var(--border-subtle, var(--table-border-color, rgba(15, 23, 42, 0.08)));
-  gap: 2px;
-}
-
-.segmented-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: transparent;
-  color: var(--text-sub, #64748b);
-  font-size: calc(13px * var(--app-font-scale, 1));
-  font-weight: 500;
-  padding: 0 calc(11px * var(--app-font-scale, 1));
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.16s ease;
-  white-space: nowrap;
-}
-
-.segmented-btn:hover {
-  color: var(--text-main, #0f172a);
-}
-
-.segmented-btn.is-active {
-  background: var(--bg-surface, var(--table-row-bg, #ffffff));
-  color: var(--text-main, #0f172a);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
-}
-
-html.dark .segmented-btn.is-active {
-  background: #1e293b;
-  color: #f8fafc;
-}
-
 /* 4. 无竖线金融账单大表排版 */
 .bill-table-card {
   overflow: hidden;
@@ -1315,6 +1371,8 @@ html.dark .segmented-btn.is-active {
 
 .custom-bill-table {
   width: 100%;
+  border: none !important;
+  border-radius: 0 !important;
   --el-table-border-color: var(--table-divider, rgba(15, 23, 42, 0.06));
   --el-table-bg-color: var(--table-row-bg, #ffffff);
   --el-table-tr-bg-color: var(--table-row-bg, #ffffff);
@@ -1350,7 +1408,7 @@ html.dark .segmented-btn.is-active {
 }
 
 .custom-bill-table :deep(td.el-table__cell) {
-  background: transparent !important;
+  background-color: var(--table-row-bg, #ffffff) !important;
   color: var(--text-regular, #334155);
   font-size: calc(13.5px * var(--app-font-scale, 1)) !important;
   padding: calc(10px * var(--app-font-scale, 1)) 0 !important;
@@ -1362,28 +1420,51 @@ html.dark .segmented-btn.is-active {
   padding: calc(9.5px * var(--app-font-scale, 1)) 0 !important;
 }
 
-.custom-bill-table :deep(.el-table__row:nth-child(even)) {
+.custom-bill-table :deep(.el-table__row:nth-child(even) > td.el-table__cell) {
   background-color: var(--table-row-stripe, #fafcff) !important;
 }
 
-.custom-bill-table :deep(.el-table__row:hover td.el-table__cell) {
+.custom-bill-table :deep(.el-table__row:hover > td.el-table__cell),
+.custom-bill-table :deep(.el-table__row.hover-row > td.el-table__cell) {
   background-color: var(--table-row-hover, #f1f6ff) !important;
 }
 
-.custom-bill-table :deep(.el-table-fixed-column--right) {
-  background-color: var(--table-row-bg, #ffffff) !important;
-}
-
-.custom-bill-table :deep(.el-table__row:nth-child(even) .el-table-fixed-column--right) {
-  background-color: var(--table-row-stripe, #fafcff) !important;
-}
-
-.custom-bill-table :deep(.el-table__row:hover .el-table-fixed-column--right) {
-  background-color: var(--table-row-hover, #f1f6ff) !important;
-}
-
-.custom-bill-table :deep(th.el-table-fixed-column--right) {
+.custom-bill-table :deep(th.el-table__cell.el-table-fixed-column--right) {
   background-color: var(--table-head-bg, #f8fafc) !important;
+  box-shadow: -6px 0 12px -8px rgba(15, 23, 42, 0.14), 3px 0 0 0 var(--table-head-bg, #f8fafc);
+}
+
+.custom-bill-table :deep(td.el-table__cell.el-table-fixed-column--right) {
+  background-color: var(--table-row-bg, #ffffff) !important;
+  box-shadow: -6px 0 12px -8px rgba(15, 23, 42, 0.14), 3px 0 0 0 var(--table-row-bg, #ffffff);
+}
+
+.custom-bill-table :deep(.el-table__row:nth-child(even) > td.el-table__cell.el-table-fixed-column--right) {
+  background-color: var(--table-row-stripe, #fafcff) !important;
+  box-shadow: -6px 0 12px -8px rgba(15, 23, 42, 0.14), 3px 0 0 0 var(--table-row-stripe, #fafcff);
+}
+
+.custom-bill-table :deep(.el-table__row:hover > td.el-table__cell.el-table-fixed-column--right),
+.custom-bill-table :deep(.el-table__row.hover-row > td.el-table__cell.el-table-fixed-column--right) {
+  background-color: var(--table-row-hover, #f1f6ff) !important;
+  box-shadow: -6px 0 12px -8px rgba(15, 23, 42, 0.14), 3px 0 0 0 var(--table-row-hover, #f1f6ff);
+}
+
+html.dark .custom-bill-table :deep(th.el-table__cell.el-table-fixed-column--right) {
+  box-shadow: -8px 0 16px -8px rgba(2, 6, 23, 0.65), 3px 0 0 0 var(--table-head-bg, #121b2d);
+}
+
+html.dark .custom-bill-table :deep(td.el-table__cell.el-table-fixed-column--right) {
+  box-shadow: -8px 0 16px -8px rgba(2, 6, 23, 0.65), 3px 0 0 0 var(--table-row-bg, #0c1322);
+}
+
+html.dark .custom-bill-table :deep(.el-table__row:nth-child(even) > td.el-table__cell.el-table-fixed-column--right) {
+  box-shadow: -8px 0 16px -8px rgba(2, 6, 23, 0.65), 3px 0 0 0 var(--table-row-stripe, #101727);
+}
+
+html.dark .custom-bill-table :deep(.el-table__row:hover > td.el-table__cell.el-table-fixed-column--right),
+html.dark .custom-bill-table :deep(.el-table__row.hover-row > td.el-table__cell.el-table-fixed-column--right) {
+  box-shadow: -8px 0 16px -8px rgba(2, 6, 23, 0.65), 3px 0 0 0 var(--table-row-hover, #172138);
 }
 
 /* 时间容器与响应式排版 */
@@ -1635,15 +1716,20 @@ html:not(.dark) .status-pill.status-danger { color: #dc2626; }
 
 /* 支付方式徽标与 Mini SVG 图标 */
 .payment-cell-badge {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: calc(5px * var(--app-font-scale, 1));
   font-size: calc(13px * var(--app-font-scale, 1));
   color: var(--text-regular, #334155);
-  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.payment-label-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
+  white-space: nowrap;
 }
 
 .payment-mini-icon {
@@ -1657,6 +1743,14 @@ html:not(.dark) .status-pill.status-danger { color: #dc2626; }
 }
 
 /* 操作链接按钮 */
+.custom-bill-table :deep(td.bill-action-col > .cell) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  text-overflow: clip;
+}
+
 .table-action-group {
   display: inline-flex;
   align-items: center;
@@ -1778,8 +1872,18 @@ html.dark :deep(.el-pagination.is-background .el-pager li.is-active) {
 :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-health { background: rgba(244, 63, 94, 0.11); color: #fb7185; border-color: rgba(244, 63, 94, 0.2); }
 :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-utility { background: rgba(99, 102, 241, 0.11); color: #818cf8; border-color: rgba(99, 102, 241, 0.2); }
 :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-tech { background: rgba(6, 182, 212, 0.11); color: #22d3ee; border-color: rgba(6, 182, 212, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-culture { background: rgba(139, 92, 246, 0.12); color: #a78bfa; border-color: rgba(139, 92, 246, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-secondhand { background: rgba(132, 204, 22, 0.12); color: #a3e635; border-color: rgba(132, 204, 22, 0.24); }
 :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-transfer { background: rgba(168, 85, 247, 0.12); color: #c084fc; border-color: rgba(168, 85, 247, 0.24); }
 :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-refund { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border-color: rgba(245, 158, 11, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-0 { background: rgba(20, 184, 166, 0.12); color: #2dd4bf; border-color: rgba(20, 184, 166, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-1 { background: rgba(59, 130, 246, 0.12); color: #60a5fa; border-color: rgba(59, 130, 246, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-2 { background: rgba(234, 179, 8, 0.12); color: #facc15; border-color: rgba(234, 179, 8, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-3 { background: rgba(217, 70, 239, 0.12); color: #e879f9; border-color: rgba(217, 70, 239, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-4 { background: rgba(249, 115, 22, 0.12); color: #fdba74; border-color: rgba(249, 115, 22, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-5 { background: rgba(34, 197, 94, 0.12); color: #4ade80; border-color: rgba(34, 197, 94, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-6 { background: rgba(244, 63, 94, 0.12); color: #fda4af; border-color: rgba(244, 63, 94, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-7 { background: rgba(14, 165, 233, 0.12); color: #7dd3fc; border-color: rgba(14, 165, 233, 0.24); }
 :is(.bill-page-wrap, .bill-category-popover) .cat-pill.tag-cat { background: rgba(148, 163, 184, 0.12); color: var(--text-regular, #334155); border-color: rgba(148, 163, 184, 0.2); }
 
 html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-food { color: #ea580c; }
@@ -1789,8 +1893,18 @@ html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-finan
 html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-health { color: #e11d48; }
 html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-utility { color: #4f46e5; }
 html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-tech { color: #0891b2; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-culture { color: #7c3aed; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-secondhand { color: #4d7c0f; }
 html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-transfer { color: #9333ea; }
 html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-refund { color: #d97706; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-0 { color: #0f766e; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-1 { color: #2563eb; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-2 { color: #a16207; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-3 { color: #a21caf; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-4 { color: #c2410c; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-5 { color: #15803d; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-6 { color: #be123c; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-7 { color: #0369a1; }
 
 /* 账单分类双列胶囊下拉弹窗（强制实底不透背景） */
 .el-popover.el-popper.bill-category-popover,
