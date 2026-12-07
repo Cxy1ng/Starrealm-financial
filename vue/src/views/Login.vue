@@ -32,7 +32,8 @@
         </div>
       </div>
 
-      <div class="mica-auth-card stagger-2">
+      <div class="auth-card-frame stagger-2">
+        <div ref="authCardRef" class="mica-auth-card">
         <!-- 浮窗右上角纸张卷边（Page Curl / Dog-ear）明暗主题切换按钮 -->
         <button
             type="button"
@@ -153,6 +154,7 @@
             <router-link to="/register" class="auth-link">免费注册新账号 →</router-link>
           </div>
         </el-form>
+        </div>
       </div>
     </div>
 
@@ -170,7 +172,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, nextTick, onMounted } from "vue";
+import { reactive, ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { Cpu, PieChart, Lock, Check, Sunny, Moon } from "@element-plus/icons-vue";
@@ -180,6 +182,7 @@ import ParticleBackground from "@/components/ParticleBackground.vue";
 import LegalAgreementDialog from "@/components/LegalAgreementDialog.vue";
 import ContactSupportPopover from "@/components/ContactSupportPopover.vue";
 import { useThemePalette } from "@/utils/theme.js";
+import { runAuthPageTurnTransition } from "@/utils/themeTransition.js";
 import {
   hasAgreedLegalTerms,
   setAgreedLegalTerms,
@@ -193,6 +196,7 @@ import loginBgVideoUrl from "@/assets/loginbg1080.mp4";
 const router = useRouter();
 const loading = ref(false);
 const formRef = ref();
+const authCardRef = ref(null);
 const bgVideoRef = ref(null);
 useLoopingVideo(bgVideoRef);
 const isDark = useDark();
@@ -223,28 +227,16 @@ onMounted(() => {
   applyGlobalFontSize(activeFontSize.value);
 });
 
-const runSpotlightTransition = (event, stateMutator) => {
-  if (!document.startViewTransition) {
-    stateMutator();
-    return;
-  }
-  const transition = document.startViewTransition(async () => {
-    stateMutator();
-    await nextTick();
-  });
-  transition.ready.catch(() => {});
-};
-
-const handleSpotlightThemeToggle = (event) => {
-  runSpotlightTransition(event, () => {
+const handleSpotlightThemeToggle = () => {
+  runAuthPageTurnTransition(authCardRef.value, () => {
     isDark.value = !isDark.value;
     applyThemePalette(activeThemeKey.value, isDark.value);
   });
 };
 
-const selectAccentTheme = (themeKey, event) => {
+const selectAccentTheme = (themeKey) => {
   if (themeKey === activeThemeKey.value) return;
-  runSpotlightTransition(event, () => {
+  runAuthPageTurnTransition(authCardRef.value, () => {
     applyThemePalette(themeKey, isDark.value);
   });
 };
@@ -413,22 +405,32 @@ const login = () => {
   font-size: calc(15px * var(--app-font-scale, 1));
 }
 
+.auth-card-frame {
+  width: 400px;
+  max-width: 100%;
+  border-radius: 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  transition: box-shadow 0.28s ease;
+}
+
+html.dark .auth-card-frame {
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
+}
+
 .mica-auth-card {
   position: relative;
   overflow: hidden;
-  width: 400px;
+  width: 100%;
   padding: 40px 36px;
   border-radius: 22px;
   background: var(--table-row-bg, #f6f9fe);
   border: 1px solid var(--table-border-color, #d3e1f4);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
-  transition: background-color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+  transition: background-color 0.28s ease, border-color 0.28s ease;
 }
 
 html.dark .mica-auth-card {
   background: var(--table-row-bg, #0c1322);
   border-color: var(--table-border-color, #1e2c46);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
 }
 
 /* ================= 浮窗右上角：精巧版纸张卷边（Page Curl / Dog-ear）明暗主题切换器 ================= */

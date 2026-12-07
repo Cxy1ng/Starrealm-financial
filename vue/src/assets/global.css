@@ -767,6 +767,52 @@ html.sr-theme-switching *::after {
   z-index: 99999;
 }
 
+/* 登录/注册页卡片右上角至左下角翻页式主题切换 */
+html.sr-auth-page-turn .mica-auth-card {
+  view-transition-name: auth-card;
+}
+
+html.sr-auth-page-turn .el-popper.palette-popover {
+  view-transition-name: auth-palette-popover;
+}
+
+html.sr-auth-page-turn::view-transition-group(root) {
+  z-index: 1;
+}
+
+::view-transition-group(auth-card) {
+  z-index: 25;
+}
+
+::view-transition-image-pair(auth-card) {
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+::view-transition-old(auth-card),
+::view-transition-new(auth-card) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(auth-card) {
+  z-index: 1;
+}
+
+::view-transition-new(auth-card) {
+  z-index: 2;
+}
+
+::view-transition-group(auth-palette-popover) {
+  z-index: 40;
+}
+
+::view-transition-old(auth-palette-popover),
+::view-transition-new(auth-palette-popover) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 /* 金额与统计数字专用等宽几何字体 */
 .num-font,
 .el-statistic__content,
