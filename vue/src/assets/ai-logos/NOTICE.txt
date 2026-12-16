@@ -1,0 +1,8 @@
+AI Model SVG Logos Pack (16 Models)
+====================================
+Source: @lobehub/icons-static-svg (https://github.com/lobehub/lobe-icons)
+License: MIT License
+
+Includes both color/ (official brand colors) and mono/ (currentColor monochrome) SVG files,
+plus aiModelIcons.js ready for direct import in Vue 3 / Vite projects.
+All brand logos and trademarks belong to their respective owners.
