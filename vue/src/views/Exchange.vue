@@ -84,12 +84,12 @@
       <div class="chat-header">
         <div class="chat-title-group">
           <div class="ai-avatar-badge">
-            <el-icon :size="18"><Cpu /></el-icon>
+            <AiModelLogo :brand="activeModelDisplay.brandKey" :model-id="activeModelState.modelId" :size="22" tone="color" />
           </div>
           <div class="model-info">
             <div class="model-name-row">
-              <span class="model-main-name">Deepseek V4.1 Flash</span>
-              <span class="model-sub-ver num-font">1017</span>
+              <span class="model-main-name">{{ activeModelDisplay.displayName }}</span>
+              <span v-if="activeModelDisplay.badge" class="model-sub-ver num-font">{{ activeModelDisplay.badge }}</span>
             </div>
             <div class="model-status-row" @click="checkConnectivity" title="点击刷新服务状态">
               <span class="status-dot" :class="connStatus.state"></span>
@@ -123,7 +123,7 @@
             :class="msg.role === 'user' ? 'msg-user' : 'msg-assistant'"
         >
           <div v-if="msg.role === 'assistant'" class="msg-avatar">
-            <el-icon :size="15"><Service /></el-icon>
+            <AiModelLogo :brand="activeModelDisplay.brandKey" :model-id="activeModelState.modelId" :size="16" tone="color" />
           </div>
 
           <div class="msg-bubble-wrap">
@@ -134,7 +134,7 @@
                 <span></span>
                 <span></span>
               </div>
-              <span class="tg-typing-label">DeepSeek 正在输入</span>
+              <span class="tg-typing-label">{{ activeModelDisplay.brandName }} 正在输入</span>
             </div>
 
             <!-- 正常/流式输出中的气泡 -->
@@ -194,19 +194,55 @@
               class="chat-inline-textarea"
               @keydown.enter.exact.prevent="sendMessage"
           />
-          <Transition name="btn-slide-pop">
-            <button
-                v-if="chatInput.trim().length > 0 || isTyping"
-                type="button"
-                class="embedded-send-circle-btn"
-                :disabled="!chatInput.trim() || isTyping || aiBanned"
-                :title="aiBanned ? '已封禁' : '发送消息 (Enter)'"
-                @click="sendMessage"
+          <div class="composer-right-actions">
+            <el-dropdown
+                trigger="click"
+                placement="top-end"
+                :disabled="isTyping || aiBanned"
+                @command="handleReasoningEffortSelect"
             >
-              <el-icon v-if="isTyping" class="is-loading"><Loading /></el-icon>
-              <el-icon v-else><Promotion /></el-icon>
-            </button>
-          </Transition>
+              <button
+                  type="button"
+                  class="exchange-effort-pill"
+                  :disabled="isTyping || aiBanned"
+                  :title="`思考强度：${activeReasoningOption.label}（${activeReasoningOption.desc}）`"
+              >
+                <span>思考:{{ activeReasoningOption.shortLabel }}</span>
+                <el-icon :size="11"><AiArrowDownIcon /></el-icon>
+              </button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item
+                      v-for="opt in REASONING_EFFORT_OPTIONS"
+                      :key="opt.value"
+                      :command="opt.value"
+                  >
+                    <div class="exchange-effort-row" :class="{ 'is-selected': activeModelState.reasoningEffort === opt.value }">
+                      <div class="exchange-effort-text">
+                        <span class="exchange-effort-title">{{ opt.label }}</span>
+                        <span class="exchange-effort-desc">{{ opt.desc }}</span>
+                      </div>
+                      <el-icon v-if="activeModelState.reasoningEffort === opt.value" :size="13"><AiCheckIcon /></el-icon>
+                    </div>
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+
+            <Transition name="btn-slide-pop">
+              <button
+                  v-if="chatInput.trim().length > 0 || isTyping"
+                  type="button"
+                  class="embedded-send-circle-btn"
+                  :disabled="!chatInput.trim() || isTyping || aiBanned"
+                  :title="aiBanned ? '已封禁' : '发送消息 (Enter)'"
+                  @click="sendMessage"
+              >
+                <el-icon v-if="isTyping" class="is-loading"><Loading /></el-icon>
+                <el-icon v-else><Promotion /></el-icon>
+              </button>
+            </Transition>
+          </div>
         </div>
       </div>
       <div class="sidebar-ephemeral-notice">
@@ -223,15 +259,13 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted, nextTick } from 'vue'
+import { reactive, ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   Refresh,
   Delete,
   Coin,
   Switch,
-  Cpu,
-  Service,
   TrendCharts,
   PieChart,
   Aim,
@@ -239,11 +273,24 @@ import {
   Promotion,
   Loading
 } from '@element-plus/icons-vue'
+import { ArrowDown as AiArrowDownIcon, Check as AiCheckIcon } from '@element-plus/icons-vue'
 import MarkdownIt from 'markdown-it'
 import request from '@/utils/request.js'
 import LegalAgreementDialog from '@/components/LegalAgreementDialog.vue'
+import AiModelLogo from '@/components/AiModelLogo.vue'
 import { inspectUserPromptLocally } from '@/utils/aiGuardrail.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
+import {
+  DEFAULT_AI_MODEL_ID,
+  DEFAULT_REASONING_EFFORT,
+  REASONING_EFFORT_OPTIONS,
+  formatRateSyncTime,
+  formatShortTime,
+  getReasoningEffortOption,
+  normalizeReasoningEffort,
+  resolveModelDisplayFromPayload,
+  setSiteModelMappings
+} from '@/utils/aiModel.js'
 
 const legalDialogVisible = ref(false)
 const legalActiveTab = ref('agreement')
@@ -315,7 +362,7 @@ const fetchExchangeRate = async () => {
 
   if (base === target) {
     exchangeRate.value = 1
-    updateTime.value = new Date().toLocaleTimeString()
+    updateTime.value = formatRateSyncTime()
     return
   }
 
@@ -326,7 +373,7 @@ const fetchExchangeRate = async () => {
     })
     if (res.code === 200 && res.data?.rate) {
       exchangeRate.value = Number(res.data.rate)
-      updateTime.value = res.data.updateTime || new Date().toLocaleTimeString()
+      updateTime.value = formatRateSyncTime(res.data.updateTime)
     } else {
       exchangeRate.value = 0
       rateErrorMsg.value = res.msg || '未配置 Finexly API Key'
@@ -354,6 +401,79 @@ const connStatus = reactive({
   message: '正在检测模型连通性...'
 })
 
+const defaultModelMeta = resolveModelDisplayFromPayload({ modelId: DEFAULT_AI_MODEL_ID })
+const activeModelState = reactive({
+  modelId: DEFAULT_AI_MODEL_ID,
+  displayName: defaultModelMeta.displayName,
+  badge: defaultModelMeta.badge,
+  brandName: defaultModelMeta.brandName,
+  brandKey: defaultModelMeta.brandKey,
+  reasoningEffort: DEFAULT_REASONING_EFFORT
+})
+const hasSessionEffortOverride = ref(false)
+
+const activeModelDisplay = computed(() => ({
+  id: activeModelState.modelId,
+  displayName: activeModelState.displayName,
+  badge: activeModelState.badge,
+  brandName: activeModelState.brandName,
+  brandKey: activeModelState.brandKey,
+  fullLabel: activeModelState.badge
+    ? `${activeModelState.displayName} ${activeModelState.badge}`
+    : activeModelState.displayName
+}))
+
+const activeReasoningOption = computed(() =>
+  getReasoningEffortOption(activeModelState.reasoningEffort)
+)
+
+const buildGreetingContent = (brandName) =>
+  `您好！我是您的智能外汇与私人理财客服助手 **${brandName}**。有任何换汇或理财问题都可以问我。`
+
+const applyAiRuntimeMeta = (payload = {}, { forceEffort = false } = {}) => {
+  const resolved = resolveModelDisplayFromPayload(payload)
+  activeModelState.modelId = resolved.id
+  activeModelState.displayName = resolved.displayName
+  activeModelState.badge = resolved.badge
+  activeModelState.brandName = resolved.brandName
+  activeModelState.brandKey = resolved.brandKey
+  if (payload.reasoningEffort && (forceEffort || !hasSessionEffortOverride.value)) {
+    activeModelState.reasoningEffort = normalizeReasoningEffort(payload.reasoningEffort)
+  }
+  if (messages.value.length > 0 && messages.value[0].isGreeting) {
+    messages.value[0].content = buildGreetingContent(resolved.brandName)
+  }
+}
+
+const handleReasoningEffortSelect = (effort) => {
+  activeModelState.reasoningEffort = normalizeReasoningEffort(effort)
+  hasSessionEffortOverride.value = true
+}
+
+const syncPublicModelMappings = async () => {
+  try {
+    const mapRes = await request.get('/deepseek/model-mappings')
+    if (mapRes.code === 200 && Array.isArray(mapRes.data?.mappings)) {
+      setSiteModelMappings(mapRes.data.mappings)
+    }
+  } catch {
+    // 忽略映射同步失败
+  }
+}
+
+const handleAiConfigChange = async (event) => {
+  const detail = event?.detail
+  if (!detail) return
+  if (detail.mappingsUpdated) {
+    await syncPublicModelMappings()
+    checkConnectivity()
+    return
+  }
+  hasSessionEffortOverride.value = false
+  applyAiRuntimeMeta(detail, { forceEffort: true })
+  checkConnectivity()
+}
+
 const checkConnectivity = async () => {
   connStatus.checking = true
   connStatus.state = 'checking'
@@ -361,6 +481,7 @@ const checkConnectivity = async () => {
   try {
     const res = await request.get('/deepseek/status')
     if (res.code === 200 && res.data) {
+      applyAiRuntimeMeta(res.data)
       aiBanned.value = !!res.data.aiBanned
       connStatus.connected = !!res.data.connected
       connStatus.state = res.data.state || (res.data.connected ? 'online' : 'error')
@@ -391,15 +512,13 @@ const handleChatScroll = () => {
   userScrolledUp.value = dist > 60
 }
 
-const nowTimeStr = () => {
-  const d = new Date()
-  return d.toTimeString().slice(0, 5)
-}
+const nowTimeStr = () => formatShortTime(new Date())
 
 const messages = ref([
   {
     role: 'assistant',
-    content: '您好！我是您的智能外汇与私人理财客服助手 **Deepseek V4.1 Flash**。上方汇率由 Finexly API 驱动并在本地实时折算，有任何换汇或理财问题都可以问我。',
+    isGreeting: true,
+    content: buildGreetingContent(activeModelState.brandName),
     time: nowTimeStr(),
     waitingFirstToken: false,
     streaming: false
@@ -528,7 +647,7 @@ const sendMessage = async () => {
   const historyPayload = [
     {
       role: 'system',
-      content: `你是星界 (Star Realm) 内置的智能外汇与理财客服助手（模型标识：Deepseek V4.1 Flash 1017）。当前用户上方汇率计算器状态为：${data.form.amount} ${data.form.base} -> ${data.form.target}（Finexly 单价汇率：${exchangeRate.value || '未查询'}，本地折算：${convertedResult.value}）。请用简洁、友好、条理清晰的中文回答。`
+      content: `你是星界 (Star Realm) 内置的智能外汇与理财客服助手（模型标识：${activeModelDisplay.value.fullLabel}）。当前用户上方汇率计算器状态为：${data.form.amount} ${data.form.base} -> ${data.form.target}（Finexly 单价汇率：${exchangeRate.value || '未查询'}，本地折算：${convertedResult.value}）。请用简洁、友好、条理清晰的中文回答。`
     },
     ...messages.value
       .slice(0, -1)
@@ -543,7 +662,11 @@ const sendMessage = async () => {
         'Content-Type': 'application/json',
         'token': userToken || ''
       },
-      body: JSON.stringify({ messages: historyPayload })
+      body: JSON.stringify({
+        messages: historyPayload,
+        modelId: activeModelState.modelId,
+        reasoningEffort: activeModelState.reasoningEffort
+      })
     })
 
     const contentType = response.headers.get('content-type') || ''
@@ -612,9 +735,15 @@ const sendMessage = async () => {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   fetchExchangeRate()
+  await syncPublicModelMappings()
   checkConnectivity()
+  window.addEventListener('ai-config-change', handleAiConfigChange)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('ai-config-change', handleAiConfigChange)
 })
 </script>
 
@@ -822,15 +951,23 @@ html.dark .chat-widget {
 }
 
 .ai-avatar-badge {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 11px;
-  background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
-  color: #fff;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(var(--theme-rgb), 0.24);
+  color: #0f172a;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 12px rgba(var(--theme-rgb), 0.28);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+html.dark .ai-avatar-badge {
+  background: rgba(15, 23, 42, 0.88);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #f8fafc;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
 .model-info {
@@ -852,12 +989,21 @@ html.dark .chat-widget {
 }
 
 .model-sub-ver {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: rgba(var(--theme-rgb), 0.12);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(var(--theme-rgb), 0.14);
   color: var(--el-color-primary);
+  border: 1px solid rgba(var(--theme-rgb), 0.32);
+  letter-spacing: 0.02em;
+}
+
+html.dark .model-sub-ver {
+  background: rgba(var(--theme-rgb), 0.32);
+  color: color-mix(in srgb, var(--el-color-primary) 26%, #ffffff);
+  border-color: rgba(var(--theme-rgb), 0.62);
+  box-shadow: 0 1px 6px rgba(var(--theme-rgb), 0.24);
 }
 
 .model-status-row {
@@ -1226,6 +1372,70 @@ html.dark .chat-composer-box {
 
 .chat-inline-textarea :deep(.el-textarea__inner)::placeholder {
   color: var(--el-text-color-placeholder, #94a3b8);
+}
+
+.composer-right-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-bottom: 1px;
+}
+
+.exchange-effort-pill {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--el-text-color-regular);
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+
+.exchange-effort-pill:hover:not(:disabled) {
+  border-color: rgba(var(--theme-rgb), 0.45);
+  color: var(--el-color-primary);
+  background: rgba(var(--theme-rgb), 0.08);
+}
+
+.exchange-effort-pill:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.exchange-effort-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 148px;
+}
+
+.exchange-effort-row.is-selected {
+  color: var(--el-color-primary);
+}
+
+.exchange-effort-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.exchange-effort-title {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.exchange-effort-desc {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
 }
 
 .embedded-send-circle-btn {

@@ -161,7 +161,7 @@
       <!-- 右栏：安全中心 & DeepSeek 密钥加密金库 -->
       <el-col :xs="24" :lg="10">
         <div class="right-security-stack">
-          <!-- 卡片 1：DeepSeek API Key 独立加密金库（不展示任何 sk-xxxx 内容，仅告知是否已加密存过） -->
+          <!-- 卡片 1：AI 模型与 API 配置（密钥独立加密存储，不展示明文） -->
           <div class="bento-panel vault-panel">
             <div class="panel-head">
               <div class="panel-title-group">
@@ -169,8 +169,8 @@
                   <el-icon :size="18"><Key /></el-icon>
                 </div>
                 <div>
-                  <h3 class="panel-title">DeepSeek API配置</h3>
-                  <span class="panel-sub">加密存储，仅供该账户使用</span>
+                  <h3 class="panel-title">AI 模型与 API 配置</h3>
+                  <span class="panel-sub">密钥加密存储，支持自定义端点、模型拉取与思考强度</span>
                 </div>
               </div>
               <el-tag :type="hasStoredKey ? 'success' : 'warning'" effect="light" round>
@@ -187,17 +187,17 @@
                   {{ hasStoredKey ? '已配置个人 API Key' : '未配置个人 API Key' }}
                 </div>
                 <div class="vault-sub-line">
-                  {{ hasStoredKey ? '可在下方输入新密钥进行更新或清除。' : '配置后即可使用智能账单分析与 AI 财务助手。' }}
+                  {{ hasStoredKey ? '可更新密钥，或调整下方端点、模型与思考强度后保存。' : '配置密钥后即可使用智能账单分析与侧边栏 AI 助手。' }}
                 </div>
               </div>
             </div>
 
-            <!-- DeepSeek 注册与获取 API Key 引导 -->
+            <!-- API Key 获取引导 -->
             <div class="vault-guide-box">
               <div class="guide-box-content">
                 <el-icon class="guide-lead-icon"><Promotion /></el-icon>
                 <div class="guide-text">
-                  <span>没有 API Key 或未注册账号？前往</span>
+                  <span>未获取 API Key？可前往</span>
                   <a
                     href="https://platform.deepseek.com/"
                     target="_blank"
@@ -207,40 +207,123 @@
                     DeepSeek 开放平台官网
                     <el-icon :size="12" style="margin-left: 2px;"><TopRight /></el-icon>
                   </a>
-                  <span>注册并创建专属 API Key。</span>
+                  <span>注册并创建密钥，或在下方填写自定义兼容端点。</span>
                 </div>
               </div>
             </div>
 
-            <div class="vault-input-area">
-              <div class="input-Row">
+            <div class="vault-input-area ai-config-stack">
+              <div class="ai-field-block">
+                <div class="ai-field-label">
+                  <span>API 密钥</span>
+                  <span class="ai-field-hint">加密存储</span>
+                </div>
                 <el-input
                     v-model="newApiKeyInput"
                     type="password"
                     show-password
                     clearable
                     autocomplete="new-password"
-                    :placeholder="hasStoredKey ? '输入新的 API Key 以覆盖原有加密密钥...' : '请输入您的 DeepSeek API Key (sk-...)'"
+                    :placeholder="hasStoredKey ? '输入新 API Key 覆盖已存密钥（留空则保持不变）' : '请输入 API Key (sk-...)'"
                 />
               </div>
+
+              <div class="ai-field-block">
+                <div class="ai-field-label">
+                  <span>API 端点 (Base URL，可选)</span>
+                  <span class="ai-field-hint">默认：{{ aiPrefs.defaultBaseUrl }}</span>
+                </div>
+                <el-input
+                    v-model="aiPrefs.baseUrl"
+                    clearable
+                    :placeholder="aiBaseUrlPlaceholder"
+                />
+              </div>
+
+              <div class="ai-field-block">
+                <div class="ai-field-label">
+                  <span>当前激活模型</span>
+                  <span class="ai-field-hint">支持从端点拉取或手动输入</span>
+                </div>
+                <div class="ai-fetch-row">
+                  <el-select
+                      v-model="aiPrefs.modelId"
+                      filterable
+                      allow-create
+                      default-first-option
+                      placeholder="选择或输入模型 ID"
+                      class="ai-model-select"
+                  >
+                    <template #prefix>
+                      <AiModelLogo :brand="selectedModelDisplay.brandKey" :model-id="aiPrefs.modelId" :size="16" />
+                    </template>
+                    <el-option
+                        v-for="item in modelOptions"
+                        :key="item.id"
+                        :label="item.dashedLabel"
+                        :value="item.id"
+                    >
+                      <div class="ai-model-option-item">
+                        <span class="ai-option-display">
+                          <AiModelLogo :brand="item.brandKey" :model-id="item.id" :size="15" />
+                          <span>{{ item.dashedLabel }}</span>
+                        </span>
+                        <span class="ai-option-raw num-font">{{ item.id }}</span>
+                      </div>
+                    </el-option>
+                  </el-select>
+                  <el-button
+                      plain
+                      class="ai-fetch-btn"
+                      :loading="fetchingModels"
+                      @click="fetchAvailableModels"
+                  >
+                    <el-icon v-if="!fetchingModels" style="margin-right: 4px"><AiRefreshIcon /></el-icon>
+                    获取模型
+                  </el-button>
+                </div>
+                <div v-if="modelsFetchError" class="ai-fetch-error">{{ modelsFetchError }}</div>
+              </div>
+
+              <div class="ai-field-block">
+                <div class="ai-field-label">
+                  <span>思考强度</span>
+                  <span class="ai-field-hint">可在对话输入框临时切换</span>
+                </div>
+                <div class="ai-effort-pills" role="radiogroup" aria-label="思考强度">
+                  <button
+                      v-for="opt in REASONING_EFFORT_OPTIONS"
+                      :key="opt.value"
+                      type="button"
+                      class="ai-effort-pill"
+                      :class="{ 'is-active': aiPrefs.reasoningEffort === opt.value }"
+                      :title="opt.desc"
+                      @click="aiPrefs.reasoningEffort = opt.value"
+                  >
+                    <span>{{ opt.label }}</span>
+                  </button>
+                </div>
+              </div>
+
               <div class="vault-btn-row">
-                <el-button
-                    type="primary"
-                    :loading="savingKey"
-                    :disabled="!newApiKeyInput.trim()"
-                    @click="saveApiKeyOnly"
-                >
-                  <el-icon style="margin-right: 5px"><Check /></el-icon>
-                  保存密钥
-                </el-button>
                 <el-button
                     v-if="hasStoredKey"
                     type="danger"
                     plain
-                    :loading="savingKey"
+                    class="vault-action-btn vault-clear-btn"
+                    :loading="savingKey || savingAiConfig"
                     @click="clearStoredApiKey"
                 >
-                  <el-icon style="margin-right: 4px"><Delete /></el-icon>清除已存密钥
+                  <el-icon style="margin-right: 5px"><Delete /></el-icon>清除已存密钥
+                </el-button>
+                <el-button
+                    type="primary"
+                    class="vault-action-btn vault-save-btn"
+                    :loading="savingAiConfig"
+                    @click="saveAiConfiguration"
+                >
+                  <el-icon style="margin-right: 5px"><Check /></el-icon>
+                  {{ newApiKeyInput.trim() ? '保存密钥与配置' : '保存模型配置' }}
                 </el-button>
               </div>
             </div>
@@ -529,6 +612,7 @@ import {
   WarningFilled,
   ZoomIn
 } from "@element-plus/icons-vue";
+import { Refresh as AiRefreshIcon } from "@element-plus/icons-vue";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import request from "@/utils/request.js";
@@ -538,6 +622,18 @@ import { useThemePalette } from "@/utils/theme.js";
 
 import { validatePasswordRule, validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
 import { getStoredLoginUser, updateStoredLoginUser } from "@/utils/auth.js";
+import AiModelLogo from "@/components/AiModelLogo.vue";
+import {
+  DEFAULT_AI_BASE_URL,
+  DEFAULT_AI_MODEL_ID,
+  DEFAULT_REASONING_EFFORT,
+  REASONING_EFFORT_OPTIONS,
+  buildDashedLabel,
+  formatAiModelDisplay,
+  normalizeReasoningEffort,
+  notifyAiConfigChanged,
+  setSiteModelMappings
+} from "@/utils/aiModel.js";
 import { useAuthTransition } from "@/composables/useAuthTransition.js";
 
 const route = useRoute();
@@ -567,6 +663,59 @@ const formRef = ref();
 const hasStoredKey = ref(false);
 const newApiKeyInput = ref("");
 const savingKey = ref(false);
+
+const aiPrefs = reactive({
+  baseUrl: "",
+  defaultBaseUrl: DEFAULT_AI_BASE_URL,
+  modelId: DEFAULT_AI_MODEL_ID,
+  reasoningEffort: DEFAULT_REASONING_EFFORT
+});
+const fetchedModels = ref([]);
+const modelsFetchError = ref("");
+const fetchingModels = ref(false);
+const savingAiConfig = ref(false);
+const mappingRevision = ref(0);
+
+const aiBaseUrlPlaceholder = computed(() =>
+  `默认端点：${aiPrefs.defaultBaseUrl || DEFAULT_AI_BASE_URL}（留空则使用默认）`
+);
+
+const selectedModelDisplay = computed(() => {
+  void mappingRevision.value;
+  return formatAiModelDisplay(aiPrefs.modelId || DEFAULT_AI_MODEL_ID);
+});
+
+const modelOptions = computed(() => {
+  void mappingRevision.value;
+  const seen = new Set();
+  const list = [];
+  const pushItem = (raw) => {
+    const base = formatAiModelDisplay(typeof raw === "string" ? raw : (raw?.id || ""));
+    const displayName = typeof raw === "object" && raw?.displayName ? raw.displayName : base.displayName;
+    const badge = typeof raw === "object" && raw?.badge !== undefined ? raw.badge : base.badge;
+    const formatted = {
+      ...base,
+      displayName,
+      badge,
+      dashedLabel: (typeof raw === "object" && raw?.dashedLabel) ? raw.dashedLabel : buildDashedLabel(displayName, badge, base.id),
+      brandKey: (typeof raw === "object" && raw?.brandKey) ? raw.brandKey : base.brandKey
+    };
+    if (!formatted.id || seen.has(formatted.id)) return;
+    seen.add(formatted.id);
+    list.push(formatted);
+  };
+
+  fetchedModels.value.forEach(pushItem);
+  if (aiPrefs.modelId) {
+    pushItem(aiPrefs.modelId);
+  }
+  if (!list.length) {
+    pushItem("deepseek-chat");
+    pushItem("deepseek-v4-pro");
+    pushItem("deepseek-reasoner");
+  }
+  return list;
+});
 
 const roleLabel = computed(() => {
   if (data.user.perm === 15) return "超级管理员";
@@ -708,32 +857,132 @@ const updateUserProfile = () => {
   });
 };
 
-// ==================== 独立保存或清除 DeepSeek API Key ====================
-const saveApiKeyOnly = async () => {
-  const trimmed = newApiKeyInput.value.trim();
-  if (!trimmed) return;
-  const api = getUpdateEndpoint();
-  if (!api) return;
-
-  savingKey.value = true;
+// ==================== 加载、拉取与保存 AI 模型及 API Key 配置 ====================
+/**
+ * 加载当前账户的 AI 端点、激活模型与思考强度偏好。
+ */
+const loadAiPreferences = async () => {
   try {
-    const payload = {
-      id: data.user.id,
-      perm: data.user.perm,
-      username: data.form.username || data.user.username,
-      apiKey: trimmed
-    };
-    const res = await request.put(api, payload);
-    if (res.code === 200) {
+    const mapRes = await request.get("/deepseek/model-mappings");
+    if (mapRes.code === 200 && Array.isArray(mapRes.data?.mappings)) {
+      setSiteModelMappings(mapRes.data.mappings);
+      mappingRevision.value++;
+    }
+  } catch {
+    // 忽略映射拉取异常，自动使用内置规则
+  }
+  try {
+    const res = await request.get("/deepseek/preferences");
+    if (res.code === 200 && res.data) {
+      aiPrefs.baseUrl = res.data.baseUrl || "";
+      aiPrefs.defaultBaseUrl = res.data.defaultBaseUrl || DEFAULT_AI_BASE_URL;
+      aiPrefs.modelId = res.data.modelId || DEFAULT_AI_MODEL_ID;
+      aiPrefs.reasoningEffort = normalizeReasoningEffort(res.data.reasoningEffort);
+      notifyAiConfigChanged({
+        baseUrl: res.data.effectiveBaseUrl || res.data.baseUrl || aiPrefs.defaultBaseUrl,
+        modelId: aiPrefs.modelId,
+        model: res.data.model,
+        build: res.data.build,
+        dashedLabel: res.data.dashedLabel,
+        brandKey: res.data.brandKey,
+        reasoningEffort: aiPrefs.reasoningEffort
+      });
+    }
+  } catch (e) {
+    // 偏好加载失败时保留默认配置，不影响个人中心其余资料展示
+  }
+};
+
+/**
+ * 向目标端点拉取模型列表（支持使用尚未保存的临时 API Key 与 Base URL）。
+ */
+const fetchAvailableModels = async () => {
+  const tempKey = newApiKeyInput.value.trim();
+  if (!tempKey && !hasStoredKey.value) {
+    ElMessage.warning("请先输入或保存 API Key 后再获取模型");
+    return;
+  }
+  fetchingModels.value = true;
+  modelsFetchError.value = "";
+  try {
+    const res = await request.post("/deepseek/models", {
+      baseUrl: aiPrefs.baseUrl.trim(),
+      ...(tempKey ? { apiKey: tempKey } : {})
+    });
+    if (res.code === 200 && res.data) {
+      const models = Array.isArray(res.data.models) ? res.data.models : [];
+      fetchedModels.value = models;
+      if (!models.length) {
+        modelsFetchError.value = "端点返回列表为空，可在上方输入框手动输入模型 ID";
+        ElMessage.warning(modelsFetchError.value);
+      } else {
+        if (!aiPrefs.modelId) {
+          aiPrefs.modelId = models[0].id;
+        }
+        ElMessage.success(`已获取 ${models.length} 个模型`);
+      }
+    } else {
+      modelsFetchError.value = res.msg || "获取模型失败";
+      ElMessage.error(modelsFetchError.value);
+    }
+  } catch (e) {
+    modelsFetchError.value = "获取模型失败，请检查端点地址与网络连接";
+    ElMessage.error(modelsFetchError.value);
+  } finally {
+    fetchingModels.value = false;
+  }
+};
+
+/**
+ * 保存 AI 配置（若填写了新密钥则同步加密保存 API Key，并保存端点、模型与思考强度）。
+ */
+const saveAiConfiguration = async () => {
+  const trimmedKey = newApiKeyInput.value.trim();
+  savingAiConfig.value = true;
+  try {
+    if (trimmedKey) {
+      const api = getUpdateEndpoint();
+      if (!api) return;
+      const keyRes = await request.put(api, {
+        id: data.user.id,
+        perm: data.user.perm,
+        username: data.form.username || data.user.username,
+        apiKey: trimmedKey
+      });
+      if (keyRes.code !== 200) {
+        ElMessage.error(keyRes.msg || "密钥保存失败");
+        return;
+      }
       hasStoredKey.value = true;
       newApiKeyInput.value = "";
       syncLocalStorageUser();
-      ElMessage.success("API 密钥已保存");
+    }
+
+    const prefRes = await request.post("/deepseek/preferences", {
+      baseUrl: aiPrefs.baseUrl.trim(),
+      modelId: (aiPrefs.modelId || DEFAULT_AI_MODEL_ID).trim(),
+      reasoningEffort: normalizeReasoningEffort(aiPrefs.reasoningEffort)
+    });
+    if (prefRes.code === 200 && prefRes.data) {
+      aiPrefs.baseUrl = prefRes.data.baseUrl || "";
+      aiPrefs.defaultBaseUrl = prefRes.data.defaultBaseUrl || DEFAULT_AI_BASE_URL;
+      aiPrefs.modelId = prefRes.data.modelId || DEFAULT_AI_MODEL_ID;
+      aiPrefs.reasoningEffort = normalizeReasoningEffort(prefRes.data.reasoningEffort);
+      notifyAiConfigChanged({
+        baseUrl: prefRes.data.effectiveBaseUrl || prefRes.data.baseUrl || aiPrefs.defaultBaseUrl,
+        modelId: aiPrefs.modelId,
+        model: prefRes.data.model,
+        build: prefRes.data.build,
+        dashedLabel: prefRes.data.dashedLabel,
+        brandKey: prefRes.data.brandKey,
+        reasoningEffort: aiPrefs.reasoningEffort
+      });
+      ElMessage.success(trimmedKey ? "API 密钥与模型配置已保存" : "模型配置已保存");
     } else {
-      ElMessage.error(res.msg || "密钥保存失败");
+      ElMessage.error(prefRes.msg || "模型配置保存失败");
     }
   } finally {
-    savingKey.value = false;
+    savingAiConfig.value = false;
   }
 };
 
@@ -908,6 +1157,7 @@ watch(
 onMounted(() => {
   applyGlobalFontSize(currentFontSize.value);
   loadProfile();
+  loadAiPreferences();
 });
 </script>
 
@@ -1123,6 +1373,112 @@ html.dark .bento-panel {
   margin-bottom: 18px;
   padding-bottom: 14px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.ai-config-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ai-field-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.ai-field-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--el-text-color-secondary);
+}
+
+.ai-fetch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ai-model-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-fetch-btn {
+  flex-shrink: 0;
+  border-radius: 10px !important;
+  font-weight: 600;
+}
+
+.ai-model-option-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.ai-option-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.ai-option-raw {
+  font-size: 11.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.ai-fetch-error {
+  font-size: 12px;
+  color: var(--el-color-danger);
+}
+
+.ai-effort-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ai-effort-pill {
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--table-border-color, #d3e1f4);
+  background: var(--el-bg-color);
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.ai-effort-pill:hover {
+  border-color: rgba(var(--theme-rgb), 0.45);
+  color: var(--el-color-primary);
+}
+
+.ai-effort-pill.is-active {
+  background: rgba(var(--theme-rgb), 0.12);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+  box-shadow: 0 2px 8px rgba(var(--theme-rgb), 0.14);
+}
+
+html.dark .ai-effort-pill {
+  border-color: var(--table-border-color, #1e2c46);
+  background: rgba(15, 23, 42, 0.55);
 }
 
 .panel-title-group {
@@ -1356,8 +1712,24 @@ html.dark .bio-showcase-box {
 .vault-btn-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: flex-end;
   flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.vault-btn-row :deep(.vault-action-btn) {
+  border-radius: 10px !important;
+  font-weight: 600;
+  min-width: 124px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.vault-btn-row :deep(.vault-save-btn) {
+  box-shadow: 0 4px 12px rgba(var(--theme-rgb), 0.25);
+}
+
+.vault-btn-row :deep(.vault-action-btn:hover:not(:disabled)) {
+  transform: translateY(-1px);
 }
 
 .security-row {
