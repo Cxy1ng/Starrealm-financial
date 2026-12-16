@@ -310,6 +310,110 @@
         </el-card>
       </el-col>
     </el-row>
+
+    <!-- 第三行：全站 AI 模型显示映射管理（支持管理员一键从端点拉取自动生成并持久化下发全站） -->
+    <el-row class="stagger-3" style="margin-top: 18px;">
+      <el-col :span="24">
+        <el-card shadow="never" class="config-section-card">
+          <template #header>
+            <div class="card-head-row">
+              <div class="head-left">
+                <el-icon class="head-icon"><Cpu /></el-icon>
+                <span class="head-title">全站 AI 模型显示映射管理</span>
+              </div>
+              <el-tag :type="mappingsIsDefault ? 'info' : 'success'" size="small" effect="light" round>
+                {{ mappingsIsDefault ? '默认规则' : '已自定义规则' }}
+              </el-tag>
+            </div>
+          </template>
+
+          <div class="mapping-toolbar">
+            <el-input
+                v-model="mappingSyncApiKey"
+                type="password"
+                show-password
+                clearable
+                placeholder="可选：用于拉取 /v1/models 的 API Key（留空优先复用管理员个人已存密钥）"
+                class="mapping-key-input"
+            />
+            <div class="mapping-toolbar-btns">
+              <el-button
+                  type="primary"
+                  :loading="syncingMappings"
+                  @click="syncModelMappings"
+              >
+                <el-icon v-if="!syncingMappings" style="margin-right: 4px;"><Refresh /></el-icon>
+                一键从端点更新映射
+              </el-button>
+              <el-button plain @click="addMappingRow">
+                新增一条
+              </el-button>
+              <el-button plain :loading="savingMappings" @click="resetModelMappings">
+                恢复默认
+              </el-button>
+              <el-button type="success" :loading="savingMappings" @click="saveModelMappings">
+                <el-icon style="margin-right: 4px;"><Check /></el-icon>保存映射变更
+              </el-button>
+            </div>
+          </div>
+
+          <div class="field-help" style="margin-bottom: 12px;">
+            拉取端点（{{ form.deepseek_base_url || 'https://api.deepseek.com' }}）时将结合上游元数据与词法引擎自动识别名称、版本角标与品牌 Logo；下方规则由全站用户共享并覆盖内置默认识别。
+          </div>
+
+          <el-table :data="modelMappings" size="small" border class="mapping-table" max-height="360">
+            <el-table-column label="模型 ID / 匹配规则" min-width="155">
+              <template #default="{ row }">
+                <el-input v-model="row.pattern" size="small" placeholder="例如 deepseek-chat" />
+              </template>
+            </el-table-column>
+            <el-table-column label="匹配" width="102">
+              <template #default="{ row }">
+                <el-select v-model="row.matchType" size="small" style="width: 100%;">
+                  <el-option label="精确" value="exact" />
+                  <el-option label="前缀" value="prefix" />
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="主名称" min-width="150">
+              <template #default="{ row }">
+                <el-input v-model="row.displayName" size="small" placeholder="如 DeepSeek V4" />
+              </template>
+            </el-table-column>
+            <el-table-column label="角标" width="104">
+              <template #default="{ row }">
+                <el-input v-model="row.badge" size="small" placeholder="Pro / 1214" />
+              </template>
+            </el-table-column>
+            <el-table-column label="设置页代号" min-width="175">
+              <template #default="{ row }">
+                <el-input v-model="row.dashedLabel" size="small" placeholder="留空自动拼装连字符" />
+              </template>
+            </el-table-column>
+            <el-table-column label="品牌 SVG" width="144">
+              <template #default="{ row }">
+                <div class="mapping-brand-cell">
+                  <AiModelLogo :brand="row.brandKey" :model-id="row.pattern" :size="16" tone="color" />
+                  <el-select v-model="row.brandKey" size="small" style="flex: 1; min-width: 0;">
+                    <el-option
+                        v-for="b in BRAND_OPTIONS"
+                        :key="b.value"
+                        :label="b.label"
+                        :value="b.value"
+                    />
+                  </el-select>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="64" align="center">
+              <template #default="{ $index }">
+                <el-button type="danger" link size="small" @click="removeMappingRow($index)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-card>
+      </el-col>
+    </el-row>
   </div>
 </template>
 
@@ -319,11 +423,38 @@ import { ElMessage } from 'element-plus'
 import { Setting, Refresh, Check, Coin, Cpu, CircleCheckFilled, Avatar, Upload, View, ArrowDown, ZoomIn, ZoomOut, Rank } from '@element-plus/icons-vue'
 import defaultAvatar from '@/assets/avatar.jpg'
 import request from '@/utils/request.js'
+import AiModelLogo from '@/components/AiModelLogo.vue'
+import { notifyAiConfigChanged, setSiteModelMappings } from '@/utils/aiModel.js'
+
+const BRAND_OPTIONS = [
+  { label: 'DeepSeek', value: 'deepseek' },
+  { label: 'Gemini', value: 'gemini' },
+  { label: 'OpenAI GPT', value: 'gpt' },
+  { label: 'Claude', value: 'claude' },
+  { label: 'Grok', value: 'grok' },
+  { label: 'GLM', value: 'glm' },
+  { label: 'Qwen', value: 'qwen' },
+  { label: '腾讯混元', value: 'hunyuan' },
+  { label: 'Kimi', value: 'kimi' },
+  { label: '豆包', value: 'doubao' },
+  { label: 'MiniMax', value: 'minimax' },
+  { label: 'Llama', value: 'meta' },
+  { label: 'Mistral', value: 'mistral' },
+  { label: 'Perplexity', value: 'perplexity' },
+  { label: '文心一言', value: 'wenxin' },
+  { label: '阶跃星辰', value: 'stepfun' },
+  { label: '通用', value: 'generic' }
+]
 
 const loading = ref(false)
 const saving = ref(false)
 const testingRate = ref(false)
 const rateTestResult = ref('')
+const modelMappings = ref([])
+const mappingsIsDefault = ref(true)
+const mappingSyncApiKey = ref('')
+const syncingMappings = ref(false)
+const savingMappings = ref(false)
 
 const cropperCanvasRef = ref(null)
 const previewRole = ref('user')
@@ -647,8 +778,99 @@ const testFinexlyRate = async () => {
   }
 }
 
+const loadModelMappings = async () => {
+  try {
+    const res = await request.get('/site-configs/model-mappings')
+    if (res.code === 200 && res.data) {
+      modelMappings.value = Array.isArray(res.data.mappings) ? res.data.mappings : []
+      mappingsIsDefault.value = !!res.data.isDefault
+      setSiteModelMappings(modelMappings.value)
+    }
+  } catch {
+    // 忽略局部加载失败
+  }
+}
+
+const addMappingRow = () => {
+  modelMappings.value.unshift({
+    pattern: '',
+    matchType: 'exact',
+    displayName: '',
+    badge: '',
+    dashedLabel: '',
+    brandKey: 'generic'
+  })
+}
+
+const removeMappingRow = (index) => {
+  modelMappings.value.splice(index, 1)
+}
+
+const syncModelMappings = async () => {
+  syncingMappings.value = true
+  try {
+    const res = await request.post('/site-configs/model-mappings/sync', {
+      baseUrl: form.deepseek_base_url || 'https://api.deepseek.com',
+      ...(mappingSyncApiKey.value.trim() ? { apiKey: mappingSyncApiKey.value.trim() } : {})
+    })
+    if (res.code === 200 && res.data) {
+      modelMappings.value = Array.isArray(res.data.mappings) ? res.data.mappings : []
+      mappingsIsDefault.value = !!res.data.isDefault
+      setSiteModelMappings(modelMappings.value)
+      notifyAiConfigChanged({ mappingsUpdated: true })
+      ElMessage.success(`已扫描 ${res.data.fetchedCount || 0} 个模型，自动补充 ${res.data.addedCount || 0} 条映射并生效`)
+    } else {
+      ElMessage.error(res.msg || '拉取模型映射失败')
+    }
+  } finally {
+    syncingMappings.value = false
+  }
+}
+
+const saveModelMappings = async () => {
+  const validRows = modelMappings.value.filter((r) => r && String(r.pattern || '').trim())
+  if (!validRows.length) {
+    ElMessage.warning('请至少保留一条模型映射规则')
+    return
+  }
+  savingMappings.value = true
+  try {
+    const res = await request.put('/site-configs/model-mappings', { mappings: validRows })
+    if (res.code === 200 && res.data) {
+      modelMappings.value = Array.isArray(res.data.mappings) ? res.data.mappings : []
+      mappingsIsDefault.value = !!res.data.isDefault
+      setSiteModelMappings(modelMappings.value)
+      notifyAiConfigChanged({ mappingsUpdated: true })
+      ElMessage.success('全站模型显示映射已保存')
+    } else {
+      ElMessage.error(res.msg || '映射保存失败')
+    }
+  } finally {
+    savingMappings.value = false
+  }
+}
+
+const resetModelMappings = async () => {
+  savingMappings.value = true
+  try {
+    const res = await request.post('/site-configs/model-mappings/reset')
+    if (res.code === 200 && res.data) {
+      modelMappings.value = Array.isArray(res.data.mappings) ? res.data.mappings : []
+      mappingsIsDefault.value = true
+      setSiteModelMappings(modelMappings.value)
+      notifyAiConfigChanged({ mappingsUpdated: true })
+      ElMessage.success('已恢复默认映射规则')
+    } else {
+      ElMessage.error(res.msg || '重置失败')
+    }
+  } finally {
+    savingMappings.value = false
+  }
+}
+
 onMounted(() => {
   loadConfigs()
+  loadModelMappings()
 })
 </script>
 
@@ -1089,5 +1311,36 @@ html.dark .badge-small {
   font-size: 11.5px;
   color: var(--el-text-color-secondary);
   line-height: 1.3;
+}
+
+.mapping-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 8px;
+}
+
+.mapping-key-input {
+  flex: 1 1 280px;
+  min-width: 220px;
+}
+
+.mapping-toolbar-btns {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mapping-toolbar-btns :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
+.mapping-brand-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 </style>

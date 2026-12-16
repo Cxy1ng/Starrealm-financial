@@ -35,7 +35,10 @@ public class SiteConfigService {
         return key != null && (key.endsWith("_key") || key.endsWith("_secret") || key.contains("api_key"));
     }
 
-    private void checkAdminPerm() {
+    /**
+     * 校验当前操作者必须为管理员或超级管理员
+     */
+    public void checkAdminPerm() {
         Account currentUser = TokenUtils.getCurrentUser();
         if (currentUser == null || currentUser.getPerm() == null) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
@@ -55,7 +58,9 @@ public class SiteConfigService {
         List<SiteConfig> list = new java.util.ArrayList<>();
         for (SiteConfig item : all) {
             String k = item.getConfigKey();
-            if (k != null && (k.startsWith("user_ban_") || k.startsWith("account_ban_") || k.startsWith("ai_ban_") || k.startsWith("user_violations_") || k.startsWith("ai_chat_state_"))) {
+            if (k != null && (k.startsWith("user_ban_") || k.startsWith("account_ban_") || k.startsWith("ai_ban_")
+                    || k.startsWith("user_violations_") || k.startsWith("ai_chat_state_")
+                    || k.startsWith("ai_user_prefs_") || "ai_model_display_mappings".equals(k))) {
                 continue;
             }
             boolean hasVal = StrUtil.isNotBlank(item.getConfigValue());
