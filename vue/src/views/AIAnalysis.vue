@@ -6,13 +6,12 @@
       <header class="stage-header stagger-1">
         <div class="header-brand">
           <div class="ds-glow-badge">
-            <el-icon :size="20"><Cpu /></el-icon>
+            <AiModelLogo :brand="activeModelDisplay.brandKey" :model-id="activeModelState.modelId" :size="24" tone="color" />
           </div>
           <div class="model-meta">
             <div class="model-title-row">
-              <span class="model-name">Deepseek V4.1 Flash</span>
-              <span class="model-build num-font">1017</span>
-              <span class="scene-tag">智能账单分析</span>
+              <span class="model-name">{{ activeModelDisplay.displayName }}</span>
+              <span v-if="activeModelDisplay.badge" class="model-build num-font">{{ activeModelDisplay.badge }}</span>
             </div>
             <div class="conn-status-pill" @click="checkConnectivity" title="点击刷新服务状态">
               <span class="status-dot" :class="connStatus.state"></span>
@@ -25,42 +24,45 @@
 
         <div class="header-actions">
           <el-tooltip content="检查服务状态" placement="bottom">
-            <el-button circle size="small" @click="checkConnectivity" :loading="connStatus.checking">
-              <el-icon><Refresh /></el-icon>
+            <el-button circle class="header-icon-btn" @click="checkConnectivity" :loading="connStatus.checking">
+              <el-icon v-if="!connStatus.checking"><Refresh /></el-icon>
             </el-button>
           </el-tooltip>
-          <el-button
-              v-if="hasStartedChat"
-              size="small"
-              type="primary"
-              @click="startNewSession"
-          >
-            <el-icon style="margin-right: 4px"><Plus /></el-icon>开启新对话
-          </el-button>
-          <el-button
-              v-if="hasStartedChat"
-              size="small"
-              plain
-              @click="resetToInitialChart"
-          >
-            <el-icon style="margin-right: 4px"><PieChart /></el-icon>返回收支看板
-          </el-button>
-          <el-button
-              size="small"
-              type="success"
-              plain
-              @click="showHistoryDrawer = true"
-          >
-            <el-icon style="margin-right: 4px"><Collection /></el-icon>历史对话存档 ({{ chatHistoryList.length }})
-          </el-button>
-          <el-button
-              size="small"
-              type="primary"
-              plain
-              @click="router.push('/main/stats')"
-          >
-            <el-icon style="margin-right: 4px"><Key /></el-icon>API 密钥设置
-          </el-button>
+          <el-tooltip v-if="hasStartedChat" content="开启新对话" placement="bottom">
+            <el-button
+                circle
+                type="primary"
+                class="header-icon-btn header-icon-primary"
+                @click="startNewSession"
+            >
+              <el-icon><Plus /></el-icon>
+            </el-button>
+          </el-tooltip>
+          <el-tooltip :content="`历史对话存档 (${chatHistoryList.length})`" placement="bottom">
+            <el-button
+                circle
+                type="success"
+                plain
+                class="header-icon-btn header-history-btn"
+                @click="openHistoryDrawer"
+            >
+              <el-icon><Collection /></el-icon>
+              <span v-if="chatHistoryList.length > 0" class="header-count-badge num-font">
+                {{ chatHistoryList.length > 99 ? '99+' : chatHistoryList.length }}
+              </span>
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="API 密钥与模型设置" placement="bottom">
+            <el-button
+                circle
+                type="primary"
+                plain
+                class="header-icon-btn"
+                @click="router.push('/main/stats')"
+            >
+              <el-icon><Key /></el-icon>
+            </el-button>
+          </el-tooltip>
         </div>
       </header>
 
@@ -126,10 +128,15 @@
                 <div class="ai-message-block">
                   <div class="ai-head-row">
                     <div class="ai-badge-icon" :class="{ 'is-active-glow': msg.waitingFirstToken || msg.streaming }">
-                      <el-icon :size="18"><Service /></el-icon>
+                      <AiModelLogo
+                          :brand="activeModelDisplay.brandKey"
+                          :model-id="activeModelState.modelId"
+                          :size="20"
+                          :tone="(msg.waitingFirstToken || msg.streaming) ? 'light' : 'color'"
+                      />
                     </div>
                     <div class="ai-head-info">
-                      <span class="ai-sender-name">Deepseek V4.1 Flash</span>
+                      <span class="ai-sender-name">{{ activeModelDisplay.displayName }}</span>
                       <!-- 思考与生成过程中的从左至右跑马灯式主题色明暗渐变状态词 -->
                       <span v-if="msg.waitingFirstToken || msg.streaming" class="shimmer-status-pill">
                         <span class="shimmer-dot"></span>
@@ -358,16 +365,52 @@
           </div>
 
           <div class="dock-bottom-right">
-            <el-button
-                type="primary"
-                class="embedded-send-btn"
-                :loading="isStreaming"
-                :disabled="aiBanState.banned || (!data.input.trim() && !isStreaming)"
-                @click="analyze"
+            <el-dropdown
+                trigger="click"
+                placement="top-end"
+                :disabled="isStreaming || aiBanState.banned"
+                @command="handleReasoningEffortSelect"
             >
-              <span>{{ aiBanState.banned ? '已受限' : (isStreaming ? '思考中' : '发送分析') }}</span>
-              <el-icon v-if="!isStreaming && !aiBanState.banned" style="margin-left: 5px"><Promotion /></el-icon>
-            </el-button>
+              <button
+                  type="button"
+                  class="effort-switch-pill"
+                  :disabled="isStreaming || aiBanState.banned"
+                  :title="`思考强度：${activeReasoningOption.label}（${activeReasoningOption.desc}）`"
+              >
+                <span class="effort-pill-label">思考：{{ activeReasoningOption.shortLabel }}</span>
+                <el-icon :size="12"><AiArrowDownIcon /></el-icon>
+              </button>
+              <template #dropdown>
+                <el-dropdown-menu class="effort-dropdown-menu">
+                  <el-dropdown-item
+                      v-for="opt in REASONING_EFFORT_OPTIONS"
+                      :key="opt.value"
+                      :command="opt.value"
+                  >
+                    <div class="effort-menu-row" :class="{ 'is-selected': activeModelState.reasoningEffort === opt.value }">
+                      <div class="effort-menu-text">
+                        <span class="effort-menu-title">{{ opt.label }}</span>
+                        <span class="effort-menu-desc">{{ opt.desc }}</span>
+                      </div>
+                      <el-icon v-if="activeModelState.reasoningEffort === opt.value" :size="14"><AiCheckIcon /></el-icon>
+                    </div>
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+
+            <el-tooltip :content="sendButtonTooltip" placement="top">
+              <el-button
+                  type="primary"
+                  class="embedded-send-btn"
+                  :aria-label="sendButtonTooltip"
+                  :loading="isStreaming"
+                  :disabled="aiBanState.banned || (!data.input.trim() && !isStreaming)"
+                  @click="analyze"
+              >
+                <el-icon v-if="!isStreaming"><Promotion /></el-icon>
+              </el-button>
+            </el-tooltip>
           </div>
         </div>
       </div>
@@ -414,7 +457,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount, watch, nextTick, markRaw } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick, markRaw } from 'vue'
 import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'
 import request from '@/utils/request'
@@ -425,8 +468,6 @@ import {
   Key,
   Close,
   Promotion,
-  Cpu,
-  Service,
   PieChart,
   DataLine,
   InfoFilled,
@@ -439,13 +480,25 @@ import {
   Plus,
   Lock
 } from '@element-plus/icons-vue'
+import { ArrowDown as AiArrowDownIcon, Check as AiCheckIcon } from '@element-plus/icons-vue'
 import { useDark } from '@vueuse/core'
 import MarkdownIt from 'markdown-it'
 import ContactSupportPopover from '@/components/ContactSupportPopover.vue'
 import LegalAgreementDialog from '@/components/LegalAgreementDialog.vue'
+import AiModelLogo from '@/components/AiModelLogo.vue'
 import { inspectUserPromptLocally } from '@/utils/aiGuardrail.js'
 import { getChartFontScale } from '@/utils/theme.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
+import {
+  DEFAULT_AI_MODEL_ID,
+  DEFAULT_REASONING_EFFORT,
+  REASONING_EFFORT_OPTIONS,
+  formatMessageDateTime,
+  getReasoningEffortOption,
+  normalizeReasoningEffort,
+  resolveModelDisplayFromPayload,
+  setSiteModelMappings
+} from '@/utils/aiModel.js'
 
 const router = useRouter()
 const isDark = useDark()
@@ -665,6 +718,75 @@ const applyBanMetaFromPayload = (payload = {}) => {
   }
 }
 
+const activeModelState = reactive({
+  modelId: DEFAULT_AI_MODEL_ID,
+  displayName: resolveModelDisplayFromPayload({ modelId: DEFAULT_AI_MODEL_ID }).displayName,
+  badge: resolveModelDisplayFromPayload({ modelId: DEFAULT_AI_MODEL_ID }).badge,
+  brandKey: resolveModelDisplayFromPayload({ modelId: DEFAULT_AI_MODEL_ID }).brandKey,
+  reasoningEffort: DEFAULT_REASONING_EFFORT
+})
+const hasSessionEffortOverride = ref(false)
+
+const activeModelDisplay = computed(() => ({
+  id: activeModelState.modelId,
+  displayName: activeModelState.displayName,
+  badge: activeModelState.badge,
+  brandKey: activeModelState.brandKey,
+  fullLabel: activeModelState.badge
+    ? `${activeModelState.displayName} ${activeModelState.badge}`
+    : activeModelState.displayName
+}))
+
+const activeReasoningOption = computed(() =>
+  getReasoningEffortOption(activeModelState.reasoningEffort)
+)
+
+const sendButtonTooltip = computed(() => {
+  if (aiBanState.banned) return '当前账号 AI 功能已受限'
+  if (isStreaming.value) return '正在深度思考与生成'
+  return '发送消息 (Enter)'
+})
+
+const applyAiRuntimeMeta = (payload = {}, { forceEffort = false } = {}) => {
+  const resolved = resolveModelDisplayFromPayload(payload)
+  activeModelState.modelId = resolved.id
+  activeModelState.displayName = resolved.displayName
+  activeModelState.badge = resolved.badge
+  activeModelState.brandKey = resolved.brandKey
+  if (payload.reasoningEffort && (forceEffort || !hasSessionEffortOverride.value)) {
+    activeModelState.reasoningEffort = normalizeReasoningEffort(payload.reasoningEffort)
+  }
+}
+
+const handleReasoningEffortSelect = (effort) => {
+  activeModelState.reasoningEffort = normalizeReasoningEffort(effort)
+  hasSessionEffortOverride.value = true
+}
+
+const syncPublicModelMappings = async () => {
+  try {
+    const mapRes = await request.get('/deepseek/model-mappings')
+    if (mapRes.code === 200 && Array.isArray(mapRes.data?.mappings)) {
+      setSiteModelMappings(mapRes.data.mappings)
+    }
+  } catch {
+    // 忽略局部拉取异常，保留内置默认解析
+  }
+}
+
+const handleAiConfigChange = async (event) => {
+  const detail = event?.detail
+  if (!detail) return
+  if (detail.mappingsUpdated) {
+    await syncPublicModelMappings()
+    checkConnectivity()
+    return
+  }
+  hasSessionEffortOverride.value = false
+  applyAiRuntimeMeta(detail, { forceEffort: true })
+  checkConnectivity()
+}
+
 const checkConnectivity = async () => {
   connStatus.checking = true
   connStatus.state = 'checking'
@@ -672,6 +794,7 @@ const checkConnectivity = async () => {
   try {
     const res = await request.get('/deepseek/status')
     if (res.code === 200 && res.data) {
+      applyAiRuntimeMeta(res.data)
       applyBanMetaFromPayload(res.data)
       if (!aiBanState.banned) {
         connStatus.connected = !!res.data.connected
@@ -805,12 +928,13 @@ const fetchBillCountsAndRender = async () => {
   }
 }
 
-// ==================== 对话与流式输出控制（按用户隔离 + 切换页面不丢失 + 第一条回复后自动存档 + 首行充当标题） ====================
+// ==================== 对话与流式输出控制（按用户隔离 + 多窗口状态同步 + 删除防复活） ====================
 const currentUserKey = () => {
   const uid = data.user?.id || data.user?.username || 'guest'
   return {
     historyKey: `star_realm_ai_history_${uid}`,
-    activeKey: `star_realm_ai_active_${uid}`
+    activeKey: `star_realm_ai_active_${uid}`,
+    deletedKey: `star_realm_ai_deleted_${uid}`
   }
 }
 
@@ -824,6 +948,136 @@ const chatList = ref([])
 const currentSessionId = ref(null)
 
 const chatHistoryList = ref([])
+const deletedSessionIds = ref(new Set())
+let chatStateMutationSeq = 0
+let lastResumeSyncAt = 0
+let aiSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('star_realm_ai_chat_sync') : null
+
+const normalizeSid = (val) => {
+  if (val === null || val === undefined || val === '') return ''
+  const str = String(val).trim()
+  return (str === 'null' || str === 'undefined') ? '' : str
+}
+
+const isDeletedSid = (val) => {
+  const sid = normalizeSid(val)
+  return Boolean(sid) && deletedSessionIds.value.has(sid)
+}
+
+const persistDeletedIdsLocal = () => {
+  const { deletedKey } = currentUserKey()
+  try {
+    const arr = Array.from(deletedSessionIds.value).slice(-120)
+    localStorage.setItem(deletedKey, JSON.stringify(arr))
+  } catch {
+    // ignore
+  }
+}
+
+const mergeLocalDeletedIds = (ids = []) => {
+  if (!Array.isArray(ids) || ids.length === 0) return
+  const next = new Set(deletedSessionIds.value)
+  ids.forEach((item) => {
+    const sid = normalizeSid(item)
+    if (sid) next.add(sid)
+  })
+  deletedSessionIds.value = new Set(Array.from(next).slice(-120))
+  persistDeletedIdsLocal()
+}
+
+const filterActiveHistoryItems = (list = []) => {
+  const seen = new Set()
+  const result = []
+  for (const item of Array.isArray(list) ? list : []) {
+    if (!item) continue
+    const sid = normalizeSid(item.id)
+    if (!sid || deletedSessionIds.value.has(sid) || seen.has(sid)) continue
+    seen.add(sid)
+    result.push(item)
+    if (result.length >= 30) break
+  }
+  return result
+}
+
+const broadcastHistorySync = (eventType = 'history-updated', extra = {}) => {
+  if (!aiSyncChannel) return
+  try {
+    const { historyKey } = currentUserKey()
+    aiSyncChannel.postMessage({
+      userKey: historyKey,
+      type: eventType,
+      ...extra,
+      ts: Date.now()
+    })
+  } catch {
+    // ignore
+  }
+}
+
+const resetActiveDeletedViewIfNeeded = ({ notify = false } = {}) => {
+  if (isStreaming.value) return false
+  const activeSid = normalizeSid(currentSessionId.value)
+  if (!activeSid || !isDeletedSid(activeSid)) return false
+  const hadVisibleChat = hasStartedChat.value && chatList.value.length > 0
+  const { activeKey } = currentUserKey()
+  localStorage.removeItem(activeKey)
+  hasStartedChat.value = false
+  chatList.value = []
+  currentSessionId.value = null
+  showChartOverlay.value = false
+  nextTick(() => {
+    renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
+  })
+  if (notify && hadVisibleChat) {
+    ElMessage.info('该历史会话已删除')
+  }
+  return true
+}
+
+const applyRemoteChatState = (payload = {}, { applyActiveSessionIfEmpty = false, guardDeletedActive = true } = {}) => {
+  if (!payload || typeof payload !== 'object') return
+  applyBanMetaFromPayload(payload)
+
+  if (Array.isArray(payload.deletedIds)) {
+    const nextDeleted = new Set(payload.deletedIds.map(normalizeSid).filter(Boolean))
+    deletedSessionIds.value = nextDeleted
+    persistDeletedIdsLocal()
+  }
+
+  const { historyKey, activeKey } = currentUserKey()
+  const hasServerHistory = Boolean(payload.hasHistoryState) || Array.isArray(payload.historyList)
+  if (hasServerHistory) {
+    chatHistoryList.value = filterActiveHistoryItems(payload.historyList || [])
+    localStorage.setItem(historyKey, JSON.stringify(chatHistoryList.value))
+  } else {
+    chatHistoryList.value = filterActiveHistoryItems(chatHistoryList.value)
+    localStorage.setItem(historyKey, JSON.stringify(chatHistoryList.value))
+    if (chatHistoryList.value.length > 0) {
+      // 仅首次迁移旧版浏览器本地存档到服务端
+      migrateLocalHistoryToBackend()
+    }
+  }
+
+  if (guardDeletedActive) {
+    resetActiveDeletedViewIfNeeded({ notify: true })
+  }
+
+  const remoteActive = payload.activeSession
+  if (
+    applyActiveSessionIfEmpty &&
+    (!hasStartedChat.value || chatList.value.length === 0) &&
+    remoteActive &&
+    Array.isArray(remoteActive.messages) &&
+    remoteActive.messages.length > 0 &&
+    !isDeletedSid(remoteActive.sessionId)
+  ) {
+    currentSessionId.value = remoteActive.sessionId || Date.now()
+    chatList.value = remoteActive.messages
+    hasStartedChat.value = true
+    localStorage.setItem(activeKey, JSON.stringify(remoteActive))
+    nextTick(() => scrollToBottom(true))
+  }
+}
 
 // 提取第一条 AI 回复的首行有效文本作为存档标题（若尚未生成完毕则回退到用户首条提问首行）
 const extractArchiveTitle = (messages = []) => {
@@ -837,27 +1091,31 @@ const extractArchiveTitle = (messages = []) => {
   return firstLine.length > 26 ? firstLine.slice(0, 26) + '...' : firstLine
 }
 
-// 同步当前用户的历史对话存档与当前活跃会话到后端数据库（即使前后端重新编译重启也永不丢失）
+const buildCleanActiveSessionPayload = () => {
+  if (!hasStartedChat.value || chatList.value.length === 0 || isDeletedSid(currentSessionId.value)) {
+    return null
+  }
+  return {
+    sessionId: currentSessionId.value,
+    hasStartedChat: hasStartedChat.value,
+    messages: chatList.value.map(m => ({
+      role: m.role,
+      content: m.content || '',
+      time: m.time || '',
+      waitingFirstToken: false,
+      streaming: false
+    }))
+  }
+}
+
+// 仅同步当前活跃会话，绝不附带陈旧 historyList 覆盖服务端历史记录
 let syncTimer = null
-const syncChatStateToBackend = (immediate = false) => {
+const syncActiveSessionToBackend = (immediate = false) => {
   const doSync = () => {
     const tokenObj = getStoredLoginUser()
     if (!tokenObj || !tokenObj.token) return
-    const cleanActive = (hasStartedChat.value && chatList.value.length > 0)
-      ? {
-          sessionId: currentSessionId.value,
-          hasStartedChat: hasStartedChat.value,
-          messages: chatList.value.map(m => ({
-            role: m.role,
-            content: m.content || '',
-            time: m.time || '',
-            waitingFirstToken: false,
-            streaming: false
-          }))
-        }
-      : null
+    const cleanActive = buildCleanActiveSessionPayload()
     request.post('/deepseek/chat-state', {
-      historyList: chatHistoryList.value,
       activeSession: cleanActive
     }).catch(() => {})
   }
@@ -870,12 +1128,26 @@ const syncChatStateToBackend = (immediate = false) => {
   }
 }
 
+// 仅在服务端尚无历史档案记录时用于首次迁移旧版 localStorage
+const migrateLocalHistoryToBackend = () => {
+  const tokenObj = getStoredLoginUser()
+  if (!tokenObj || !tokenObj.token) return
+  request.post('/deepseek/chat-state', {
+    historyList: filterActiveHistoryItems(chatHistoryList.value),
+    activeSession: buildCleanActiveSessionPayload()
+  }).then((res) => {
+    if (res.code === 200 && res.data) {
+      applyRemoteChatState(res.data, { guardDeletedActive: false })
+    }
+  }).catch(() => {})
+}
+
 // 持久化当前正在进行的会话状态，保证切换到其他子页面或重新编译后内容完全保留不丢失
-const persistActiveSessionState = (syncRemote = true) => {
+const persistActiveSessionState = (syncRemote = true, immediateRemote = false) => {
   const { activeKey } = currentUserKey()
-  if (!hasStartedChat.value || chatList.value.length === 0) {
+  if (!hasStartedChat.value || chatList.value.length === 0 || isDeletedSid(currentSessionId.value)) {
     localStorage.removeItem(activeKey)
-    if (syncRemote) syncChatStateToBackend()
+    if (syncRemote) syncActiveSessionToBackend(immediateRemote)
     return
   }
   const cleanMessages = chatList.value.map(m => ({
@@ -890,12 +1162,13 @@ const persistActiveSessionState = (syncRemote = true) => {
     hasStartedChat: hasStartedChat.value,
     messages: cleanMessages
   }))
-  if (syncRemote) syncChatStateToBackend()
+  if (syncRemote) syncActiveSessionToBackend(immediateRemote)
 }
 
-// 当生成第一条回复后（以及后续每轮回复后）自动写入/更新历史存档并同步至后端数据库
+// 当生成第一条回复后（以及后续每轮回复后）以原子 archiveItem 写入历史存档，防止并发窗口互相覆盖
 const saveCurrentChatToHistory = () => {
   if (chatList.value.length === 0) return
+  if (isDeletedSid(currentSessionId.value)) return
   const hasAnyReply = chatList.value.some(m => m.role === 'assistant' && (m.content || '').trim().length > 0)
   if (!hasAnyReply) return
 
@@ -912,35 +1185,84 @@ const saveCurrentChatToHistory = () => {
     streaming: false
   }))
 
-  const existingIdx = chatHistoryList.value.findIndex(h => h.id === currentSessionId.value)
   const archiveItem = {
     id: currentSessionId.value,
     title,
-    time: new Date().toLocaleString(),
+    time: formatMessageDateTime(new Date()),
     messages: serializedMessages
   }
 
+  const targetSid = normalizeSid(currentSessionId.value)
+  const existingIdx = chatHistoryList.value.findIndex(h => normalizeSid(h.id) === targetSid)
   if (existingIdx !== -1) {
     chatHistoryList.value.splice(existingIdx, 1, archiveItem)
   } else {
     chatHistoryList.value.unshift(archiveItem)
-    if (chatHistoryList.value.length > 30) chatHistoryList.value.pop()
+    chatHistoryList.value = filterActiveHistoryItems(chatHistoryList.value)
   }
   localStorage.setItem(historyKey, JSON.stringify(chatHistoryList.value))
   persistActiveSessionState(false)
-  syncChatStateToBackend(true)
+
+  const tokenObj = getStoredLoginUser()
+  if (!tokenObj || !tokenObj.token) return
+  const seq = ++chatStateMutationSeq
+  if (syncTimer) clearTimeout(syncTimer)
+  request.post('/deepseek/chat-state', {
+    archiveItem,
+    activeSession: buildCleanActiveSessionPayload()
+  }).then((res) => {
+    if (res.code === 200 && res.data && seq >= chatStateMutationSeq) {
+      applyRemoteChatState(res.data, { guardDeletedActive: true })
+      broadcastHistorySync('history-updated', { sessionId: archiveItem.id })
+    }
+  }).catch(() => {})
+}
+
+let pendingStateSyncPromise = null
+const refreshRemoteChatState = async ({ applyActiveSessionIfEmpty = false, guardDeletedActive = true, force = false } = {}) => {
+  const tokenObj = getStoredLoginUser()
+  if (!tokenObj || !tokenObj.token) return null
+  if (pendingStateSyncPromise && !force) {
+    return pendingStateSyncPromise
+  }
+  const seqSnapshot = chatStateMutationSeq
+  const req = request.get('/deepseek/chat-state').then((res) => {
+    if (res.code === 200 && res.data && seqSnapshot === chatStateMutationSeq) {
+      applyRemoteChatState(res.data, { applyActiveSessionIfEmpty, guardDeletedActive })
+    }
+    return res
+  }).catch(() => null).finally(() => {
+    if (pendingStateSyncPromise === req) {
+      pendingStateSyncPromise = null
+    }
+  })
+  pendingStateSyncPromise = req
+  return req
 }
 
 const restoreHistoryAndActiveSession = async () => {
-  const { historyKey, activeKey } = currentUserKey()
+  const { historyKey, activeKey, deletedKey } = currentUserKey()
   try {
-    chatHistoryList.value = JSON.parse(localStorage.getItem(historyKey) || '[]')
+    const localDeleted = JSON.parse(localStorage.getItem(deletedKey) || '[]')
+    if (Array.isArray(localDeleted)) {
+      deletedSessionIds.value = new Set(localDeleted.map(normalizeSid).filter(Boolean))
+    }
+  } catch {
+    deletedSessionIds.value = new Set()
+  }
+  try {
+    chatHistoryList.value = filterActiveHistoryItems(JSON.parse(localStorage.getItem(historyKey) || '[]'))
   } catch {
     chatHistoryList.value = []
   }
   try {
     const savedActive = JSON.parse(localStorage.getItem(activeKey) || 'null')
-    if (savedActive && Array.isArray(savedActive.messages) && savedActive.messages.length > 0) {
+    if (
+      savedActive &&
+      Array.isArray(savedActive.messages) &&
+      savedActive.messages.length > 0 &&
+      !isDeletedSid(savedActive.sessionId)
+    ) {
       currentSessionId.value = savedActive.sessionId || Date.now()
       chatList.value = savedActive.messages
       hasStartedChat.value = true
@@ -950,51 +1272,33 @@ const restoreHistoryAndActiveSession = async () => {
     // ignore
   }
 
-  // 从后端数据库拉取持久化存档（解决前后端重新编译或跨浏览器丢失问题）
-  try {
-    const res = await request.get('/deepseek/chat-state')
-    if (res.code === 200 && res.data) {
-      applyBanMetaFromPayload(res.data)
-      const remoteHistory = Array.isArray(res.data.historyList) ? res.data.historyList : []
-      if (remoteHistory.length > 0) {
-        // 合并云端与本地历史存档（按 id 去重）
-        const mergedMap = new Map()
-        remoteHistory.forEach(item => {
-          if (item && item.id) mergedMap.set(item.id, item)
-        })
-        chatHistoryList.value.forEach(item => {
-          if (item && item.id && !mergedMap.has(item.id)) {
-            mergedMap.set(item.id, item)
-          }
-        })
-        chatHistoryList.value = Array.from(mergedMap.values()).slice(0, 30)
-        localStorage.setItem(historyKey, JSON.stringify(chatHistoryList.value))
-      } else if (chatHistoryList.value.length > 0) {
-        // 本地有旧存档而后端还没有时，自动上传备份到后端
-        syncChatStateToBackend(true)
-      }
-
-      const remoteActive = res.data.activeSession
-      if ((!hasStartedChat.value || chatList.value.length === 0) && remoteActive && Array.isArray(remoteActive.messages) && remoteActive.messages.length > 0) {
-        currentSessionId.value = remoteActive.sessionId || Date.now()
-        chatList.value = remoteActive.messages
-        hasStartedChat.value = true
-        localStorage.setItem(activeKey, JSON.stringify(remoteActive))
-        nextTick(() => scrollToBottom(true))
-      }
-    }
-  } catch {
-    // ignore
-  }
+  // 从后端数据库拉取持久化存档（以服务端最新删除与历史状态为准）
+  await refreshRemoteChatState({ applyActiveSessionIfEmpty: true, guardDeletedActive: true, force: true })
 }
 
-const loadHistorySession = (item) => {
-  if (isStreaming.value) return
-  currentSessionId.value = item.id
-  chatList.value = JSON.parse(JSON.stringify(item.messages || []))
+const openHistoryDrawer = async () => {
+  showHistoryDrawer.value = true
+  await refreshRemoteChatState({ guardDeletedActive: true, force: true })
+}
+
+const loadHistorySession = async (item) => {
+  if (isStreaming.value || !item || !item.id) return
+  const targetSid = normalizeSid(item.id)
+  if (isDeletedSid(targetSid)) {
+    ElMessage.warning('该历史会话已删除')
+    return
+  }
+  await refreshRemoteChatState({ guardDeletedActive: true, force: true })
+  const freshItem = chatHistoryList.value.find(h => normalizeSid(h.id) === targetSid)
+  if (!freshItem || isDeletedSid(targetSid)) {
+    ElMessage.warning('该历史会话已在其他窗口删除')
+    return
+  }
+  currentSessionId.value = freshItem.id
+  chatList.value = JSON.parse(JSON.stringify(freshItem.messages || []))
   hasStartedChat.value = true
   showHistoryDrawer.value = false
-  persistActiveSessionState(true)
+  persistActiveSessionState(true, true)
   scrollToBottom(true)
 }
 
@@ -1007,21 +1311,84 @@ const startNewSession = () => {
   showChartOverlay.value = false
   const { activeKey } = currentUserKey()
   localStorage.removeItem(activeKey)
-  syncChatStateToBackend(true)
+  syncActiveSessionToBackend(true)
   nextTick(() => {
     renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
   })
 }
 
-const deleteHistorySession = (id, event) => {
-  event.stopPropagation()
-  const { historyKey } = currentUserKey()
-  chatHistoryList.value = chatHistoryList.value.filter(h => h.id !== id)
+const deleteHistorySession = async (id, event) => {
+  if (event) event.stopPropagation()
+  const targetSid = normalizeSid(id)
+  if (!targetSid) return
+
+  const { historyKey, activeKey } = currentUserKey()
+  chatStateMutationSeq++
+  if (syncTimer) clearTimeout(syncTimer)
+  mergeLocalDeletedIds([targetSid])
+  chatHistoryList.value = filterActiveHistoryItems(chatHistoryList.value.filter(h => normalizeSid(h.id) !== targetSid))
   localStorage.setItem(historyKey, JSON.stringify(chatHistoryList.value))
-  if (currentSessionId.value === id) {
+
+  if (normalizeSid(currentSessionId.value) === targetSid) {
     currentSessionId.value = null
+    chatList.value = []
+    hasStartedChat.value = false
+    showChartOverlay.value = false
+    localStorage.removeItem(activeKey)
+    nextTick(() => {
+      renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
+    })
   }
-  syncChatStateToBackend(true)
+
+  broadcastHistorySync('history-deleted', { deletedId: targetSid })
+
+  const tokenObj = getStoredLoginUser()
+  if (!tokenObj || !tokenObj.token) return
+  try {
+    const res = await request.delete(`/deepseek/chat-state/history/${encodeURIComponent(targetSid)}`)
+    if (res.code === 200 && res.data) {
+      applyRemoteChatState(res.data, { guardDeletedActive: true })
+    }
+  } catch {
+    // ignore
+  }
+}
+
+const handleStorageSync = (e) => {
+  const { historyKey, deletedKey } = currentUserKey()
+  if (e.key !== historyKey && e.key !== deletedKey) return
+  try {
+    const nextDeleted = JSON.parse(localStorage.getItem(deletedKey) || '[]')
+    if (Array.isArray(nextDeleted)) {
+      deletedSessionIds.value = new Set(nextDeleted.map(normalizeSid).filter(Boolean))
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    chatHistoryList.value = filterActiveHistoryItems(JSON.parse(localStorage.getItem(historyKey) || '[]'))
+  } catch {
+    // ignore
+  }
+  resetActiveDeletedViewIfNeeded({ notify: true })
+}
+
+const handleWindowResume = () => {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+  const now = Date.now()
+  if (now - lastResumeSyncAt < 500) return
+  lastResumeSyncAt = now
+  refreshRemoteChatState({ guardDeletedActive: true })
+}
+
+const handleBroadcastSync = (event) => {
+  const msg = event?.data
+  const { historyKey } = currentUserKey()
+  if (!msg || msg.userKey !== historyKey) return
+  if (msg.deletedId) {
+    mergeLocalDeletedIds([msg.deletedId])
+  }
+  refreshRemoteChatState({ guardDeletedActive: true, force: true })
 }
 
 const copyFullMessage = async (text) => {
@@ -1033,7 +1400,7 @@ const copyFullMessage = async (text) => {
   }
 }
 
-const nowTime = () => new Date().toTimeString().slice(0, 5)
+const nowTime = () => formatMessageDateTime(new Date())
 
 // 智能跟随滚动：当用户主动向上滚动查阅已生成内容时，暂停强制拉回底部；当用户滚回底部附近（距离底部 <= 72px）时自动恢复跟随
 const userScrolledUp = ref(false)
@@ -1066,18 +1433,6 @@ const toggleChartOverlay = () => {
   }
 }
 
-const resetToInitialChart = () => {
-  if (isStreaming.value) return
-  saveCurrentChatToHistory()
-  showChartOverlay.value = false
-  hasStartedChat.value = false
-  const { activeKey } = currentUserKey()
-  localStorage.removeItem(activeKey)
-  nextTick(() => {
-    renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
-  })
-}
-
 const useQuickStarter = (promptText) => {
   if (aiBanState.banned) {
     ElMessage.error('您的 AI 对话功能已被封禁，暂无法发起提问')
@@ -1099,6 +1454,9 @@ const analyze = async () => {
   }
 
   // 1. 触发饼图向输入框左下角收纳动画，进入对话视图
+  if (isDeletedSid(currentSessionId.value)) {
+    currentSessionId.value = Date.now()
+  }
   if (!hasStartedChat.value) {
     hasStartedChat.value = true
     if (!currentSessionId.value) {
@@ -1172,7 +1530,7 @@ const analyze = async () => {
   isStreaming.value = true
   scrollToBottom(true)
 
-  const systemPrompt = `你是一位经验丰富、客观稳重的私人财务分析师（模型：Deepseek V4.1 Flash 1017）。
+  const systemPrompt = `你是一位经验丰富、客观稳重的私人财务分析师（模型：${activeModelDisplay.value.fullLabel}）。
 请结合以下来自“星界 (Star Realm)”用户的实时收支分类汇总数据，使用结构清晰的 Markdown 格式（包含核心结论、收支结构亮点/风险点、可执行理财建议）回答用户。
 【实时收入分类汇总】：${JSON.stringify(data.incomeList)}
 【实时支出分类汇总】：${JSON.stringify(data.payList)}`
@@ -1225,7 +1583,11 @@ const analyze = async () => {
         'Content-Type': 'application/json',
         'token': userToken || ''
       },
-      body: JSON.stringify({ messages: historyMessages })
+      body: JSON.stringify({
+        messages: historyMessages,
+        modelId: activeModelState.modelId,
+        reasoningEffort: activeModelState.reasoningEffort
+      })
     })
 
     const contentType = response.headers.get('content-type') || ''
@@ -1335,18 +1697,35 @@ const handleFontSizeChangeForCharts = () => {
   })
 }
 
-onMounted(() => {
+onMounted(async () => {
   restoreHistoryAndActiveSession()
+  await syncPublicModelMappings()
   checkConnectivity()
   fetchBillCountsAndRender()
   window.addEventListener('resize', handleResize)
   window.addEventListener('font-size-change', handleFontSizeChangeForCharts)
+  window.addEventListener('ai-config-change', handleAiConfigChange)
+  window.addEventListener('storage', handleStorageSync)
+  window.addEventListener('focus', handleWindowResume)
+  document.addEventListener('visibilitychange', handleWindowResume)
+  if (aiSyncChannel) {
+    aiSyncChannel.addEventListener('message', handleBroadcastSync)
+  }
 })
 
 onBeforeUnmount(() => {
-  persistActiveSessionState()
+  persistActiveSessionState(true, true)
   window.removeEventListener('resize', handleResize)
   window.removeEventListener('font-size-change', handleFontSizeChangeForCharts)
+  window.removeEventListener('ai-config-change', handleAiConfigChange)
+  window.removeEventListener('storage', handleStorageSync)
+  window.removeEventListener('focus', handleWindowResume)
+  document.removeEventListener('visibilitychange', handleWindowResume)
+  if (aiSyncChannel) {
+    aiSyncChannel.removeEventListener('message', handleBroadcastSync)
+    aiSyncChannel.close()
+    aiSyncChannel = null
+  }
 })
 </script>
 
@@ -1385,7 +1764,9 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 20px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 18px;
   border-radius: 16px;
   background: var(--mica-bg-light);
   backdrop-filter: blur(22px) saturate(180%);
@@ -1404,54 +1785,70 @@ html.dark .stage-header {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex: 1 1 280px;
 }
 
 .ds-glow-badge {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(var(--theme-rgb), 0.24);
+  color: #0f172a;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 16px rgba(var(--theme-rgb), 0.3);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+html.dark .ds-glow-badge {
+  background: rgba(15, 23, 42, 0.88);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #f8fafc;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
 .model-meta {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
 }
 
 .model-title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 
 .model-name {
   font-size: 15.5px;
   font-weight: 700;
   color: var(--el-text-color-primary);
+  white-space: nowrap;
 }
 
 .model-build {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
   border-radius: 6px;
-  background: rgba(var(--theme-rgb), 0.12);
+  background: rgba(var(--theme-rgb), 0.14);
   color: var(--el-color-primary);
+  border: 1px solid rgba(var(--theme-rgb), 0.32);
+  white-space: nowrap;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
 }
 
-.scene-tag {
-  font-size: 11.5px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
-  font-weight: 600;
+html.dark .model-build {
+  background: rgba(var(--theme-rgb), 0.32);
+  color: color-mix(in srgb, var(--el-color-primary) 26%, #ffffff);
+  border-color: rgba(var(--theme-rgb), 0.62);
+  box-shadow: 0 1px 6px rgba(var(--theme-rgb), 0.24);
 }
 
 .conn-status-pill {
@@ -1507,7 +1904,52 @@ html.dark .stage-header {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.header-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
+.header-actions :deep(.header-icon-btn) {
+  position: relative;
+  width: calc(36px * var(--app-font-scale, 1)) !important;
+  height: calc(36px * var(--app-font-scale, 1)) !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.header-actions :deep(.header-icon-btn:hover) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(var(--theme-rgb), 0.24);
+}
+
+.header-actions :deep(.header-icon-btn .el-icon) {
+  font-size: calc(18px * var(--app-font-scale, 1)) !important;
+  width: calc(18px * var(--app-font-scale, 1)) !important;
+  height: calc(18px * var(--app-font-scale, 1)) !important;
+}
+
+.header-count-badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #10b981;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.4);
+  pointer-events: none;
 }
 
 /* 中央滚动视口（底部预留给悬浮输入框的空间） */
@@ -1817,6 +2259,8 @@ html.dark .stream-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   font-size: 11.5px;
   color: var(--el-text-color-secondary);
   padding-bottom: 10px;
@@ -1846,7 +2290,8 @@ html.dark .ai-msg-footer-bar {
 .ai-footer-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
 }
 
 .ai-footer-divider {
@@ -2469,11 +2914,83 @@ html.dark .mica-composer-dock {
   color: var(--el-text-color-secondary);
 }
 
-/* 右下角镶嵌发送按钮 */
-.embedded-send-btn {
-  border-radius: 12px !important;
-  padding: 8px 18px !important;
+.dock-bottom-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.effort-switch-pill {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--el-text-color-regular);
+  font-size: 12.5px;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+
+.effort-switch-pill:hover:not(:disabled) {
+  border-color: rgba(var(--theme-rgb), 0.45);
+  color: var(--el-color-primary);
+  background: rgba(var(--theme-rgb), 0.08);
+}
+
+.effort-switch-pill:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.effort-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 156px;
+}
+
+.effort-menu-row.is-selected {
+  color: var(--el-color-primary);
+}
+
+.effort-menu-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.effort-menu-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.effort-menu-desc {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+
+/* 右下角镶嵌发送按钮（加大纯图标高对比度） */
+.embedded-send-btn {
+  width: calc(44px * var(--app-font-scale, 1)) !important;
+  height: calc(36px * var(--app-font-scale, 1)) !important;
+  padding: 0 !important;
+  border-radius: 11px !important;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(var(--theme-rgb), 0.3);
+}
+
+.embedded-send-btn :deep(.el-icon) {
+  font-size: calc(18px * var(--app-font-scale, 1)) !important;
+  width: calc(18px * var(--app-font-scale, 1)) !important;
+  height: calc(18px * var(--app-font-scale, 1)) !important;
 }
 
 /* ================= 精修 Markdown 排版：字距、行距、标题层级比例、表格与代码块独立容器 ================= */

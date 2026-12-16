@@ -1,6 +1,9 @@
 package com.cxy1ng.controller;
 
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONArray;
+import cn.hutool.json.JSONObject;
+import cn.hutool.json.JSONUtil;
 import com.cxy1ng.common.Result;
 import com.cxy1ng.common.enums.ResultCodeEnum;
 import com.cxy1ng.entity.Account;
@@ -8,6 +11,7 @@ import com.cxy1ng.entity.User;
 import com.cxy1ng.exception.CustomException;
 import com.cxy1ng.service.SiteConfigService;
 import com.cxy1ng.service.UserService;
+import com.cxy1ng.utils.AiModelProfileUtil;
 import com.cxy1ng.utils.ApiKeyCryptoUtil;
 import com.cxy1ng.utils.GuardrailCryptoUtil;
 import com.cxy1ng.utils.TokenUtils;
@@ -17,9 +21,12 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -30,16 +37,20 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import cn.hutool.json.JSONUtil;
 
 @RestController
 @RequestMapping("/deepseek")
 public class DeepseekController {
+
+    private static final int MAX_CHAT_HISTORY_ITEMS = 30;
+    private static final int MAX_DELETED_SESSION_IDS = 120;
 
     @Value("${deepseek.api-key:}")
     private String fallbackApiKey;
@@ -214,30 +225,207 @@ public class DeepseekController {
         return plainApiKey;
     }
 
-    private String resolveBaseUrl() {
-        String configured = siteConfigService.getPlainValue("deepseek_base_url", "https://api.deepseek.com");
-        if (StrUtil.isBlank(configured)) {
-            return "https://api.deepseek.com";
+    private record UserAiPrefs(
+            String customBaseUrl,
+            String effectiveBaseUrl,
+            String defaultBaseUrl,
+            String modelId,
+            String reasoningEffort
+    ) {}
+
+    private String resolveSiteDefaultBaseUrl() {
+        String configured = siteConfigService.getPlainValue("deepseek_base_url", AiModelProfileUtil.DEFAULT_BASE_URL);
+        return AiModelProfileUtil.normalizeBaseUrl(configured, AiModelProfileUtil.DEFAULT_BASE_URL);
+    }
+
+    private String resolveUserPrefsKey(Account currentUser) {
+        if (currentUser == null || currentUser.getId() == null) {
+            return null;
         }
-        String trimmed = configured.trim().replaceAll("/+$", "");
-        // 若用户填写了带 /v1 的地址，统一规范化，避免拼出 /v1/v1
-        if (trimmed.endsWith("/v1")) {
-            trimmed = trimmed.substring(0, trimmed.length() - 3);
+        String rolePrefix = (currentUser.getPerm() != null && currentUser.getPerm() >= 10) ? "admin_" : "user_";
+        return "ai_user_prefs_" + rolePrefix + currentUser.getId();
+    }
+
+    private UserAiPrefs loadUserAiPrefs(Account currentUser) {
+        String defaultBaseUrl = resolveSiteDefaultBaseUrl();
+        String customBaseUrl = "";
+        String modelId = AiModelProfileUtil.DEFAULT_MODEL_ID;
+        String reasoningEffort = AiModelProfileUtil.DEFAULT_REASONING_EFFORT;
+
+        String key = resolveUserPrefsKey(currentUser);
+        if (StrUtil.isNotBlank(key)) {
+            String raw = siteConfigService.getPlainValue(key, "");
+            if (StrUtil.isNotBlank(raw)) {
+                try {
+                    JSONObject obj = JSONUtil.parseObj(raw);
+                    String storedUrl = obj.getStr("baseUrl", "");
+                    if (StrUtil.isNotBlank(storedUrl)) {
+                        customBaseUrl = AiModelProfileUtil.normalizeBaseUrl(storedUrl, "");
+                    }
+                    modelId = AiModelProfileUtil.normalizeModelId(obj.getStr("modelId", ""));
+                    reasoningEffort = AiModelProfileUtil.normalizeReasoningEffort(obj.getStr("reasoningEffort", ""));
+                } catch (Exception ignored) {
+                }
+            }
         }
-        return trimmed;
+        String effectiveBaseUrl = AiModelProfileUtil.normalizeBaseUrl(customBaseUrl, defaultBaseUrl);
+        return new UserAiPrefs(customBaseUrl, effectiveBaseUrl, defaultBaseUrl, modelId, reasoningEffort);
+    }
+
+    private List<AiModelProfileUtil.ModelMappingRule> loadSiteModelMappings() {
+        String rawJson = siteConfigService.getPlainValue(AiModelProfileUtil.MODEL_MAPPINGS_CONFIG_KEY, "");
+        return AiModelProfileUtil.parseMappingRulesJson(rawJson);
+    }
+
+    private Map<String, Object> buildPrefsPayload(UserAiPrefs prefs) {
+        AiModelProfileUtil.ModelDisplay display = AiModelProfileUtil.formatModelDisplay(
+                prefs.modelId(), loadSiteModelMappings(), null
+        );
+        Map<String, Object> data = new HashMap<>();
+        data.put("baseUrl", prefs.customBaseUrl());
+        data.put("effectiveBaseUrl", prefs.effectiveBaseUrl());
+        data.put("defaultBaseUrl", prefs.defaultBaseUrl());
+        data.put("modelId", display.modelId());
+        data.put("model", display.displayName());
+        data.put("build", display.badge());
+        data.put("dashedLabel", display.dashedLabel());
+        data.put("brandKey", display.brandKey());
+        data.put("reasoningEffort", prefs.reasoningEffort());
+        return data;
     }
 
     /**
-     * 检测当前 DeepSeek API 连通性状态与当前用户 AI 对话封禁状态
+     * 读取全站统一 AI 模型显示映射表（所有已登录用户只读同步，用于前端渲染最新映射与图标）
+     */
+    @GetMapping("/model-mappings")
+    public Result getPublicModelMappings() {
+        Account currentUser = TokenUtils.getCurrentUser();
+        if (currentUser == null || currentUser.getId() == null) {
+            throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
+        }
+        return Result.success(Map.of("mappings", AiModelProfileUtil.toMappingRuleMaps(loadSiteModelMappings())));
+    }
+
+    /**
+     * 读取当前登录用户的个人 AI 端点、模型与思考强度配置
+     */
+    @GetMapping("/preferences")
+    public Result getPreferences() {
+        Account currentUser = TokenUtils.getCurrentUser();
+        if (currentUser == null || currentUser.getId() == null) {
+            throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
+        }
+        return Result.success(buildPrefsPayload(loadUserAiPrefs(currentUser)));
+    }
+
+    /**
+     * 保存当前登录用户的个人 AI 端点、选中模型与默认思考强度
+     */
+    @PostMapping("/preferences")
+    public Result savePreferences(@RequestBody Map<String, Object> payload) {
+        Account currentUser = TokenUtils.getCurrentUser();
+        if (currentUser == null || currentUser.getId() == null) {
+            throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
+        }
+        String key = resolveUserPrefsKey(currentUser);
+        String rawBaseUrl = payload.get("baseUrl") != null ? String.valueOf(payload.get("baseUrl")).trim() : "";
+        String customBaseUrl = StrUtil.isNotBlank(rawBaseUrl)
+                ? AiModelProfileUtil.normalizeBaseUrl(rawBaseUrl, "")
+                : "";
+        String modelId = AiModelProfileUtil.normalizeModelId(
+                payload.get("modelId") != null ? String.valueOf(payload.get("modelId")) : null
+        );
+        String reasoningEffort = AiModelProfileUtil.normalizeReasoningEffort(
+                payload.get("reasoningEffort") != null ? String.valueOf(payload.get("reasoningEffort")) : null
+        );
+
+        JSONObject storeObj = new JSONObject();
+        storeObj.set("baseUrl", customBaseUrl);
+        storeObj.set("modelId", modelId);
+        storeObj.set("reasoningEffort", reasoningEffort);
+        storeObj.set("updatedAt", cn.hutool.core.date.DateUtil.now());
+        siteConfigService.putSystemValue(key, storeObj.toString(), "用户个人 AI 端点、模型与思考强度配置", currentUser.getUsername());
+
+        return Result.success(buildPrefsPayload(loadUserAiPrefs(currentUser)));
+    }
+
+    /**
+     * 从指定端点或用户已配置的 /v1/models 拉取可用模型列表并按星界风格格式化名称
+     */
+    @PostMapping("/models")
+    public Result fetchAvailableModels(@RequestBody(required = false) Map<String, Object> payload) {
+        Account currentUser = TokenUtils.getCurrentUser();
+        if (currentUser == null || currentUser.getId() == null) {
+            throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
+        }
+
+        UserAiPrefs prefs = loadUserAiPrefs(currentUser);
+        String reqKey = payload != null && payload.get("apiKey") != null
+                ? String.valueOf(payload.get("apiKey")).trim() : "";
+        String plainApiKey = (StrUtil.isNotBlank(reqKey) && !reqKey.contains("****"))
+                ? reqKey
+                : resolvePlainApiKey();
+        if (StrUtil.isBlank(plainApiKey)) {
+            throw new CustomException(ResultCodeEnum.PARAM_ERROR.code, "请先输入或保存 API Key 后再获取模型列表");
+        }
+
+        String reqBaseUrl = payload != null && payload.get("baseUrl") != null
+                ? String.valueOf(payload.get("baseUrl")).trim() : "";
+        String targetBaseUrl = StrUtil.isNotBlank(reqBaseUrl)
+                ? AiModelProfileUtil.normalizeBaseUrl(reqBaseUrl, prefs.defaultBaseUrl())
+                : prefs.effectiveBaseUrl();
+
+        try {
+            WebClient webClient = WebClient.builder()
+                    .baseUrl(targetBaseUrl)
+                    .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + plainApiKey)
+                    .build();
+
+            String rawJson = webClient.get()
+                    .uri("/v1/models")
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .timeout(Duration.ofSeconds(12))
+                    .block();
+
+            List<Map<String, String>> models = AiModelProfileUtil.parseModelsResponse(rawJson, loadSiteModelMappings());
+            if (models.isEmpty()) {
+                throw new CustomException(400, "端点未返回可用模型列表，请检查端点地址或权限");
+            }
+            Map<String, Object> result = new HashMap<>();
+            result.put("baseUrl", targetBaseUrl);
+            result.put("models", models);
+            return Result.success(result);
+        } catch (CustomException ce) {
+            throw ce;
+        } catch (WebClientResponseException we) {
+            throw new CustomException(400, "获取模型失败 (HTTP " + we.getStatusCode().value() + ")：请检查端点与 API Key");
+        } catch (Exception e) {
+            throw new CustomException(400, "连接模型端点失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 检测当前 AI API 连通性状态、个人选定模型信息与当前用户 AI 对话封禁状态
      * 使用与 OpenAI/DeepSeek 完全兼容的 GET /v1/models 端点
      */
     @GetMapping("/status")
     public Result checkStatus() {
-        Map<String, Object> statusMap = new HashMap<>();
-        statusMap.put("model", "Deepseek V4.1 Flash");
-        statusMap.put("build", "1017");
-
         Account currentUser = TokenUtils.getCurrentUser();
+        UserAiPrefs prefs = loadUserAiPrefs(currentUser);
+        AiModelProfileUtil.ModelDisplay modelDisplay = AiModelProfileUtil.formatModelDisplay(
+                prefs.modelId(), loadSiteModelMappings(), null
+        );
+
+        Map<String, Object> statusMap = new HashMap<>();
+        statusMap.put("modelId", modelDisplay.modelId());
+        statusMap.put("model", modelDisplay.displayName());
+        statusMap.put("build", modelDisplay.badge());
+        statusMap.put("dashedLabel", modelDisplay.dashedLabel());
+        statusMap.put("brandKey", modelDisplay.brandKey());
+        statusMap.put("reasoningEffort", prefs.reasoningEffort());
+        statusMap.put("baseUrl", prefs.effectiveBaseUrl());
+
         if (currentUser != null && currentUser.getId() != null) {
             User u = new User();
             u.setId(currentUser.getId());
@@ -267,7 +455,7 @@ public class DeepseekController {
             return Result.success(statusMap);
         }
 
-        String baseUrl = resolveBaseUrl();
+        String baseUrl = prefs.effectiveBaseUrl();
         long start = System.currentTimeMillis();
         try {
             WebClient webClient = WebClient.builder()
@@ -291,7 +479,7 @@ public class DeepseekController {
         } catch (Exception e) {
             statusMap.put("connected", false);
             statusMap.put("state", "error");
-            statusMap.put("message", "密钥无效或网络不可达");
+            statusMap.put("message", "密钥无效、端点不可达或网络异常");
             return Result.success(statusMap);
         }
     }
@@ -321,21 +509,63 @@ public class DeepseekController {
         if (currentUser == null || currentUser.getId() == null) {
             throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
         }
-        String key = "ai_chat_state_" + currentUser.getId();
-        String raw = siteConfigService.getPlainValue(key, "");
-        Map<String, Object> resp = new HashMap<>();
-        if (StrUtil.isNotBlank(raw)) {
-            try {
-                cn.hutool.json.JSONObject obj = JSONUtil.parseObj(raw);
-                resp.put("historyList", obj.get("historyList"));
-                resp.put("activeSession", obj.get("activeSession"));
-                resp.put("updatedAt", obj.getStr("updatedAt", ""));
-            } catch (Exception ignored) {
-            }
+        String key = chatStateKey(currentUser.getId());
+        Map<String, Object> resp;
+        synchronized (key.intern()) {
+            JSONObject storeObj = parseChatStateObject(siteConfigService.getPlainValue(key, ""));
+            resp = buildChatStateResponse(storeObj);
         }
-        // 同时附带最新的 AI 阶梯封禁与 24h 违规状态
+        appendUserBanMeta(resp, currentUser.getId());
+        return Result.success(resp);
+    }
+
+    /**
+     * 将当前登录用户的 AI 对话存档或当前活跃会话原子更新到后端数据库
+     */
+    @PostMapping({"/chat-state", "/chatState"})
+    public Result saveChatState(@RequestBody Map<String, Object> payload) {
+        Account currentUser = TokenUtils.getCurrentUser();
+        if (currentUser == null || currentUser.getId() == null) {
+            throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
+        }
+        String key = chatStateKey(currentUser.getId());
+        Map<String, Object> resp;
+        synchronized (key.intern()) {
+            JSONObject currentStore = parseChatStateObject(siteConfigService.getPlainValue(key, ""));
+            JSONObject nextStore = applyChatStateUpdate(currentStore, payload);
+            siteConfigService.putSystemValue(key, nextStore.toString(), "用户AI智能分析历史与会话存档", currentUser.getUsername());
+            resp = buildChatStateResponse(nextStore);
+        }
+        return Result.success(resp);
+    }
+
+    /**
+     * 原子删除指定历史对话存档并记录删除墓碑，防止未刷新窗口覆盖复活已删会话
+     */
+    @DeleteMapping({"/chat-state/history/{sessionId}", "/chatState/history/{sessionId}"})
+    public Result deleteChatHistorySession(@PathVariable String sessionId) {
+        Account currentUser = TokenUtils.getCurrentUser();
+        if (currentUser == null || currentUser.getId() == null) {
+            throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
+        }
+        String key = chatStateKey(currentUser.getId());
+        Map<String, Object> resp;
+        synchronized (key.intern()) {
+            JSONObject currentStore = parseChatStateObject(siteConfigService.getPlainValue(key, ""));
+            JSONObject nextStore = applyDeleteHistorySession(currentStore, sessionId);
+            siteConfigService.putSystemValue(key, nextStore.toString(), "用户AI智能分析历史与会话存档", currentUser.getUsername());
+            resp = buildChatStateResponse(nextStore);
+        }
+        return Result.success(resp);
+    }
+
+    private String chatStateKey(Integer userId) {
+        return "ai_chat_state_" + userId;
+    }
+
+    private void appendUserBanMeta(Map<String, Object> resp, Integer userId) {
         User u = new User();
-        u.setId(currentUser.getId());
+        u.setId(userId);
         userService.populateBanInfo(u);
         resp.put("aiBanned", Integer.valueOf(1).equals(u.getAiBanned()));
         resp.put("aiBanLevel", u.getAiBanLevel() != null ? u.getAiBanLevel() : 0);
@@ -345,25 +575,227 @@ public class DeepseekController {
         resp.put("banDuration", u.getAiBanDuration() != null ? u.getAiBanDuration() : "");
         resp.put("banExpireTime", u.getAiBanExpireTime() != null ? u.getAiBanExpireTime() : "");
         resp.put("violationCount24h", u.getViolationCount24h() != null ? u.getViolationCount24h() : 0);
-        return Result.success(resp);
     }
 
-    /**
-     * 将当前登录用户的 AI 对话历史与当前会话同步持久化到后端数据库
-     */
-    @PostMapping({"/chat-state", "/chatState"})
-    public Result saveChatState(@RequestBody Map<String, Object> payload) {
-        Account currentUser = TokenUtils.getCurrentUser();
-        if (currentUser == null || currentUser.getId() == null) {
-            throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
+    static JSONObject parseChatStateObject(String raw) {
+        if (StrUtil.isBlank(raw)) {
+            return new JSONObject();
         }
-        String key = "ai_chat_state_" + currentUser.getId();
-        cn.hutool.json.JSONObject storeObj = new cn.hutool.json.JSONObject();
-        storeObj.set("historyList", payload.get("historyList"));
-        storeObj.set("activeSession", payload.get("activeSession"));
-        storeObj.set("updatedAt", cn.hutool.core.date.DateUtil.now());
-        siteConfigService.putSystemValue(key, storeObj.toString(), "用户AI智能分析历史与会话存档", currentUser.getUsername());
-        return Result.success();
+        try {
+            JSONObject obj = JSONUtil.parseObj(raw);
+            return obj != null ? obj : new JSONObject();
+        } catch (Exception ignored) {
+            return new JSONObject();
+        }
+    }
+
+    static String normalizeSessionId(Object rawId) {
+        if (rawId == null) {
+            return "";
+        }
+        String text = String.valueOf(rawId).trim();
+        if ("null".equalsIgnoreCase(text) || "undefined".equalsIgnoreCase(text)) {
+            return "";
+        }
+        return text;
+    }
+
+    static Set<String> extractDeletedIds(JSONObject storeObj) {
+        Set<String> ids = new LinkedHashSet<>();
+        if (storeObj == null) {
+            return ids;
+        }
+        JSONArray rawDeleted = storeObj.getJSONArray("deletedIds");
+        if (rawDeleted == null) {
+            return ids;
+        }
+        for (Object item : rawDeleted) {
+            String normalized = normalizeSessionId(item);
+            if (StrUtil.isNotBlank(normalized)) {
+                ids.add(normalized);
+            }
+        }
+        return trimDeletedIds(ids);
+    }
+
+    private static Set<String> trimDeletedIds(Set<String> ids) {
+        if (ids.size() <= MAX_DELETED_SESSION_IDS) {
+            return ids;
+        }
+        List<String> list = new ArrayList<>(ids);
+        return new LinkedHashSet<>(list.subList(list.size() - MAX_DELETED_SESSION_IDS, list.size()));
+    }
+
+    static JSONArray filterHistoryItems(JSONArray rawList, Set<String> deletedIds) {
+        JSONArray result = new JSONArray();
+        if (rawList == null) {
+            return result;
+        }
+        Set<String> seen = new LinkedHashSet<>();
+        for (Object rawItem : rawList) {
+            if (rawItem == null || JSONUtil.isNull(rawItem)) {
+                continue;
+            }
+            try {
+                JSONObject itemObj = rawItem instanceof JSONObject ? (JSONObject) rawItem : JSONUtil.parseObj(rawItem);
+                String id = normalizeSessionId(itemObj.get("id"));
+                if (StrUtil.isBlank(id) || deletedIds.contains(id) || seen.contains(id)) {
+                    continue;
+                }
+                seen.add(id);
+                result.add(itemObj);
+                if (result.size() >= MAX_CHAT_HISTORY_ITEMS) {
+                    break;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return result;
+    }
+
+    static JSONObject sanitizeActiveSession(Object activeRaw, Set<String> deletedIds) {
+        if (activeRaw == null || JSONUtil.isNull(activeRaw)) {
+            return null;
+        }
+        try {
+            JSONObject activeObj = activeRaw instanceof JSONObject ? (JSONObject) activeRaw : JSONUtil.parseObj(activeRaw);
+            if (activeObj == null || activeObj.isEmpty()) {
+                return null;
+            }
+            String sid = normalizeSessionId(activeObj.get("sessionId"));
+            if (StrUtil.isNotBlank(sid) && deletedIds.contains(sid)) {
+                return null;
+            }
+            JSONArray msgs = activeObj.getJSONArray("messages");
+            if (msgs == null || msgs.isEmpty()) {
+                return null;
+            }
+            return activeObj;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    static JSONObject applyChatStateUpdate(JSONObject currentStore, Map<String, Object> payload) {
+        JSONObject nextStore = currentStore != null ? JSONUtil.parseObj(currentStore.toString()) : new JSONObject();
+        Set<String> deletedIds = extractDeletedIds(nextStore);
+        boolean hasHistoryState = nextStore.containsKey("historyList");
+        JSONArray currentHistory = filterHistoryItems(nextStore.getJSONArray("historyList"), deletedIds);
+
+        if (payload != null) {
+            if (payload.containsKey("archiveItem") && payload.get("archiveItem") != null) {
+                try {
+                    JSONObject archiveObj = JSONUtil.parseObj(payload.get("archiveItem"));
+                    String archiveId = normalizeSessionId(archiveObj.get("id"));
+                    if (StrUtil.isNotBlank(archiveId) && !deletedIds.contains(archiveId)) {
+                        JSONArray updated = new JSONArray();
+                        updated.add(archiveObj);
+                        for (Object existing : currentHistory) {
+                            JSONObject existingObj = existing instanceof JSONObject ? (JSONObject) existing : JSONUtil.parseObj(existing);
+                            if (!archiveId.equals(normalizeSessionId(existingObj.get("id")))) {
+                                updated.add(existingObj);
+                            }
+                            if (updated.size() >= MAX_CHAT_HISTORY_ITEMS) {
+                                break;
+                            }
+                        }
+                        currentHistory = updated;
+                        hasHistoryState = true;
+                    }
+                } catch (Exception ignored) {
+                }
+            } else if (payload.containsKey("historyList") && payload.get("historyList") != null) {
+                boolean allowReplace = !hasHistoryState || Boolean.TRUE.equals(payload.get("replaceHistory"));
+                if (allowReplace) {
+                    JSONArray incoming = JSONUtil.parseArray(payload.get("historyList"));
+                    currentHistory = filterHistoryItems(incoming, deletedIds);
+                    hasHistoryState = true;
+                }
+            }
+
+            if (payload.containsKey("activeSession")) {
+                JSONObject sanitizedActive = sanitizeActiveSession(payload.get("activeSession"), deletedIds);
+                if (sanitizedActive != null) {
+                    nextStore.set("activeSession", sanitizedActive);
+                } else {
+                    nextStore.remove("activeSession");
+                }
+            }
+        }
+
+        if (hasHistoryState) {
+            nextStore.set("historyList", currentHistory);
+        }
+        nextStore.set("deletedIds", new ArrayList<>(trimDeletedIds(deletedIds)));
+        nextStore.set("updatedAt", cn.hutool.core.date.DateUtil.now());
+        return nextStore;
+    }
+
+    static JSONObject applyDeleteHistorySession(JSONObject currentStore, String sessionId) {
+        JSONObject nextStore = currentStore != null ? JSONUtil.parseObj(currentStore.toString()) : new JSONObject();
+        Set<String> deletedIds = extractDeletedIds(nextStore);
+        String targetId = normalizeSessionId(sessionId);
+        if (StrUtil.isNotBlank(targetId)) {
+            deletedIds.remove(targetId);
+            deletedIds.add(targetId);
+            deletedIds = trimDeletedIds(deletedIds);
+        }
+        JSONArray nextHistory = filterHistoryItems(nextStore.getJSONArray("historyList"), deletedIds);
+        nextStore.set("historyList", nextHistory);
+        JSONObject sanitizedActive = sanitizeActiveSession(nextStore.get("activeSession"), deletedIds);
+        if (sanitizedActive != null) {
+            nextStore.set("activeSession", sanitizedActive);
+        } else {
+            nextStore.remove("activeSession");
+        }
+        nextStore.set("deletedIds", new ArrayList<>(deletedIds));
+        nextStore.set("updatedAt", cn.hutool.core.date.DateUtil.now());
+        return nextStore;
+    }
+
+    static Map<String, Object> buildChatStateResponse(JSONObject storeObj) {
+        Map<String, Object> resp = new HashMap<>();
+        JSONObject safeObj = storeObj != null ? storeObj : new JSONObject();
+        Set<String> deletedIds = extractDeletedIds(safeObj);
+        boolean hasHistoryState = safeObj.containsKey("historyList");
+        if (hasHistoryState) {
+            resp.put("historyList", filterHistoryItems(safeObj.getJSONArray("historyList"), deletedIds));
+        }
+        resp.put("hasHistoryState", hasHistoryState);
+        resp.put("activeSession", sanitizeActiveSession(safeObj.get("activeSession"), deletedIds));
+        resp.put("deletedIds", new ArrayList<>(deletedIds));
+        resp.put("updatedAt", safeObj.getStr("updatedAt", ""));
+        return resp;
+    }
+
+    private HttpURLConnection openChatStreamConnection(String baseUrl, String plainApiKey, Map<String, Object> requestBody) throws IOException {
+        URI uri = URI.create(baseUrl + "/v1/chat/completions");
+        HttpURLConnection conn = (HttpURLConnection) uri.toURL().openConnection();
+        conn.setRequestMethod("POST");
+        conn.setConnectTimeout(10_000);
+        conn.setReadTimeout(90_000);
+        conn.setDoOutput(true);
+        conn.setRequestProperty("Authorization", "Bearer " + plainApiKey);
+        conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+        conn.setRequestProperty("Accept", "text/event-stream");
+        byte[] jsonBytes = JSONUtil.toJsonStr(requestBody).getBytes(StandardCharsets.UTF_8);
+        try (OutputStream os = conn.getOutputStream()) {
+            os.write(jsonBytes);
+            os.flush();
+        }
+        return conn;
+    }
+
+    private String readStreamText(InputStream stream) throws IOException {
+        if (stream == null) return "";
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line);
+            }
+            return sb.toString();
+        }
     }
 
     /**
@@ -378,7 +810,7 @@ public class DeepseekController {
         // 1. 优先校验当前用户是否已配置个人专属 API Key（若未配置 Key，直接阻断并提示，不触发敏感词判定与违规记录）
         String plainApiKey = resolvePlainApiKey();
         if (StrUtil.isBlank(plainApiKey)) {
-            throw new CustomException(ResultCodeEnum.PARAM_ERROR.code, "尚未配置个人 DeepSeek API Key，请前往【个人中心 & 安全设置】填写您的专属密钥");
+            throw new CustomException(ResultCodeEnum.PARAM_ERROR.code, "尚未配置个人 API Key，请前往【个人中心 & 安全设置】填写您的专属密钥");
         }
 
         Object rawMessages = payload.get("messages");
@@ -413,53 +845,52 @@ public class DeepseekController {
             return blockedEmitter;
         }
 
-        String baseUrl = resolveBaseUrl();
+        UserAiPrefs prefs = loadUserAiPrefs(currentUser);
+        String baseUrl = prefs.effectiveBaseUrl();
+        String reqModel = payload.get("modelId") != null ? String.valueOf(payload.get("modelId"))
+                : (payload.get("model") != null ? String.valueOf(payload.get("model")) : "");
+        String targetModel = StrUtil.isNotBlank(reqModel) ? AiModelProfileUtil.normalizeModelId(reqModel) : prefs.modelId();
+        String reqEffort = payload.get("reasoningEffort") != null ? String.valueOf(payload.get("reasoningEffort"))
+                : (payload.get("reasoning_effort") != null ? String.valueOf(payload.get("reasoning_effort")) : "");
+        String targetEffort = StrUtil.isNotBlank(reqEffort)
+                ? AiModelProfileUtil.normalizeReasoningEffort(reqEffort)
+                : prefs.reasoningEffort();
 
-        // 2. 构造首尾加固的防注入消息列表
+        // 3. 构造首尾加固的防注入消息列表
         List<Map<String, String>> hardenedMessages = buildHardenedMessages(inputList, rawPrompt);
 
-        Map<String, Object> requestBody = Map.of(
-                "model", "deepseek-chat",
-                "messages", hardenedMessages,
-                "stream", true,
-                "temperature", 0.7,
-                "max_tokens", 1536
+        Map<String, Object> requestBody = AiModelProfileUtil.buildChatRequestBody(
+                targetModel, hardenedMessages, true, 0.7, 1536, targetEffort, true
         );
+        boolean sentEffort = requestBody.containsKey("reasoning_effort");
 
         SseEmitter emitter = new SseEmitter(120_000L);
         CompletableFuture.runAsync(() -> {
             HttpURLConnection conn = null;
             try {
-                URI uri = URI.create(baseUrl + "/v1/chat/completions");
-                conn = (HttpURLConnection) uri.toURL().openConnection();
-                conn.setRequestMethod("POST");
-                conn.setConnectTimeout(10_000);
-                conn.setReadTimeout(90_000);
-                conn.setDoOutput(true);
-                conn.setRequestProperty("Authorization", "Bearer " + plainApiKey);
-                conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
-                conn.setRequestProperty("Accept", "text/event-stream");
-
-                byte[] jsonBytes = JSONUtil.toJsonStr(requestBody).getBytes(StandardCharsets.UTF_8);
-                try (OutputStream os = conn.getOutputStream()) {
-                    os.write(jsonBytes);
-                    os.flush();
+                conn = openChatStreamConnection(baseUrl, plainApiKey, requestBody);
+                int status = conn.getResponseCode();
+                String errBody = "";
+                if (status != 200) {
+                    errBody = readStreamText(conn.getErrorStream() != null ? conn.getErrorStream() : conn.getInputStream());
+                    if (AiModelProfileUtil.shouldRetryWithoutReasoningEffort(status, errBody, sentEffort)) {
+                        conn.disconnect();
+                        Map<String, Object> fallbackBody = AiModelProfileUtil.buildChatRequestBody(
+                                targetModel, hardenedMessages, true, 0.7, 1536, targetEffort, false
+                        );
+                        conn = openChatStreamConnection(baseUrl, plainApiKey, fallbackBody);
+                        status = conn.getResponseCode();
+                        if (status != 200) {
+                            errBody = readStreamText(conn.getErrorStream() != null ? conn.getErrorStream() : conn.getInputStream());
+                        }
+                    }
                 }
 
-                int status = conn.getResponseCode();
                 if (status != 200) {
-                    try (BufferedReader errReader = new BufferedReader(new InputStreamReader(
-                            conn.getErrorStream() != null ? conn.getErrorStream() : conn.getInputStream(), StandardCharsets.UTF_8))) {
-                        StringBuilder errSb = new StringBuilder();
-                        String line;
-                        while ((line = errReader.readLine()) != null) {
-                            errSb.append(line);
-                        }
-                        Map<String, Object> fakeDelta = Map.of(
-                                "choices", List.of(Map.of("delta", Map.of("content", "**DeepSeek 接口返回错误 (HTTP " + status + ")**：" + errSb)))
-                        );
-                        emitter.send(SseEmitter.event().data(JSONUtil.toJsonStr(fakeDelta)));
-                    }
+                    Map<String, Object> fakeDelta = Map.of(
+                            "choices", List.of(Map.of("delta", Map.of("content", "**AI 接口返回错误 (HTTP " + status + ")**：" + errBody)))
+                    );
+                    emitter.send(SseEmitter.event().data(JSONUtil.toJsonStr(fakeDelta)));
                     emitter.send(SseEmitter.event().data("[DONE]"));
                     emitter.complete();
                     return;
@@ -508,7 +939,7 @@ public class DeepseekController {
         // 1. 优先校验当前用户是否已配置个人 API Key（未配置则直接提示，不触发敏感词判定）
         String plainApiKey = resolvePlainApiKey();
         if (StrUtil.isBlank(plainApiKey)) {
-            throw new CustomException(ResultCodeEnum.PARAM_ERROR.code, "尚未配置 DeepSeek API Key，请先前往【个人中心 & 安全设置】页面填写并保存您的专属密钥");
+            throw new CustomException(ResultCodeEnum.PARAM_ERROR.code, "尚未配置 API Key，请先前往【个人中心 & 安全设置】页面填写并保存您的专属密钥");
         }
 
         // 2. 确认已配置 Key 后，再进行敏感词与破甲检测
@@ -520,7 +951,17 @@ public class DeepseekController {
             }
             return violation[1];
         }
-        String baseUrl = resolveBaseUrl();
+
+        UserAiPrefs prefs = loadUserAiPrefs(currentUser);
+        String baseUrl = prefs.effectiveBaseUrl();
+        String reqModel = payload.get("modelId") != null ? String.valueOf(payload.get("modelId"))
+                : (payload.get("model") != null ? String.valueOf(payload.get("model")) : "");
+        String targetModel = StrUtil.isNotBlank(reqModel) ? AiModelProfileUtil.normalizeModelId(reqModel) : prefs.modelId();
+        String reqEffort = payload.get("reasoningEffort") != null ? String.valueOf(payload.get("reasoningEffort"))
+                : (payload.get("reasoning_effort") != null ? String.valueOf(payload.get("reasoning_effort")) : "");
+        String targetEffort = StrUtil.isNotBlank(reqEffort)
+                ? AiModelProfileUtil.normalizeReasoningEffort(reqEffort)
+                : prefs.reasoningEffort();
 
         WebClient webClient = WebClient.builder()
                 .baseUrl(baseUrl)
@@ -528,18 +969,33 @@ public class DeepseekController {
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .build();
 
-        Map<String, Object> body = Map.of(
-                "model", "deepseek-chat",
-                "messages", buildHardenedMessages(null, rawPrompt),
-                "temperature", 0.7,
-                "max_tokens", 1024
+        List<Map<String, String>> hardened = buildHardenedMessages(null, rawPrompt);
+        Map<String, Object> body = AiModelProfileUtil.buildChatRequestBody(
+                targetModel, hardened, false, 0.7, 1024, targetEffort, true
         );
+        boolean sentEffort = body.containsKey("reasoning_effort");
 
-        return webClient.post()
-                .uri("/v1/chat/completions")
-                .bodyValue(body)
-                .retrieve()
-                .bodyToMono(String.class)
-                .block();
+        try {
+            return webClient.post()
+                    .uri("/v1/chat/completions")
+                    .bodyValue(body)
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+        } catch (WebClientResponseException ex) {
+            if (AiModelProfileUtil.shouldRetryWithoutReasoningEffort(
+                    ex.getStatusCode().value(), ex.getResponseBodyAsString(), sentEffort)) {
+                Map<String, Object> fallbackBody = AiModelProfileUtil.buildChatRequestBody(
+                        targetModel, hardened, false, 0.7, 1024, targetEffort, false
+                );
+                return webClient.post()
+                        .uri("/v1/chat/completions")
+                        .bodyValue(fallbackBody)
+                        .retrieve()
+                        .bodyToMono(String.class)
+                        .block();
+            }
+            throw ex;
+        }
     }
 }
