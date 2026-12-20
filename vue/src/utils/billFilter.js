@@ -56,6 +56,34 @@ export function getCategoryPillClass(catName) {
 }
 
 /**
+ * 计算中英文混合分类标签的视觉长度（全角字符记 2 单位，ASCII 记 1 单位）。
+ * @param {string} catName 分类名称
+ * @returns {number}
+ */
+export function measureCategoryVisualUnits(catName) {
+  const name = String(catName || '').trim()
+  let units = 0
+  for (const ch of name) {
+    units += ch.charCodeAt(0) > 0xff ? 2 : 1
+  }
+  return units
+}
+
+/**
+ * 判断表格分类胶囊是否启用完整名称悬浮提示：
+ * - 单行模式（大屏）：超过 6 个汉字宽度（> 12 单位，即越过“扫二维码付款”宽度）存在省略风险，开启悬浮看全称
+ * - 双行模式（小屏）：支持胶囊内部折两行完整展示，仅超出两行容量（> 22 单位）时启用兜底提示
+ * @param {string} catName 分类名称
+ * @param {'single'|'double'} [layoutMode='single'] 当前布局模式
+ * @returns {boolean}
+ */
+export function shouldShowCategoryTooltip(catName, layoutMode = 'single') {
+  const units = measureCategoryVisualUnits(catName)
+  if (units === 0) return false
+  return layoutMode === 'double' ? units > 22 : units > 12
+}
+
+/**
  * 基于表格容器实际净宽与全局字体缩放倍率自动决策单行/双行布局模式（带迟滞防抖阈值）。
  * @param {Object} options 参数
  * @param {number} options.containerWidth 表格容器实测宽度(px)

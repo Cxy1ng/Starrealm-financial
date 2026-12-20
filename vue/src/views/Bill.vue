@@ -231,10 +231,26 @@
           </template>
         </el-table-column>
 
-        <!-- 柔和色点分类徽标 -->
-        <el-table-column label="交易分类" prop="category" :width="Math.round(98 * currentFontScale)">
+        <!-- 柔和色点分类徽标（大屏单行溢出省略+悬浮全称，小屏双行模式下自动折两行显示） -->
+        <el-table-column
+            label="交易分类"
+            prop="category"
+            :width="Math.round(108 * currentFontScale)"
+        >
           <template #default="{ row }">
-            <span class="cat-pill" :class="getCategoryClass(row.category)">{{ row.category || '未分类' }}</span>
+            <el-tooltip
+                :content="row.category || '未分类'"
+                placement="top"
+                :show-after="180"
+                :disabled="!shouldShowCategoryTooltip(row.category, layoutMode)"
+            >
+              <span
+                  class="cat-pill"
+                  :class="[getCategoryClass(row.category), { 'is-double-line': layoutMode === 'double' }]"
+              >
+                <span class="cat-pill-text">{{ row.category || '未分类' }}</span>
+              </span>
+            </el-tooltip>
           </template>
         </el-table-column>
 
@@ -417,6 +433,7 @@ import {
   isBillDateDisabled,
   resolveBillLayoutMode,
   resolveDateChangeGuard,
+  shouldShowCategoryTooltip,
   validateBillDateRange,
 } from "@/utils/billFilter.js";
 
@@ -1863,6 +1880,36 @@ html.dark :deep(.el-pagination.is-background .el-pager li.is-active) {
   line-height: 1.45;
   white-space: nowrap;
   border: 1px solid transparent;
+}
+
+.bill-page-wrap .main-bill-table .cat-pill {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.bill-page-wrap .main-bill-table .cat-pill .cat-pill-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bill-page-wrap .main-bill-table .cat-pill.is-double-line {
+  padding: calc(3px * var(--app-font-scale, 1)) calc(7px * var(--app-font-scale, 1));
+  line-height: 1.28;
+  white-space: normal;
+}
+
+.bill-page-wrap .main-bill-table .cat-pill.is-double-line .cat-pill-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-food { background: rgba(249, 115, 22, 0.11); color: #fb923c; border-color: rgba(249, 115, 22, 0.2); }

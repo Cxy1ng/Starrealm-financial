@@ -10,6 +10,7 @@ import {
   buildBillQueryParams,
   buildBillRangeShortcuts,
   getCategoryPillClass,
+  shouldShowCategoryTooltip,
   resolveBillLayoutMode,
   createDebouncedTask,
 } from '../src/utils/billFilter.js'
@@ -252,4 +253,17 @@ test('createDebouncedTask 支持防抖合并及取消', async () => {
   task.cancel()
   await new Promise((r) => setTimeout(r, 70))
   assert.equal(count, 1)
+})
+
+test('shouldShowCategoryTooltip 按单双行模式区分悬浮全称阈值', () => {
+  // 大屏单行模式：5 字以内不打扰，6 字及以上开启悬浮全称
+  assert.equal(shouldShowCategoryTooltip('', 'single'), false)
+  assert.equal(shouldShowCategoryTooltip('餐饮美食', 'single'), false)
+  assert.equal(shouldShowCategoryTooltip('扫二维码付款', 'single'), false)
+  assert.equal(shouldShowCategoryTooltip('美团平台商户-退款', 'single'), true)
+
+  // 小屏双行模式：常规长分类通过胶囊内双行完整展现，超 2 行容量才开启悬浮兜底
+  assert.equal(shouldShowCategoryTooltip('美团平台商户-退款', 'double'), false)
+  assert.equal(shouldShowCategoryTooltip('房租物业水电代扣总账', 'double'), false)
+  assert.equal(shouldShowCategoryTooltip('超级无敌长自定义业务测试分类名称', 'double'), true)
 })
