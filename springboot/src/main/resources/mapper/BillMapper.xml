@@ -69,6 +69,18 @@
         select distinct category from bill where type =#{type}
     </select>
 
+    <select id="selectDistinctPayments" resultType="java.lang.String">
+        select distinct trim(payment)
+        from bill
+        where payment is not null
+          and trim(payment) != ''
+          and trim(payment) != '/'
+          and trim(payment) != '-'
+        <if test="userId != null">
+            and user_id = #{userId}
+        </if>
+    </select>
+
     <delete id="deleteById">
         delete from bill
         where id = #{id}

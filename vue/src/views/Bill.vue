@@ -204,6 +204,7 @@
           :default-sort="{ prop: 'id', order: 'descending'}"
           style="width: 100%;"
           @selection-change="handleSelectionChange"
+          @row-click="handleRowClick"
       >
         <template #empty>
           <div class="empty-table-placeholder">
@@ -324,10 +325,10 @@
         <el-table-column label="操作" align="center" :width="Math.round(132 * currentFontScale)" fixed="right" class-name="bill-action-col">
           <template #default="scope">
             <div class="table-action-group">
-              <button type="button" class="action-link-btn is-edit" @click="handleUpdate(scope.row)">
+              <button type="button" class="action-link-btn is-edit" @click.stop="handleUpdate(scope.row)">
                 <el-icon><Edit /></el-icon> 编辑
               </button>
-              <button type="button" class="action-link-btn is-del" @click="handleDelete(scope.row.id)">
+              <button type="button" class="action-link-btn is-del" @click.stop="handleDelete(scope.row.id)">
                 <el-icon><Delete /></el-icon> 删除
               </button>
             </div>
@@ -356,62 +357,278 @@
       </div>
     </div>
 
-    <!-- 账单编辑与新建弹窗 -->
-    <el-dialog v-model="data.formVisible" title="账单信息" width="min(calc(560px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
-      <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 50px 0 20px;" label-position="right" label-width="auto">
+    <!-- 方案B：只读账单详情悬浮窗 -->
+    <el-dialog
+        v-model="detailVisible"
+        class="bill-modal-dialog"
+        width="min(calc(560px * var(--app-font-scale, 1)), 92vw)"
+        append-to-body
+        :close-on-click-modal="true"
+        destroy-on-close
+    >
+      <template #header>
+        <div class="bill-dialog-header-title">
+          <span>账单详情</span>
+          <span v-if="detailRow.id" class="bill-dialog-id-badge num-font">#{{ detailRow.id }}</span>
+        </div>
+      </template>
+
+      <div class="bill-detail-hero-card">
+        <div>
+          <div
+              class="bill-detail-hero-amount num-font"
+              :class="detailRow.type === '收入' ? 'amount-income' : 'amount-expense'"
+          >
+            {{ detailRow.type === '收入' ? '+' : '-' }}¥{{ Number(detailRow.amount || 0).toFixed(2) }}
+          </div>
+          <div v-if="detailRow.rawAmount" class="bill-detail-raw-amt num-font">{{ detailRow.rawAmount }}</div>
+          <div class="bill-detail-hero-meta">
+            <span class="cat-pill" :class="getCategoryClass(detailRow.category)">
+              {{ detailRow.category || '未分类' }}
+            </span>
+            <span class="num-font">{{ detailRow.time ? formatBillDateTimeInput(detailRow.time) : '-' }}</span>
+          </div>
+        </div>
+        <el-tooltip
+            :content="detailRow.status || (detailRow.type === '收入' ? '已入账' : '支付成功')"
+            placement="top"
+            :show-after="150"
+        >
+          <span class="status-pill" :class="'status-' + getStatusMeta(detailRow.status, detailRow.type).type">
+            <span class="status-dot"></span>
+            <span>{{ getStatusMeta(detailRow.status, detailRow.type).label }}</span>
+          </span>
+        </el-tooltip>
+      </div>
+
+      <div class="bill-detail-kv-grid">
+        <div class="bill-detail-kv-item">
+          <div class="bill-detail-kv-label">收款方 / 商户</div>
+          <div
+              class="bill-detail-kv-val"
+              :class="{ 'is-empty': (!detailRow.payee || detailRow.payee === '/') && getMerchantDisplay(detailRow).title === '其他收支' }"
+          >
+            {{ (detailRow.payee && detailRow.payee !== '/') ? detailRow.payee : (getMerchantDisplay(detailRow).title !== '其他收支' ? getMerchantDisplay(detailRow).title : '-') }}
+          </div>
+          <div v-if="detailRow.rawPayee && detailRow.rawPayee !== detailRow.payee" class="bill-detail-raw-payee">
+            原始商户: {{ detailRow.rawPayee }}
+          </div>
+        </div>
+
+        <div class="bill-detail-kv-item">
+          <div class="bill-detail-kv-label">收付款方式</div>
+          <div class="bill-detail-kv-val" :class="{ 'is-empty': !detailRow.payment || detailRow.payment === '/' }">
+            <span v-if="detailRow.payment && detailRow.payment !== '/'" class="bill-detail-payment-val">
+              <span class="payment-mini-icon" v-html="getPaymentMiniSvg(detailRow.payment)"></span>
+              <span>{{ detailRow.payment }}</span>
+            </span>
+            <span v-else>-</span>
+          </div>
+        </div>
+
+        <div class="bill-detail-kv-item bill-detail-span-2">
+          <div class="bill-detail-kv-label">交易说明</div>
+          <div class="bill-detail-kv-val" :class="{ 'is-empty': !detailRow.detail || detailRow.detail === '/' }">
+            {{ (detailRow.detail && detailRow.detail !== '/') ? detailRow.detail : '暂无商品说明' }}
+          </div>
+        </div>
+
+        <div class="bill-detail-kv-item bill-detail-span-2">
+          <div class="bill-detail-kv-label">备注</div>
+          <div class="bill-detail-kv-val" :class="{ 'is-empty': !detailRow.comment }">
+            {{ detailRow.comment || '无备注' }}
+          </div>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="bill-detail-footer">
+          <el-button type="danger" plain @click="handleDelete(detailRow.id)">
+            <el-icon style="margin-right: 4px;"><Delete /></el-icon>删除
+          </el-button>
+          <div class="bill-detail-footer-right">
+            <el-button @click="detailVisible = false">关闭</el-button>
+            <el-button type="primary" @click="switchDetailToEdit">
+              <el-icon style="margin-right: 4px;"><Edit /></el-icon>编辑此账单
+            </el-button>
+          </div>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 方案A：账单编辑与新建紧凑双列弹窗 -->
+    <el-dialog
+        v-model="data.formVisible"
+        class="bill-modal-dialog"
+        width="min(calc(620px * var(--app-font-scale, 1)), 92vw)"
+        append-to-body
+        :close-on-click-modal="false"
+        destroy-on-close
+    >
+      <template #header>
+        <div class="bill-dialog-header-title">
+          <span>{{ data.form.id ? '编辑账单' : '新建账单' }}</span>
+          <span v-if="data.form.id" class="bill-dialog-id-badge num-font">#{{ data.form.id }}</span>
+        </div>
+      </template>
+
+      <el-form
+          ref="formRef"
+          :rules="data.rules"
+          :model="data.form"
+          label-position="top"
+          class="bill-editor-form-grid"
+      >
+        <!-- 第1排：收支类型切换 + 金额 -->
         <el-form-item label="账单类型" prop="type">
-          <el-select style="width: 100%;" v-model="data.form.type" @change="getCategoryList">
-            <el-option value="收入" />
-            <el-option value="支出" />
-          </el-select>
+          <div class="bill-type-switcher" role="radiogroup" aria-label="账单类型">
+            <button
+                type="button"
+                class="bill-type-opt"
+                :class="{ 'is-active-expense': data.form.type === '支出' }"
+                @click="handleFormTypeChange('支出')"
+            >
+              支出
+            </button>
+            <button
+                type="button"
+                class="bill-type-opt"
+                :class="{ 'is-active-income': data.form.type === '收入' }"
+                @click="handleFormTypeChange('收入')"
+            >
+              收入
+            </button>
+          </div>
         </el-form-item>
+
+        <el-form-item label="金额（元）" prop="amount">
+          <el-input
+              v-model="data.form.amount"
+              class="bill-amount-input num-font"
+              :class="data.form.type === '收入' ? 'is-income' : 'is-expense'"
+              placeholder="0.00"
+              inputmode="decimal"
+          >
+            <template #prefix>
+              <span class="bill-amount-prefix">¥</span>
+            </template>
+          </el-input>
+        </el-form-item>
+
+        <!-- 第2排：交易分类胶囊选择 + 交易时间 -->
         <el-form-item label="交易分类" prop="category">
-          <el-select style="width: 100%;" v-model="data.form.category" placeholder="请选择账单分类">
-            <el-option v-for="item in data.categoryList" :key="item.id" :value="item.name"/>
+          <el-select
+              v-model="data.form.category"
+              style="width: 100%;"
+              :placeholder="`请选择${data.form.type === '收入' ? '收入' : '支出'}分类`"
+              popper-class="bill-editor-cat-popper"
+          >
+            <template #label="{ value }">
+              <span v-if="value" class="cat-pill editor-selected-pill" :class="getCategoryClass(value)">
+                {{ value }}
+              </span>
+            </template>
+            <el-option v-for="item in data.categoryList" :key="item.id" :label="item.name" :value="item.name">
+              <span class="cat-pill" :class="getCategoryClass(item.name)">{{ item.name }}</span>
+            </el-option>
           </el-select>
         </el-form-item>
-        <el-form-item label="收款方" prop="payee">
-          <el-input v-model="data.form.payee" placeholder="请输入收款方"/>
+
+        <el-form-item label="交易时间" prop="time">
+          <el-date-picker
+              v-model="data.form.time"
+              type="datetime"
+              value-format="YYYY-MM-DD HH:mm:ss"
+              format="YYYY-MM-DD HH:mm:ss"
+              placeholder="选择日期与时间"
+              :disabled-date="disabledDate"
+              style="width: 100%;"
+              class="num-font"
+          />
         </el-form-item>
-        <el-form-item label="交易说明" prop="detail">
-          <el-input v-model="data.form.detail" placeholder="请输入交易说明"/>
+
+        <!-- 第3排：收款方 + 收付款方式(可选可输) -->
+        <el-form-item label="收款方 / 商户" prop="payee">
+          <el-input v-model="data.form.payee" placeholder="商户或对方名称" clearable />
+          <div v-if="data.form.rawPayee && data.form.rawPayee !== data.form.payee" class="bill-form-raw-hint">
+            原始商户: {{ data.form.rawPayee }}
+          </div>
         </el-form-item>
+
         <el-form-item label="收付款方式" prop="payment">
-          <el-select style="width: 100%;" v-model="data.form.payment" placeholder="请选择交易方式">
-            <el-option value="支付宝"/>
-            <el-option value="微信支付"/>
-            <el-option value="银行卡支付"/>
-            <el-option value="现金支付"/>
+          <el-select
+              v-model="data.form.payment"
+              style="width: 100%;"
+              filterable
+              allow-create
+              default-first-option
+              popper-class="bill-payment-select-popper"
+              placeholder="选择或输入渠道/卡号"
+          >
+            <template #prefix>
+              <span
+                  v-if="data.form.payment"
+                  class="payment-mini-icon"
+                  style="display: inline-flex; align-items: center;"
+                  v-html="getPaymentMiniSvg(data.form.payment)"
+              ></span>
+            </template>
+            <el-option-group
+                v-for="group in paymentOptionGroups"
+                :key="group.key"
+                :label="group.label"
+            >
+              <el-option v-for="opt in group.options" :key="opt" :label="opt" :value="opt">
+                <span class="payment-opt-row">
+                  <span class="payment-mini-icon" v-html="getPaymentMiniSvg(opt)"></span>
+                  <span>{{ opt }}</span>
+                </span>
+              </el-option>
+            </el-option-group>
           </el-select>
         </el-form-item>
-        <el-form-item label="金额" prop="amount">
-          <el-input v-model="data.form.amount" placeholder="请输入金额" :min="0.1"/>
+
+        <!-- 第4排：交易说明 + 交易状态(可选可输) -->
+        <el-form-item label="交易说明" prop="detail">
+          <el-input v-model="data.form.detail" placeholder="商品明细或收支说明" clearable />
         </el-form-item>
+
         <el-form-item label="交易状态" prop="status">
-          <el-select style="width: 100%;" v-model="data.form.status" placeholder="请选择交易状态">
-            <el-option value="交易成功"/>
-            <el-option value="已全额退款"/>
-            <el-option value="存入成功"/>
-            <el-option value="已到账"/>
-            <el-option value="等待确认收货"/>
+          <el-select
+              v-model="data.form.status"
+              style="width: 100%;"
+              filterable
+              allow-create
+              default-first-option
+              placeholder="选择或输入状态"
+          >
+            <el-option v-for="opt in statusSelectOptions" :key="opt" :label="opt" :value="opt" />
           </el-select>
         </el-form-item>
-        <el-form-item label="备注" prop="comment">
-          <el-input v-model="data.form.comment" placeholder="请输入备注" type="textarea"/>
+
+        <!-- 第5排：通栏备注 -->
+        <el-form-item label="备注" prop="comment" class="bill-form-span-2">
+          <el-input
+              v-model="data.form.comment"
+              type="textarea"
+              :rows="2"
+              placeholder="补充说明（可选）"
+          />
         </el-form-item>
       </el-form>
+
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="data.formVisible = false">取消</el-button>
           <el-button type="primary" @click="save">
-            保存
+            {{ data.form.id ? '保存修改' : '确认记账' }}
           </el-button>
         </div>
       </template>
     </el-dialog>
 
     <!-- 批量账单智能导入向导模态框 -->
-    <BillImportModal v-model:visible="importModalVisible" @success="load" />
+    <BillImportModal v-model:visible="importModalVisible" @success="handleBillsMutated" />
   </div>
 </template>
 
@@ -425,17 +642,25 @@ import BillImportModal from "@/components/BillImportModal.vue";
 import { getStoredLoginUser } from "@/utils/auth.js";
 import { getChartFontScale } from "@/utils/theme.js";
 import {
+  BILL_STATUS_PRESETS,
   buildBillQueryParams,
   buildBillRangeShortcuts,
+  buildBillSavePayload,
   createDebouncedTask,
+  formatBillDateTimeInput,
   getCategoryPillClass,
+  groupBillPaymentOptions,
   groupCategoriesByType,
   isBillDateDisabled,
+  mergeSelectableOptions,
   resolveBillLayoutMode,
   resolveDateChangeGuard,
   shouldShowCategoryTooltip,
   validateBillDateRange,
 } from "@/utils/billFilter.js";
+
+const detailVisible = ref(false);
+const detailRow = ref({});
 
 const importModalVisible = ref(false);
 const billPageWrapRef = ref(null);
@@ -525,24 +750,51 @@ const data = reactive({
   rows: [],
   rules: {
     category: [
-      { required: true, message: '请选择账单分类', trigger: 'blur' },
+      { required: true, message: '请选择账单分类', trigger: 'change' },
     ],
     type: [
-      { required: true, message: '请选择收支类型', trigger: 'blur' },
+      { required: true, message: '请选择收支类型', trigger: 'change' },
     ],
     payment: [
-      { required: true, message: '请选择收付款方式', trigger: 'blur' },
+      { required: true, message: '请选择或输入收付款方式', trigger: 'change' },
     ],
     amount: [
       { required: true, message: '请输入有效的金额', trigger: 'blur' },
-      { pattern: /^(([1-9]{1}\d*)|([0]{1}))(\.(\d){1,2})?$/, message: '金额只能以数字形式输入，最多保留2位小数', trigger: 'blur' }
+      { pattern: /^(([1-9]{1}\d*)|([0]{1}))(\.(\d){1,2})?$/, message: '金额只能以数字形式输入，最多保留2位小数', trigger: 'blur' },
+      {
+        validator: (_rule, val, callback) => {
+          if (val !== undefined && val !== null && String(val).trim() !== '' && Number(val) <= 0) {
+            callback(new Error('金额需大于 0'));
+            return;
+          }
+          callback();
+        },
+        trigger: 'blur',
+      }
     ]
   },
   categoryList: []
 });
 
+const historyPayments = ref([]);
+const paymentOptionGroups = computed(() => groupBillPaymentOptions(historyPayments.value, data.form.payment));
+const statusSelectOptions = computed(() => mergeSelectableOptions(BILL_STATUS_PRESETS, data.form.status));
+
+// 加载全部分类用于顶部双列筛选下拉菜单
 const formRef = ref();
 const groupedCategories = computed(() => groupCategoriesByType(data.allCategories));
+
+const fetchDistinctPayments = () => {
+  return request.get('/bills/payments').then(res => {
+    historyPayments.value = Array.isArray(res.data) ? res.data : [];
+  }).catch(() => {});
+};
+
+const ensurePaymentsLoaded = () => {
+  if (!historyPayments.value.length) {
+    fetchDistinctPayments();
+  }
+};
 
 // 加载全部分类用于顶部双列筛选下拉菜单
 const fetchAllCategories = () => {
@@ -744,6 +996,7 @@ const handleFontSizeChange = () => {
 load();
 onMounted(() => {
   fetchAllCategories();
+  fetchDistinctPayments();
   updateResponsiveLayout();
   if (typeof ResizeObserver !== 'undefined') {
     const target = tableCardRef.value || billPageWrapRef.value;
@@ -780,21 +1033,88 @@ const reset = () => {
   load();
 };
 
+const loadFormCategories = (billType, resetMissing = true) => {
+  return request.get('/categories/all', {
+    params: {
+      type: billType || '支出'
+    }
+  }).then(res => {
+    const list = res.data || [];
+    data.categoryList = list;
+    if (resetMissing && data.form.category && !list.some(c => c.name === data.form.category)) {
+      data.form.category = '';
+    }
+  }).catch(() => {});
+};
+
+const handleRowClick = (row, column, event) => {
+  if (!row) return;
+  if (column?.type === 'selection' || String(column?.className || '').includes('bill-action-col')) {
+    return;
+  }
+  const target = event?.target;
+  if (target && typeof target.closest === 'function') {
+    if (target.closest('.el-checkbox, .table-action-group, button, a')) {
+      return;
+    }
+  }
+  detailRow.value = JSON.parse(JSON.stringify(row));
+  detailVisible.value = true;
+};
+
+const switchDetailToEdit = () => {
+  const row = detailRow.value;
+  detailVisible.value = false;
+  if (row && row.id) {
+    handleUpdate(row);
+  }
+};
+
+const handleBillsMutated = () => {
+  load();
+  fetchDistinctPayments();
+};
+
 const handleAdd = () => {
+  data.form = {
+    type: '支出',
+    category: '',
+    payee: '',
+    detail: '',
+    payment: '零钱',
+    amount: '',
+    status: '支付成功',
+    comment: '',
+    time: formatBillDateTimeInput(new Date()),
+  };
+  ensurePaymentsLoaded();
+  loadFormCategories('支出', false);
   data.formVisible = true;
-  data.form = {};
 };
 
 const handleUpdate = (row) => {
-  data.form = JSON.parse(JSON.stringify(row));
-  request.get('/categories/all', {
-    params: {
-      type: data.form.type
-    }
-  }).then(res => {
-    data.categoryList = res.data || [];
-  });
+  const copy = JSON.parse(JSON.stringify(row));
+  copy.type = copy.type === '收入' ? '收入' : '支出';
+  copy.time = formatBillDateTimeInput(copy.time);
+  copy.amount = copy.amount !== undefined && copy.amount !== null ? String(copy.amount) : '';
+  if (copy.payment === '/') copy.payment = '';
+  data.form = copy;
+  ensurePaymentsLoaded();
+  loadFormCategories(copy.type, false);
   data.formVisible = true;
+};
+
+const handleFormTypeChange = (nextType) => {
+  if (data.form.type === nextType) return;
+  data.form.type = nextType;
+  if (!data.form.id) {
+    if (nextType === '收入' && (!data.form.status || data.form.status === '支付成功')) {
+      data.form.status = '已到账';
+    } else if (nextType === '支出' && (!data.form.status || data.form.status === '已到账')) {
+      data.form.status = '支付成功';
+    }
+  }
+  loadFormCategories(nextType, true);
 };
 
 const handleDelete = (id) => {
@@ -805,8 +1125,11 @@ const handleDelete = (id) => {
   }).then(() => {
     request.delete('/bills/' + id).then(res => {
       if (res.code === 200) {
+        if (detailVisible.value && detailRow.value?.id === id) {
+          detailVisible.value = false;
+        }
         ElMessage.success('操作成功');
-        load();
+        handleBillsMutated();
       } else {
         ElMessage.error(res.msg);
       }
@@ -828,11 +1151,11 @@ const save = () => {
 };
 
 const add = () => {
-  request.post('/bills', data.form).then(res => {
+  request.post('/bills', buildBillSavePayload(data.form)).then(res => {
     if (res.code === 200) {
       data.formVisible = false;
       ElMessage.success('操作成功');
-      load();
+      handleBillsMutated();
     } else {
       ElMessage.error(res.msg);
     }
@@ -840,11 +1163,12 @@ const add = () => {
 };
 
 const update = () => {
-  request.put('/bills/' + data.form.id, data.form).then(res => {
+  const payload = buildBillSavePayload(data.form);
+  request.put('/bills/' + payload.id, payload).then(res => {
     if (res.code === 200) {
       data.formVisible = false;
       ElMessage.success('操作成功');
-      load();
+      handleBillsMutated();
     } else {
       ElMessage.error(res.msg);
     }
@@ -863,7 +1187,7 @@ const delBatch = () => {
       request.delete('/bills/batch', { data: data.ids }).then(res => {
         if (res.code === 200) {
           ElMessage.success('操作成功');
-          load();
+          handleBillsMutated();
         } else {
           ElMessage.error(res.msg);
         }
@@ -890,19 +1214,6 @@ const exportData = () => {
     searchParams.set('token', data.user.token);
   }
   window.open(`http://localhost:8080/bills/export?${searchParams.toString()}`);
-};
-
-const getCategoryList = () => {
-  if (data.form.category) {
-    data.form.category = '';
-  }
-  request.get('/categories/all', {
-    params: {
-      type: data.form.type
-    }
-  }).then(res => {
-    data.categoryList = res.data || [];
-  });
 };
 
 const dateShortcuts = buildBillRangeShortcuts();
@@ -961,8 +1272,9 @@ const miniSvgMap = {
 
 const getPaymentMiniSvg = (paymentText) => {
   const text = String(paymentText || '').toLowerCase();
+  if (text.includes('银行') || text.includes('储蓄卡') || text.includes('信用卡') || text.includes('借记卡') || text.includes('贷记卡') || text.includes('银联')) return miniSvgMap.bank;
   if (text.includes('微信') || text.includes('零钱')) return miniSvgMap.wechat;
-  if (text.includes('支付宝') || text.includes('花呗') || text.includes('余额宝')) return miniSvgMap.alipay;
+  if (text.includes('支付宝') || text.includes('花呗') || text.includes('余额宝') || text.includes('账户余额')) return miniSvgMap.alipay;
   if (text.includes('paypal')) return miniSvgMap.paypal;
   return miniSvgMap.bank;
 };
@@ -1633,103 +1945,7 @@ html:not(.dark) .type-badge.is-income {
   white-space: nowrap;
 }
 
-.amount-expense {
-  color: #f87171;
-}
-
-.amount-income {
-  color: #34d399;
-}
-
-html:not(.dark) .amount-expense {
-  color: #e11d48;
-}
-
-html:not(.dark) .amount-income {
-  color: #059669;
-}
-
-.amount-sub {
-  font-size: calc(11.5px * var(--app-font-scale, 1));
-  color: var(--text-muted, #94a3b8);
-  margin-top: 1px;
-}
-
-/* 状态徽标与呼吸动效 */
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(5px * var(--app-font-scale, 1));
-  padding: calc(2.5px * var(--app-font-scale, 1)) calc(8px * var(--app-font-scale, 1));
-  border-radius: 999px;
-  font-size: calc(12px * var(--app-font-scale, 1));
-  font-weight: 600;
-  line-height: 1.3;
-  white-space: nowrap;
-  cursor: default;
-}
-
-.status-pill .status-dot {
-  width: calc(6.5px * var(--app-font-scale, 1));
-  height: calc(6.5px * var(--app-font-scale, 1));
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-@keyframes status-pulse-green {
-  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
-  70% { box-shadow: 0 0 0 4.5px rgba(16, 185, 129, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-}
-
-@keyframes status-pulse-amber {
-  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
-  70% { box-shadow: 0 0 0 4.5px rgba(245, 158, 11, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
-}
-
-@keyframes status-pulse-red {
-  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
-  70% { box-shadow: 0 0 0 4.5px rgba(239, 68, 68, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-}
-
-.status-pill.status-success {
-  background: rgba(16, 185, 129, 0.12);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.24);
-}
-
-.status-pill.status-success .status-dot {
-  background: #10b981;
-  animation: status-pulse-green 2.2s ease-out infinite;
-}
-
-.status-pill.status-warning {
-  background: rgba(245, 158, 11, 0.12);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.26);
-}
-
-.status-pill.status-warning .status-dot {
-  background: #f59e0b;
-  animation: status-pulse-amber 2.2s ease-out infinite;
-}
-
-.status-pill.status-danger {
-  background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.24);
-}
-
-.status-pill.status-danger .status-dot {
-  background: #ef4444;
-  animation: status-pulse-red 2.2s ease-out infinite;
-}
-
-html:not(.dark) .status-pill.status-success { color: #059669; }
-html:not(.dark) .status-pill.status-warning { color: #d97706; }
-html:not(.dark) .status-pill.status-danger { color: #dc2626; }
+/* 金额收支配色与状态徽标样式已提升至底部非 scoped 区块，与 append-to-body 账单悬浮窗共享 */
 
 /* 支付方式徽标与 Mini SVG 图标 */
 .payment-cell-badge {
@@ -1749,14 +1965,10 @@ html:not(.dark) .status-pill.status-danger { color: #dc2626; }
   white-space: nowrap;
 }
 
-.payment-mini-icon {
-  width: calc(20px * var(--app-font-scale, 1));
-  height: calc(20px * var(--app-font-scale, 1));
-  border-radius: 5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+.amount-sub {
+  font-size: calc(11.5px * var(--app-font-scale, 1));
+  color: var(--text-muted, #94a3b8);
+  margin-top: 1px;
 }
 
 /* 操作链接按钮 */
@@ -1866,11 +2078,433 @@ html.dark :deep(.el-pagination.is-background .el-pager li.is-active) {
   font-size: calc(13px * var(--app-font-scale, 1));
   color: var(--text-sub, #64748b);
 }
+
+/* 表格行可点击进入详情预览 */
+.main-bill-table :deep(.el-table__body tr.el-table__row) {
+  cursor: pointer;
+}
+
 </style>
 
 <style>
-/* 表格与 Teleported 双列分类下拉菜单共享同一套分类胶囊色板 */
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill {
+/* 表格与 Teleported 下拉菜单/append-to-body 账单弹窗共享实底容器、金额、状态、图标与分类色板 */
+.el-dialog.bill-modal-dialog {
+  --el-dialog-bg-color: var(--table-row-bg, #f6f9fe);
+  background: var(--table-row-bg, #f6f9fe) !important;
+  background-color: var(--table-row-bg, #f6f9fe) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+html.dark .el-dialog.bill-modal-dialog {
+  --el-dialog-bg-color: var(--table-row-bg, #0c1322);
+  background: var(--table-row-bg, #0c1322) !important;
+  background-color: var(--table-row-bg, #0c1322) !important;
+}
+
+.el-dialog.bill-modal-dialog .el-dialog__header {
+  padding: calc(14px * var(--app-font-scale, 1)) calc(20px * var(--app-font-scale, 1)) calc(12px * var(--app-font-scale, 1)) !important;
+  margin-right: 0 !important;
+  border-bottom: 1px solid var(--table-border-color, #d3e1f4);
+}
+
+.el-dialog.bill-modal-dialog .el-dialog__headerbtn {
+  top: calc(10px * var(--app-font-scale, 1)) !important;
+  right: calc(12px * var(--app-font-scale, 1)) !important;
+  width: calc(32px * var(--app-font-scale, 1));
+  height: calc(32px * var(--app-font-scale, 1));
+}
+
+.el-dialog.bill-modal-dialog .el-dialog__body {
+  padding: calc(16px * var(--app-font-scale, 1)) calc(20px * var(--app-font-scale, 1)) !important;
+}
+
+.el-dialog.bill-modal-dialog .el-dialog__footer {
+  padding: calc(12px * var(--app-font-scale, 1)) calc(20px * var(--app-font-scale, 1)) calc(14px * var(--app-font-scale, 1)) !important;
+  border-top: 1px solid var(--table-border-color, #d3e1f4);
+}
+
+html.dark .el-dialog.bill-modal-dialog .el-dialog__header,
+html.dark .el-dialog.bill-modal-dialog .el-dialog__footer {
+  border-color: var(--table-border-color, #1e2c46);
+}
+
+:is(.bill-page-wrap, .bill-modal-dialog) .amount-expense {
+  color: #f87171;
+}
+
+:is(.bill-page-wrap, .bill-modal-dialog) .amount-income {
+  color: #34d399;
+}
+
+html:not(.dark) :is(.bill-page-wrap, .bill-modal-dialog) .amount-expense {
+  color: #e11d48;
+}
+
+html:not(.dark) :is(.bill-page-wrap, .bill-modal-dialog) .amount-income {
+  color: #059669;
+}
+
+@keyframes bill-status-pulse-green {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+  70% { box-shadow: 0 0 0 4.5px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+@keyframes bill-status-pulse-amber {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+  70% { box-shadow: 0 0 0 4.5px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+
+@keyframes bill-status-pulse-red {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+  70% { box-shadow: 0 0 0 4.5px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+:is(.bill-page-wrap, .bill-modal-dialog) .status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(5px * var(--app-font-scale, 1));
+  padding: calc(2.5px * var(--app-font-scale, 1)) calc(8px * var(--app-font-scale, 1));
+  border-radius: 999px;
+  font-size: calc(12px * var(--app-font-scale, 1));
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: default;
+}
+
+:is(.bill-page-wrap, .bill-modal-dialog) .status-pill .status-dot {
+  width: calc(6.5px * var(--app-font-scale, 1));
+  height: calc(6.5px * var(--app-font-scale, 1));
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+:is(.bill-page-wrap, .bill-modal-dialog) .status-pill.status-success {
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.24);
+}
+
+:is(.bill-page-wrap, .bill-modal-dialog) .status-pill.status-success .status-dot {
+  background: #10b981;
+  animation: bill-status-pulse-green 2.2s ease-out infinite;
+}
+
+:is(.bill-page-wrap, .bill-modal-dialog) .status-pill.status-warning {
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.26);
+}
+
+:is(.bill-page-wrap, .bill-modal-dialog) .status-pill.status-warning .status-dot {
+  background: #f59e0b;
+  animation: bill-status-pulse-amber 2.2s ease-out infinite;
+}
+
+:is(.bill-page-wrap, .bill-modal-dialog) .status-pill.status-danger {
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.24);
+}
+
+:is(.bill-page-wrap, .bill-modal-dialog) .status-pill.status-danger .status-dot {
+  background: #ef4444;
+  animation: bill-status-pulse-red 2.2s ease-out infinite;
+}
+
+html:not(.dark) :is(.bill-page-wrap, .bill-modal-dialog) .status-pill.status-success { color: #059669; }
+html:not(.dark) :is(.bill-page-wrap, .bill-modal-dialog) .status-pill.status-warning { color: #d97706; }
+html:not(.dark) :is(.bill-page-wrap, .bill-modal-dialog) .status-pill.status-danger { color: #dc2626; }
+
+:is(.bill-page-wrap, .bill-modal-dialog) .payment-mini-icon {
+  width: calc(20px * var(--app-font-scale, 1));
+  height: calc(20px * var(--app-font-scale, 1));
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* 方案A + 方案B 账单悬浮窗排版样式（随 append-to-body 挂在 body 下） */
+.bill-modal-dialog .bill-dialog-header-title {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(10px * var(--app-font-scale, 1));
+  font-size: calc(16px * var(--app-font-scale, 1));
+  font-weight: 700;
+  color: var(--text-main, #0f172a);
+}
+
+.bill-modal-dialog .bill-dialog-id-badge {
+  font-size: calc(11.5px * var(--app-font-scale, 1));
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--table-row-alt-bg, #eef4fc);
+  border: 1px solid var(--table-border-color, #d3e1f4);
+  color: var(--text-sub, #64748b);
+}
+
+.bill-modal-dialog .bill-detail-hero-card {
+  padding: calc(14px * var(--app-font-scale, 1)) calc(16px * var(--app-font-scale, 1));
+  border-radius: 12px;
+  background: var(--table-row-alt-bg, #eef4fc);
+  border: 1px solid var(--table-border-color, #d3e1f4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: calc(14px * var(--app-font-scale, 1));
+}
+
+html.dark .bill-modal-dialog .bill-detail-hero-card {
+  background: var(--table-row-alt-bg, #101829);
+  border-color: var(--table-border-color, #1e2c46);
+}
+
+.bill-modal-dialog .bill-detail-hero-amount {
+  font-size: calc(26px * var(--app-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+}
+
+.bill-modal-dialog .bill-detail-raw-amt {
+  font-size: calc(12px * var(--app-font-scale, 1));
+  color: var(--text-muted, #94a3b8);
+  margin-top: 2px;
+}
+
+.bill-modal-dialog .bill-detail-hero-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  color: var(--text-sub, #64748b);
+}
+
+.bill-modal-dialog .bill-detail-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(12px * var(--app-font-scale, 1)) calc(14px * var(--app-font-scale, 1));
+}
+
+.bill-modal-dialog .bill-detail-kv-item {
+  padding: calc(10px * var(--app-font-scale, 1)) calc(12px * var(--app-font-scale, 1));
+  border-radius: 10px;
+  background: var(--table-row-alt-bg, #eef4fc);
+  border: 1px solid var(--table-border-color, #d3e1f4);
+}
+
+html.dark .bill-modal-dialog .bill-detail-kv-item {
+  background: var(--table-row-alt-bg, #101829);
+  border-color: var(--table-border-color, #1e2c46);
+}
+
+.bill-modal-dialog .bill-detail-span-2 {
+  grid-column: span 2;
+}
+
+.bill-modal-dialog .bill-detail-kv-label {
+  font-size: calc(11.5px * var(--app-font-scale, 1));
+  color: var(--text-muted, #94a3b8);
+  margin-bottom: 4px;
+}
+
+.bill-modal-dialog .bill-detail-kv-val {
+  font-size: calc(13.5px * var(--app-font-scale, 1));
+  color: var(--text-main, #0f172a);
+  font-weight: 500;
+  word-break: break-word;
+  line-height: 1.45;
+}
+
+.bill-modal-dialog .bill-detail-kv-val.is-empty {
+  color: var(--text-muted, #94a3b8);
+  font-weight: 400;
+}
+
+.bill-modal-dialog .bill-detail-payment-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.bill-modal-dialog .bill-detail-raw-payee,
+.bill-modal-dialog .bill-form-raw-hint {
+  margin-top: 4px;
+  font-size: calc(11.5px * var(--app-font-scale, 1));
+  color: var(--text-sub, #64748b);
+  line-height: 1.35;
+}
+
+.bill-modal-dialog .bill-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.bill-modal-dialog .bill-detail-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bill-modal-dialog .bill-editor-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(12px * var(--app-font-scale, 1)) calc(16px * var(--app-font-scale, 1));
+}
+
+.bill-modal-dialog .bill-editor-form-grid.el-form .el-form-item {
+  margin-bottom: 0 !important;
+}
+
+.bill-modal-dialog .bill-editor-form-grid.el-form .el-form-item__label {
+  height: auto !important;
+  min-height: 0 !important;
+  line-height: 1.25 !important;
+  padding: 0 !important;
+  margin-bottom: calc(5px * var(--app-font-scale, 1)) !important;
+  font-size: calc(12.5px * var(--app-font-scale, 1)) !important;
+  font-weight: 500;
+  color: var(--text-sub, #64748b) !important;
+}
+
+.bill-modal-dialog .bill-editor-form-grid.el-form .el-form-item__error {
+  padding-top: 1px;
+  font-size: calc(11px * var(--app-font-scale, 1));
+  line-height: 1.1;
+}
+
+.bill-modal-dialog .bill-form-span-2 {
+  grid-column: span 2;
+}
+
+.bill-modal-dialog .bill-type-switcher {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 3px;
+  height: calc(34px * var(--app-font-scale, 1));
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--table-row-alt-bg, #eef4fc);
+  border: 1px solid var(--table-border-color, #d3e1f4);
+}
+
+html.dark .bill-modal-dialog .bill-type-switcher {
+  background: var(--table-row-alt-bg, #101829);
+  border-color: var(--table-border-color, #1e2c46);
+}
+
+.bill-modal-dialog .bill-type-opt {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-sub, #64748b);
+  font-family: inherit;
+  font-size: calc(13.5px * var(--app-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.bill-modal-dialog .bill-type-opt.is-active-expense {
+  background: rgba(239, 68, 68, 0.12);
+  color: #e11d48;
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+html.dark .bill-modal-dialog .bill-type-opt.is-active-expense {
+  background: rgba(244, 63, 94, 0.16);
+  color: #fb7185;
+  border-color: rgba(244, 63, 94, 0.34);
+}
+
+.bill-modal-dialog .bill-type-opt.is-active-income {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+html.dark .bill-modal-dialog .bill-type-opt.is-active-income {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.34);
+}
+
+.bill-modal-dialog .bill-amount-prefix {
+  display: inline-flex;
+  align-items: center;
+  font-size: calc(15px * var(--app-font-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+}
+
+.bill-modal-dialog .bill-amount-input.is-expense .bill-amount-prefix,
+.bill-modal-dialog .bill-amount-input.is-expense .el-input__inner {
+  color: #e11d48 !important;
+}
+
+html.dark .bill-modal-dialog .bill-amount-input.is-expense .bill-amount-prefix,
+html.dark .bill-modal-dialog .bill-amount-input.is-expense .el-input__inner {
+  color: #fb7185 !important;
+}
+
+.bill-modal-dialog .bill-amount-input.is-income .bill-amount-prefix,
+.bill-modal-dialog .bill-amount-input.is-income .el-input__inner {
+  color: #059669 !important;
+}
+
+html.dark .bill-modal-dialog .bill-amount-input.is-income .bill-amount-prefix,
+html.dark .bill-modal-dialog .bill-amount-input.is-income .el-input__inner {
+  color: #34d399 !important;
+}
+
+.bill-modal-dialog .bill-amount-input .el-input__inner {
+  font-size: calc(16px * var(--app-font-scale, 1)) !important;
+  font-weight: 700;
+}
+
+.bill-modal-dialog .editor-selected-pill {
+  line-height: 1.3 !important;
+  padding: 2px 8px !important;
+}
+
+.bill-editor-cat-popper .payment-opt-row,
+.bill-modal-dialog .payment-opt-row,
+.el-select-dropdown__item .payment-opt-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.el-select-dropdown__item .payment-opt-row .payment-mini-icon {
+  width: calc(20px * var(--app-font-scale, 1));
+  height: calc(20px * var(--app-font-scale, 1));
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* 表格与 Teleported 下拉菜单/弹窗共享同一套分类胶囊色板 */
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill {
   display: inline-flex;
   align-items: center;
   padding: calc(2.5px * var(--app-font-scale, 1)) calc(8px * var(--app-font-scale, 1));
@@ -1912,46 +2546,46 @@ html.dark :deep(.el-pagination.is-background .el-pager li.is-active) {
   text-align: center;
 }
 
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-food { background: rgba(249, 115, 22, 0.11); color: #fb923c; border-color: rgba(249, 115, 22, 0.2); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-transport { background: rgba(14, 165, 233, 0.11); color: #38bdf8; border-color: rgba(14, 165, 233, 0.2); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-shopping { background: rgba(236, 72, 153, 0.11); color: #f472b6; border-color: rgba(236, 72, 153, 0.2); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-finance { background: rgba(16, 185, 129, 0.11); color: #34d399; border-color: rgba(16, 185, 129, 0.2); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-health { background: rgba(244, 63, 94, 0.11); color: #fb7185; border-color: rgba(244, 63, 94, 0.2); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-utility { background: rgba(99, 102, 241, 0.11); color: #818cf8; border-color: rgba(99, 102, 241, 0.2); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-tech { background: rgba(6, 182, 212, 0.11); color: #22d3ee; border-color: rgba(6, 182, 212, 0.2); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-culture { background: rgba(139, 92, 246, 0.12); color: #a78bfa; border-color: rgba(139, 92, 246, 0.24); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-secondhand { background: rgba(132, 204, 22, 0.12); color: #a3e635; border-color: rgba(132, 204, 22, 0.24); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-transfer { background: rgba(168, 85, 247, 0.12); color: #c084fc; border-color: rgba(168, 85, 247, 0.24); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-refund { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border-color: rgba(245, 158, 11, 0.24); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-0 { background: rgba(20, 184, 166, 0.12); color: #2dd4bf; border-color: rgba(20, 184, 166, 0.24); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-1 { background: rgba(59, 130, 246, 0.12); color: #60a5fa; border-color: rgba(59, 130, 246, 0.24); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-2 { background: rgba(234, 179, 8, 0.12); color: #facc15; border-color: rgba(234, 179, 8, 0.24); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-3 { background: rgba(217, 70, 239, 0.12); color: #e879f9; border-color: rgba(217, 70, 239, 0.24); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-4 { background: rgba(249, 115, 22, 0.12); color: #fdba74; border-color: rgba(249, 115, 22, 0.24); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-5 { background: rgba(34, 197, 94, 0.12); color: #4ade80; border-color: rgba(34, 197, 94, 0.24); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-6 { background: rgba(244, 63, 94, 0.12); color: #fda4af; border-color: rgba(244, 63, 94, 0.24); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-7 { background: rgba(14, 165, 233, 0.12); color: #7dd3fc; border-color: rgba(14, 165, 233, 0.24); }
-:is(.bill-page-wrap, .bill-category-popover) .cat-pill.tag-cat { background: rgba(148, 163, 184, 0.12); color: var(--text-regular, #334155); border-color: rgba(148, 163, 184, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-food { background: rgba(249, 115, 22, 0.11); color: #fb923c; border-color: rgba(249, 115, 22, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-transport { background: rgba(14, 165, 233, 0.11); color: #38bdf8; border-color: rgba(14, 165, 233, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-shopping { background: rgba(236, 72, 153, 0.11); color: #f472b6; border-color: rgba(236, 72, 153, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-finance { background: rgba(16, 185, 129, 0.11); color: #34d399; border-color: rgba(16, 185, 129, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-health { background: rgba(244, 63, 94, 0.11); color: #fb7185; border-color: rgba(244, 63, 94, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-utility { background: rgba(99, 102, 241, 0.11); color: #818cf8; border-color: rgba(99, 102, 241, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-tech { background: rgba(6, 182, 212, 0.11); color: #22d3ee; border-color: rgba(6, 182, 212, 0.2); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-culture { background: rgba(139, 92, 246, 0.12); color: #a78bfa; border-color: rgba(139, 92, 246, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-secondhand { background: rgba(132, 204, 22, 0.12); color: #a3e635; border-color: rgba(132, 204, 22, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-transfer { background: rgba(168, 85, 247, 0.12); color: #c084fc; border-color: rgba(168, 85, 247, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-refund { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border-color: rgba(245, 158, 11, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-0 { background: rgba(20, 184, 166, 0.12); color: #2dd4bf; border-color: rgba(20, 184, 166, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-1 { background: rgba(59, 130, 246, 0.12); color: #60a5fa; border-color: rgba(59, 130, 246, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-2 { background: rgba(234, 179, 8, 0.12); color: #facc15; border-color: rgba(234, 179, 8, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-3 { background: rgba(217, 70, 239, 0.12); color: #e879f9; border-color: rgba(217, 70, 239, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-4 { background: rgba(249, 115, 22, 0.12); color: #fdba74; border-color: rgba(249, 115, 22, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-5 { background: rgba(34, 197, 94, 0.12); color: #4ade80; border-color: rgba(34, 197, 94, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-6 { background: rgba(244, 63, 94, 0.12); color: #fda4af; border-color: rgba(244, 63, 94, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-7 { background: rgba(14, 165, 233, 0.12); color: #7dd3fc; border-color: rgba(14, 165, 233, 0.24); }
+:is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.tag-cat { background: rgba(148, 163, 184, 0.12); color: var(--text-regular, #334155); border-color: rgba(148, 163, 184, 0.2); }
 
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-food { color: #ea580c; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-transport { color: #0284c7; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-shopping { color: #db2777; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-finance { color: #059669; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-health { color: #e11d48; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-utility { color: #4f46e5; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-tech { color: #0891b2; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-culture { color: #7c3aed; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-secondhand { color: #4d7c0f; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-transfer { color: #9333ea; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-refund { color: #d97706; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-0 { color: #0f766e; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-1 { color: #2563eb; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-2 { color: #a16207; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-3 { color: #a21caf; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-4 { color: #c2410c; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-5 { color: #15803d; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-6 { color: #be123c; }
-html:not(.dark) :is(.bill-page-wrap, .bill-category-popover) .cat-pill.cat-ext-7 { color: #0369a1; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-food { color: #ea580c; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-transport { color: #0284c7; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-shopping { color: #db2777; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-finance { color: #059669; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-health { color: #e11d48; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-utility { color: #4f46e5; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-tech { color: #0891b2; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-culture { color: #7c3aed; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-secondhand { color: #4d7c0f; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-transfer { color: #9333ea; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-refund { color: #d97706; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-0 { color: #0f766e; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-1 { color: #2563eb; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-2 { color: #a16207; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-3 { color: #a21caf; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-4 { color: #c2410c; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-5 { color: #15803d; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-6 { color: #be123c; }
+html:not(.dark) :is(.bill-page-wrap, .bill-category-popover, .bill-editor-cat-popper, .bill-modal-dialog) .cat-pill.cat-ext-7 { color: #0369a1; }
 
 /* 账单分类双列胶囊下拉弹窗（强制实底不透背景） */
 .el-popover.el-popper.bill-category-popover,

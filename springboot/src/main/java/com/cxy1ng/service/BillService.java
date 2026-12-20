@@ -167,6 +167,26 @@ public class BillService {
         return PageInfo.of(list);
     }
 
+    /**
+     * 获取当前可见范围内的去重收付款方式清单（自动执行普通用户数据隔离）
+     */
+    public List<String> selectDistinctPayments() {
+        return selectDistinctPayments(TokenUtils.getCurrentUser(), billMapper);
+    }
+
+    /**
+     * 按登录账户权限隔离查询去重收付款方式（提取包内可测方法，便于无库单测权限边界）
+     */
+    public static List<String> selectDistinctPayments(Account currentUser, BillMapper mapper) {
+        if (currentUser == null || mapper == null) {
+            return List.of();
+        }
+        PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
+        Integer userId = PermEnum.USER.equals(role) ? currentUser.getId() : null;
+        List<String> list = mapper.selectDistinctPayments(userId);
+        return list != null ? list : List.of();
+    }
+
     public List<Bill> count(String type) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());

@@ -13,6 +13,15 @@ import {
   shouldShowCategoryTooltip,
   resolveBillLayoutMode,
   createDebouncedTask,
+  BILL_PAYMENT_PRESETS,
+  BILL_STATUS_PRESETS,
+  extractCleanPaymentsFromHistory,
+  resolvePaymentPlatformKey,
+  groupBillPaymentOptions,
+  mergeSelectableOptions,
+  formatBillDateTimeInput,
+  toIsoDateTimeForApi,
+  buildBillSavePayload,
 } from '../src/utils/billFilter.js'
 
 test('groupCategoriesByType 正确拆分支出与收入两列并保留同名跨列分类', () => {
@@ -266,4 +275,91 @@ test('shouldShowCategoryTooltip 按单双行模式区分悬浮全称阈值', () 
   assert.equal(shouldShowCategoryTooltip('美团平台商户-退款', 'double'), false)
   assert.equal(shouldShowCategoryTooltip('房租物业水电代扣总账', 'double'), false)
   assert.equal(shouldShowCategoryTooltip('超级无敌长自定义业务测试分类名称', 'double'), true)
+})
+
+test('mergeSelectableOptions 保留自定义银行卡与状态且自动去重及过滤占位斜杠', () => {
+  const withCard = mergeSelectableOptions(BILL_PAYMENT_PRESETS, '农业银行储蓄卡(6276)')
+  assert.equal(withCard[0], '农业银行储蓄卡(6276)')
+  assert.ok(withCard.includes('零钱'))
+
+  const withExistingPreset = mergeSelectableOptions(BILL_STATUS_PRESETS, '支付成功')
+  assert.equal(withExistingPreset.filter((x) => x === '支付成功').length, 1)
+
+  const withSlash = mergeSelectableOptions(BILL_PAYMENT_PRESETS, '/')
+  assert.equal(withSlash.includes('/'), false)
+})
+
+test('formatBillDateTimeInput 与 buildBillSavePayload 支持日期双向稳定转换并剔除冗余字段', () => {
+  const nowSample = new Date(2026, 11, 20, 17, 5, 9)
+  const inputText = formatBillDateTimeInput(nowSample)
+  assert.equal(inputText, '2026-12-20 17:05:09')
+
+  const iso = toIsoDateTimeForApi(inputText)
+  assert.ok(typeof iso === 'string' && iso.endsWith('Z'))
+  assert.equal(formatBillDateTimeInput(iso), '2026-12-20 17:05:09')
+
+  const payload = buildBillSavePayload({
+    id: 105,
+    userId: 1,
+    type: '支出',
+    category: '商户消费',
+    payee: ' 美团平台商户 ',
+    detail: '双人餐',
+    payment: '农业银行储蓄卡(6276)',
+    amount: '28.50',
+    status: '支付成功',
+    comment: ' 已核销 ',
+    time: '2026-12-20 17:05:09',
+    keyword: '无关筛选字段',
+    rawPayee: '原始商户',
+  })
+  assert.equal(payload.id, 105)
+  assert.equal(payload.payee, '美团平台商户')
+  assert.equal(payload.comment, '已核销')
+  assert.equal(payload.time, iso)
+  assert.equal('keyword' in payload, false)
+  assert.equal('rawPayee' in payload, false)
+})
+
+test('extractCleanPaymentsFromHistory 拆解组合优惠拼串并剔除噪点保留银行卡', () => {
+  assert.deepEqual(extractCleanPaymentsFromHistory('/'), [])
+  assert.deepEqual(extractCleanPaymentsFromHistory('余额宝&碰一下餐饮立减优惠'), ['余额宝'])
+  assert.deepEqual(
+    extractCleanPaymentsFromHistory('农业银行储蓄卡(1078)&余额宝&红包'),
+    ['农业银行储蓄卡(1078)', '余额宝']
+  )
+})
+
+test('groupBillPaymentOptions 并入已导入带尾号银行卡并按总平台分组排序', () => {
+  const dbHistory = [
+    '农业银行储蓄卡(6276)',
+    '工商银行储蓄卡(9525)',
+    '农业银行储蓄卡(1078)&余额宝&红包',
+    '账户余额',
+    '余额宝&碰一下餐饮立减优惠',
+    '/',
+  ]
+  const groups = groupBillPaymentOptions(dbHistory, '招商银行储蓄卡(8888)')
+  assert.deepEqual(groups.map((g) => g.label), ['微信', '支付宝', '银行卡', '其他渠道'])
+
+  const wechat = groups.find((g) => g.key === 'wechat')
+  assert.deepEqual(wechat.options, ['微信支付', '零钱', '零钱通'])
+
+  const alipay = groups.find((g) => g.key === 'alipay')
+  assert.deepEqual(alipay.options, ['支付宝', '账户余额', '余额宝', '花呗'])
+
+  const bank = groups.find((g) => g.key === 'bank')
+  assert.equal(bank.options[0], '银行卡支付')
+  assert.ok(bank.options.includes('农业银行储蓄卡(1078)'))
+  assert.ok(bank.options.includes('农业银行储蓄卡(6276)'))
+  assert.ok(bank.options.includes('工商银行储蓄卡(9525)'))
+  assert.ok(bank.options.includes('招商银行储蓄卡(8888)'))
+  // 同一银行的多张卡号相邻排列
+  const idx1078 = bank.options.indexOf('农业银行储蓄卡(1078)')
+  const idx6276 = bank.options.indexOf('农业银行储蓄卡(6276)')
+  assert.equal(Math.abs(idx6276 - idx1078), 1)
+
+  const other = groups.find((g) => g.key === 'other')
+  assert.deepEqual(other.options, ['PayPal', '现金支付'])
+  assert.equal(resolvePaymentPlatformKey('账户余额'), 'alipay')
 })

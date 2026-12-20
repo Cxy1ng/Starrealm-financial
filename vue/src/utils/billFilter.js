@@ -459,3 +459,224 @@ export function buildBillRangeShortcuts(anchorToday) {
     },
   ]
 }
+
+export const BILL_PAYMENT_PRESETS = [
+  '微信支付',
+  '零钱',
+  '零钱通',
+  '支付宝',
+  '余额宝',
+  '花呗',
+  '银行卡支付',
+  'PayPal',
+  '现金支付',
+]
+
+export const BILL_STATUS_PRESETS = [
+  '支付成功',
+  '已转账',
+  '交易成功',
+  '已到账',
+  '已存入零钱',
+  '已全额退款',
+  '等待确认收货',
+]
+
+const PAYMENT_PLATFORM_GROUPS = [
+  { key: 'wechat', label: '微信', priority: ['微信支付', '零钱', '零钱通'] },
+  { key: 'alipay', label: '支付宝', priority: ['支付宝', '账户余额', '余额宝', '花呗'] },
+  { key: 'bank', label: '银行卡', priority: ['银行卡支付'] },
+  { key: 'other', label: '其他渠道', priority: ['PayPal', '现金支付'] },
+]
+
+const PROMO_NOISE_REGEX = /优惠|立减|红包|补贴|抵扣|随机减|积分|返现|抵用|支付券|代金券/
+
+/**
+ * 判断支付方式归属的总平台分组键（微信 -> 支付宝 -> 银行卡 -> 其他渠道）。
+ * @param {string} paymentText 收付款方式文本
+ * @returns {'wechat'|'alipay'|'bank'|'other'}
+ */
+export function resolvePaymentPlatformKey(paymentText) {
+  const raw = typeof paymentText === 'string' ? paymentText.trim() : ''
+  const lower = raw.toLowerCase()
+  if (!raw) return 'other'
+  if (raw.includes('银行') || raw.includes('储蓄卡') || raw.includes('信用卡') || raw.includes('借记卡') || raw.includes('贷记卡') || raw.includes('银联')) {
+    return 'bank'
+  }
+  if (raw.includes('微信') || raw.includes('零钱')) {
+    return 'wechat'
+  }
+  if (raw.includes('支付宝') || raw.includes('余额宝') || raw.includes('花呗') || raw.includes('账户余额')) {
+    return 'alipay'
+  }
+  if (lower.includes('paypal') || raw.includes('现金')) {
+    return 'other'
+  }
+  return 'other'
+}
+
+/**
+ * 从账单历史支付方式文本中拆解可复用的干净渠道（滤除占位符与一次性营销立减拼接后缀）。
+ * @param {string} rawPayment 数据库账单中的 payment 值
+ * @returns {string[]}
+ */
+export function extractCleanPaymentsFromHistory(rawPayment) {
+  const raw = typeof rawPayment === 'string' ? rawPayment.trim() : ''
+  if (!raw || raw === '/' || raw === '-' || raw === '未知' || raw === '其他') {
+    return []
+  }
+  if (!raw.includes('&')) {
+    return [raw]
+  }
+  return raw
+    .split('&')
+    .map((part) => part.trim())
+    .filter((part) => {
+      if (!part || part === '/' || part === '-') return false
+      if (PROMO_NOISE_REGEX.test(part) && !/\(\d{4}\)/.test(part)) return false
+      return true
+    })
+}
+
+/**
+ * 将基础预设、数据库已有/导入账单的带尾号卡号及当前表单值，按总平台顺序归组并有序排列。
+ * @param {string[]} [historyPayments=[]] 数据库去重返回的历史收付款方式列表
+ * @param {string} [currentValue=''] 当前编辑或新建账单中的 payment 值
+ * @returns {Array<{ key: string, label: string, options: string[] }>}
+ */
+export function groupBillPaymentOptions(historyPayments = [], currentValue = '') {
+  const seen = new Set()
+  const buckets = {
+    wechat: [],
+    alipay: [],
+    bank: [],
+    other: [],
+  }
+
+  const pushUnique = (raw) => {
+    const val = typeof raw === 'string' ? raw.trim() : ''
+    if (!val || val === '/' || val === '-' || seen.has(val)) return
+    seen.add(val)
+    buckets[resolvePaymentPlatformKey(val)].push(val)
+  }
+
+  // 1. 先纳入基础总平台预设
+  for (const preset of BILL_PAYMENT_PRESETS) {
+    pushUnique(preset)
+  }
+
+  // 2. 并入数据库已导入账单中的真实渠道（如各类带尾号银行卡），清理组合营销尾缀
+  for (const item of Array.isArray(historyPayments) ? historyPayments : []) {
+    for (const clean of extractCleanPaymentsFromHistory(item)) {
+      pushUnique(clean)
+    }
+  }
+
+  // 3. 当前正在编辑的那一笔账单值原样兜底加入（如历史某条带 & 组合串），绝不丢值
+  const current = typeof currentValue === 'string' ? currentValue.trim() : ''
+  if (current && current !== '/') {
+    pushUnique(current)
+  }
+
+  return PAYMENT_PLATFORM_GROUPS
+    .map((group) => {
+      const priorityMap = new Map(group.priority.map((name, idx) => [name, idx]))
+      const sorted = [...buckets[group.key]].sort((a, b) => {
+        const pa = priorityMap.has(a) ? priorityMap.get(a) : Number.MAX_SAFE_INTEGER
+        const pb = priorityMap.has(b) ? priorityMap.get(b) : Number.MAX_SAFE_INTEGER
+        if (pa !== pb) return pa - pb
+        return a.localeCompare(b, 'zh-CN', { numeric: true })
+      })
+      return {
+        key: group.key,
+        label: group.label,
+        options: sorted,
+      }
+    })
+    .filter((group) => group.options.length > 0)
+}
+
+/**
+ * 合并预设选项与当前记录值（跳过空白及占位符 "/"），保证既有卡号或特殊状态不丢失。
+ * @param {string[]} [presets=[]] 预设列表
+ * @param {string} [currentValue=''] 当前值
+ * @returns {string[]}
+ */
+export function mergeSelectableOptions(presets = [], currentValue = '') {
+  const seen = new Set()
+  const result = []
+  const current = typeof currentValue === 'string' ? currentValue.trim() : ''
+  if (current && current !== '/') {
+    seen.add(current)
+    result.push(current)
+  }
+  for (const item of Array.isArray(presets) ? presets : []) {
+    const val = typeof item === 'string' ? item.trim() : ''
+    if (!val || seen.has(val)) continue
+    seen.add(val)
+    result.push(val)
+  }
+  return result
+}
+
+const pad2 = (n) => String(n).padStart(2, '0')
+
+/**
+ * 将后端 ISO 日期、Date 对象或本地日期字符串格式化为表单回显用的 YYYY-MM-DD HH:mm:ss。
+ * @param {string|Date|number} rawTime 原始时间值
+ * @returns {string}
+ */
+export function formatBillDateTimeInput(rawTime) {
+  if (!rawTime) return ''
+  const parsed = rawTime instanceof Date ? rawTime : new Date(rawTime)
+  if (!Number.isNaN(parsed.getTime())) {
+    return `${parsed.getFullYear()}-${pad2(parsed.getMonth() + 1)}-${pad2(parsed.getDate())} ${pad2(parsed.getHours())}:${pad2(parsed.getMinutes())}:${pad2(parsed.getSeconds())}`
+  }
+  return ''
+}
+
+/**
+ * 将表单本地时间 YYYY-MM-DD HH:mm:ss 转换为 Jackson java.util.Date 稳定兼容的 ISO-8601 字符串。
+ * @param {string|Date} rawTime 表单时间值
+ * @returns {string|null}
+ */
+export function toIsoDateTimeForApi(rawTime) {
+  if (!rawTime) return null
+  if (rawTime instanceof Date) {
+    return Number.isNaN(rawTime.getTime()) ? null : rawTime.toISOString()
+  }
+  const str = String(rawTime).trim()
+  if (!str) return null
+  const localMatch = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(str)
+  if (localMatch) {
+    const [, y, m, d, hh = '00', mm = '00', ss = '00'] = localMatch
+    const dateObj = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss), 0)
+    return Number.isNaN(dateObj.getTime()) ? null : dateObj.toISOString()
+  }
+  const fallback = new Date(str)
+  return Number.isNaN(fallback.getTime()) ? null : fallback.toISOString()
+}
+
+/**
+ * 构造新建/更新账单接口提交载荷，确保时间转 ISO 且剔除无关筛选临时属性。
+ * @param {Object} [form={}] 弹窗表单数据
+ * @returns {Object}
+ */
+export function buildBillSavePayload(form = {}) {
+  const src = form && typeof form === 'object' ? form : {}
+  const payload = {
+    type: src.type || '支出',
+    category: typeof src.category === 'string' ? src.category.trim() : '',
+    payee: typeof src.payee === 'string' ? src.payee.trim() : '',
+    detail: typeof src.detail === 'string' ? src.detail.trim() : '',
+    payment: typeof src.payment === 'string' ? src.payment.trim() : '',
+    amount: src.amount,
+    status: typeof src.status === 'string' ? src.status.trim() : '',
+    comment: typeof src.comment === 'string' ? src.comment.trim() : '',
+  }
+  if (src.id !== undefined && src.id !== null) payload.id = src.id
+  if (src.userId !== undefined && src.userId !== null) payload.userId = src.userId
+  const isoTime = toIsoDateTimeForApi(src.time)
+  if (isoTime) payload.time = isoTime
+  return payload
+}

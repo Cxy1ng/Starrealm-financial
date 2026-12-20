@@ -82,6 +82,14 @@ public class BillController {
         return Result.success(list);
     }
 
+    /**
+     * 获取当前用户可见账单中已出现过的去重收付款方式（用于编辑/新建下拉提示）
+     */
+    @GetMapping("/payments")
+    public Result selectDistinctPayments() {
+        return Result.success(billService.selectDistinctPayments());
+    }
+
     @GetMapping({"", "/selectPage"})
     public Result selectPage(Bill bill,
                              @RequestParam(defaultValue = "1") Integer pageNum,
