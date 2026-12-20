@@ -13,6 +13,7 @@
           {{ data.plan.name }}
           <span class="plan-money num-font">目标 ￥{{ data.plan.money }}</span>
           <el-button
+              v-if="data.user.role === 'USER'"
               type="primary"
               size="small"
               class="plan-button"
@@ -53,6 +54,7 @@
             <div class="record-footer">
               <div class="record-date num-font">{{ item.date }}</div>
               <el-button
+                  v-if="data.user.role === 'USER'"
                   @click="del(item.id)"
                   :icon="Delete"
                   size="small"
@@ -73,7 +75,7 @@
           {{ isExpired ? '该存钱计划已结束，期间未产生存钱记录' : '当前还没有任何存入明细，点击右上方「存一笔」记录您的第一笔储蓄吧' }}
         </div>
         <el-button
-            v-if="!isExpired"
+            v-if="data.user.role === 'USER' && !isExpired"
             type="primary"
             size="small"
             style="margin-top: 6px"
@@ -211,7 +213,7 @@ const del = (id) => {
     ElMessage.warning('该存钱计划已结束过期，不可删除历史明细')
     return
   }
-  ElMessageBox.confirm('该操作是永久且不可逆的。您确定要删除吗？','删除确认',{
+  ElMessageBox.confirm('确定删除这笔存钱记录吗？5 分钟内可在「陶片放逐」撤回。','删除确认',{
     confirmButtonText: '确认',
     cancelButtonText: '取消',
     type: 'warning',

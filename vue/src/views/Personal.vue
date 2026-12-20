@@ -380,8 +380,8 @@
             </div>
           </div>
 
-          <!-- 卡片 4：账户注销危险区域（红色边框统一样式，双击防误触 + 密码校验） -->
-          <div class="bento-panel security-card danger-zone-card" v-if="data.user.perm < 15">
+          <!-- 卡片 4：账户注销危险区域（仅普通用户可申请，进入 7 天注销冷静期） -->
+          <div class="bento-panel security-card danger-zone-card" v-if="data.user.role === 'USER'">
             <div class="security-row">
               <div class="panel-title-group">
                 <div class="panel-icon-box danger-icon-box">
@@ -389,7 +389,7 @@
                 </div>
                 <div>
                   <h3 class="panel-title danger-title">账户注销</h3>
-                  <span class="panel-sub">注销后您的账单、存钱计划、日记与云端媒体文件将被永久物理删除</span>
+                  <span class="panel-sub">提交后进入 7 天注销冷静期；期间重新登录可自动取消注销，逾期后永久清除全部数据与文件</span>
                 </div>
               </div>
               <el-button
@@ -551,8 +551,8 @@
     >
       <div style="margin-bottom: 14px;">
         <el-alert
-            title="此操作不可逆！注销后您的所有财务记账数据、日记、存钱计划与头像图片均会被永久清除。"
-            type="error"
+            title="提交注销后账号立即进入 7 天冷静期（当前登录凭证失效）；7 天内重新登录将自动取消注销并恢复正常使用，满 7 天未登录将被定时任务永久清除。"
+            type="warning"
             :closable="false"
             show-icon
         />
@@ -578,7 +578,7 @@
               :disabled="!deleteAccountPwd.trim()"
               @click="submitDeleteAccount"
           >
-            确认永久注销
+            确认申请注销
           </el-button>
         </div>
       </template>
@@ -1061,9 +1061,9 @@ const submitDeleteAccount = async () => {
       deleteAccountDialogVisible.value = false;
       logoutWithSplash({
         notifyBackend: false,
-        hint: '账户注销完成，正在退回安全登录…',
+        hint: '账户已进入 7 天注销冷静期，正在退回安全登录…',
         onAfterReveal: () => {
-          ElMessage.success('账户已成功注销，关联数据与图片已清除');
+          ElMessage.success('已开启 7 天注销冷静期，期间重新登录可随时取消注销');
         }
       });
     } else {

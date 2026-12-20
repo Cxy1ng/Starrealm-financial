@@ -233,21 +233,22 @@ const handleUpdate = (row) => {
   data.formVisible = true
 }
 
-const handleDelete = (id) => {
-  ElMessageBox.confirm('删除管理员信息是永久且不可逆的。您确定要删除吗？','删除确认',{
-    confirmButtonText: '确认',
-    cancelButtonText: '取消',
-    type: 'warning',
-  }).then(() => {
-    request.delete('/admins/' + id).then(res=>{
-      if (res.code === 200) {
-        ElMessage.success('操作成功')
-        load()
-      } else {
-        ElMessage.error(res.msg)
-      }
-    })
-  }).catch()
+const handleDelete = async (id) => {
+  const { promptGovernanceReason } = await import('@/utils/governance.js')
+  const reason = await promptGovernanceReason({
+    title: '删除管理员确认',
+    message: '删除管理员账号将进入 30 天冷静期（仅超级管理员可在冷静期内回滚），请填写删除理由：',
+    confirmText: '确认删除',
+  })
+  if (!reason) return
+  request.delete('/admins/' + id, { params: { reason } }).then(res => {
+    if (res.code === 200) {
+      ElMessage.success('操作成功')
+      load()
+    } else {
+      ElMessage.error(res.msg)
+    }
+  })
 }
 
 const handleSelectionChange = (rows) => {
@@ -318,46 +319,50 @@ const update = () => {
   })
 }
 
-const handleToggleBan = (row, banned) => {
+const handleToggleBan = async (row, banned) => {
   const actionText = banned === 1 ? '封禁' : '解封'
-  ElMessageBox.confirm(`确定要${actionText}管理员「${row.username}」吗？${banned === 1 ? '封禁后该管理员将被强制下线且无法登录后台。' : '解封后恢复正常管理权限。'}`, `${actionText}确认`, {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: banned === 1 ? 'warning' : 'info'
-  }).then(() => {
-    request.put('/admins/ban', {
-      id: row.id,
-      banned: banned
-    }).then(res => {
-      if (res.code === 200) {
-        ElMessage.success(`已${actionText}管理员 ${row.username}`)
-        load()
-      } else {
-        ElMessage.error(res.msg || '操作失败')
-      }
-    })
-  }).catch(() => {})
+  const { promptGovernanceReason } = await import('@/utils/governance.js')
+  const reason = await promptGovernanceReason({
+    title: `${actionText}管理员确认`,
+    message: `确定要${actionText}管理员「${row.username}」吗？请填写${actionText}理由（将通知该管理员并记入审计台账）：`,
+    confirmText: `确认${actionText}`,
+    type: banned === 1 ? 'warning' : 'info',
+  })
+  if (!reason) return
+  request.put('/admins/ban', {
+    id: row.id,
+    banned: banned,
+    banReason: reason
+  }).then(res => {
+    if (res.code === 200) {
+      ElMessage.success(`已${actionText}管理员 ${row.username}`)
+      load()
+    } else {
+      ElMessage.error(res.msg || '操作失败')
+    }
+  })
 }
 
-const delBatch = () => {
+const delBatch = async () => {
   if (data.ids.length === 0) {
-    ElMessage.warning('Choose an row')
-  } else {
-    ElMessageBox.confirm('删除管理员信息是永久且不可逆的。您确定要删除吗？','删除确认',{
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
-      type: 'warning',
-    }).then(() => {
-      request.delete('/admins/batch', {data: data.ids}).then(res => {
-        if (res.code === 200) {
-          ElMessage.success('操作成功')
-          load()
-        } else {
-          ElMessage.error(res.msg)
-        }
-      })
-    }).catch()
+    ElMessage.warning('请至少选择一条管理员记录')
+    return
   }
+  const { promptGovernanceReason } = await import('@/utils/governance.js')
+  const reason = await promptGovernanceReason({
+    title: '批量删除管理员确认',
+    message: `确认删除选中的 ${data.ids.length} 个管理员账号吗？将进入 30 天冷静期，请填写操作理由：`,
+    confirmText: '确认删除',
+  })
+  if (!reason) return
+  request.delete('/admins/batch', { data: { ids: data.ids, reason } }).then(res => {
+    if (res.code === 200) {
+      ElMessage.success('操作成功')
+      load()
+    } else {
+      ElMessage.error(res.msg)
+    }
+  })
 }
 
 const handleAvatarSuccess = (res) => {

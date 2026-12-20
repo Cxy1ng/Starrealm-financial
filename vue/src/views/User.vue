@@ -35,7 +35,7 @@
         </el-table-column>
         <el-table-column label="手机号" prop="phone" />
         <el-table-column label="邮箱" prop="email" show-overflow-tooltip/>
-        <el-table-column label="账号状态 (内容合规)" width="145" align="center">
+        <el-table-column label="账号状态 (内容合规)" width="155" align="center">
           <template #default="scope">
             <el-tooltip
                 v-if="scope.row.accountBanned === 1 || scope.row.banned === 1"
@@ -43,6 +43,13 @@
                 placement="top"
             >
               <el-tag type="danger" effect="dark" size="small">账号已封禁</el-tag>
+            </el-tooltip>
+            <el-tooltip
+                v-else-if="scope.row.deregisterDeadline"
+                :content="`自主注销冷静期中，将于 ${scope.row.deregisterDeadline} 后物理注销`"
+                placement="top"
+            >
+              <el-tag type="warning" effect="dark" size="small">注销冷静期</el-tag>
             </el-tooltip>
             <el-tag v-else type="success" effect="light" size="small">正常登录</el-tag>
           </template>
@@ -333,10 +340,10 @@
                 <el-radio-button :value="4">第 4 档：永久封禁</el-radio-button>
               </el-radio-group>
             </el-form-item>
-            <el-form-item label="审核处理原因说明（将同步显示在用户 AI 输入框上方的封禁通知气泡中）">
+            <el-form-item label="审核处理原因说明（必填，将同步发送通知并写入审计台账）">
               <el-input
                   v-model="data.aiAuditForm.reason"
-                  placeholder="可填写降级或处分原因，留空将自动生成规范说明"
+                  placeholder="请输入封禁、降级或解封原因（必填）"
                   maxlength="140"
                   show-word-limit
               />
@@ -500,12 +507,16 @@ const handleOpenAiAudit = (row) => {
 const submitAiAudit = (action, resetCount = false) => {
   const userId = data.aiAuditRow.id
   if (!userId) return
+  if (action !== 'CLEAR_VIOLATIONS' && !String(data.aiAuditForm.reason || '').trim()) {
+    ElMessage.warning('请填写 AI 安全审核处理理由')
+    return
+  }
   request.put('/users/ai-ban', {
     userId,
     action,
     resetCount,
     targetLevel: data.aiAuditForm.targetLevel,
-    reason: data.aiAuditForm.reason
+    reason: String(data.aiAuditForm.reason || '').trim()
   }).then(res => {
     if (res.code === 200) {
       ElMessage.success('AI 安全审核操作已生效')
@@ -557,42 +568,45 @@ const confirmBan = () => {
   })
 }
 
-const handleUnban = (row) => {
-  ElMessageBox.confirm(`确定要解除账号「${row.username}」的封禁状态，恢复其正常登录权限吗？`, '解封确认', {
-    confirmButtonText: '确认解封',
-    cancelButtonText: '取消',
-    type: 'info'
-  }).then(() => {
-    request.put('/users/ban', {
-      id: row.id,
-      banned: 0,
-      banReason: ''
-    }).then(res => {
-      if (res.code === 200) {
-        ElMessage.success(`已解除账号 ${row.username} 的封禁`)
-        load()
-      } else {
-        ElMessage.error(res.msg)
-      }
-    })
-  }).catch(() => {})
+const handleUnban = async (row) => {
+  const { promptGovernanceReason } = await import('@/utils/governance.js')
+  const reason = await promptGovernanceReason({
+    title: '解封用户账号确认',
+    message: `确认解除用户「${row.username}」的封禁状态吗？请填写解封理由（将通知该用户）：`,
+    confirmText: '确认解封',
+    type: 'info',
+  })
+  if (!reason) return
+  request.put('/users/ban', {
+    id: row.id,
+    banned: 0,
+    banReason: reason
+  }).then(res => {
+    if (res.code === 200) {
+      ElMessage.success(`已解除账号 ${row.username} 的封禁`)
+      load()
+    } else {
+      ElMessage.error(res.msg)
+    }
+  })
 }
 
-const handleDelete = (id) => {
-  ElMessageBox.confirm('删除用户信息是永久且不可逆的。您确定要删除吗？','删除确认',{
-    confirmButtonText: '确认',
-    cancelButtonText: '取消',
-    type: 'warning',
-  }).then(() => {
-    request.delete('/users/' + id).then(res=>{
-      if (res.code === 200) {
-        ElMessage.success('操作成功')
-        load()
-      } else {
-        ElMessage.error(res.msg)
-      }
-    })
-  }).catch()
+const handleDelete = async (id) => {
+  const { promptGovernanceReason } = await import('@/utils/governance.js')
+  const reason = await promptGovernanceReason({
+    title: '删除用户确认',
+    message: '删除用户将移入 30 天冷静期，请填写删除理由：',
+    confirmText: '确认删除',
+  })
+  if (!reason) return
+  request.delete('/users/' + id, { params: { reason } }).then(res => {
+    if (res.code === 200) {
+      ElMessage.success('操作成功')
+      load()
+    } else {
+      ElMessage.error(res.msg)
+    }
+  })
 }
 
 const handleSelectionChange = (rows) => {
@@ -659,25 +673,26 @@ const update = () => {
   })
 }
 
-const delBatch = () => {
+const delBatch = async () => {
   if (data.ids.length === 0) {
     ElMessage.warning('请选择数据')
-  } else {
-    ElMessageBox.confirm('删除用户信息是永久且不可逆的。您确定要删除吗？','删除确认',{
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
-      type: 'warning',
-    }).then(() => {
-      request.delete('/users/batch', {data: data.ids}).then(res => {
-        if (res.code === 200) {
-          ElMessage.success('操作成功')
-          load()
-        } else {
-          ElMessage.error(res.msg)
-        }
-      })
-    }).catch()
+    return
   }
+  const { promptGovernanceReason } = await import('@/utils/governance.js')
+  const reason = await promptGovernanceReason({
+    title: '批量删除用户确认',
+    message: `确认删除选中的 ${data.ids.length} 位用户吗？将保留 30 天冷静期，请填写删除理由：`,
+    confirmText: '确认删除',
+  })
+  if (!reason) return
+  request.delete('/users/batch', { data: { ids: data.ids, reason } }).then(res => {
+    if (res.code === 200) {
+      ElMessage.success('操作成功')
+      load()
+    } else {
+      ElMessage.error(res.msg)
+    }
+  })
 }
 
 const handleAvatarSuccess = (res) => {

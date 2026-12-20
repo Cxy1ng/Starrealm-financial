@@ -174,7 +174,7 @@
 <script setup>
 import { reactive, ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElNotification } from "element-plus";
 import { Cpu, PieChart, Lock, Check, Sunny, Moon } from "@element-plus/icons-vue";
 import { useDark } from "@vueuse/core";
 import { request } from "@/utils/request.js";
@@ -272,6 +272,7 @@ const login = () => {
       }).then(res => {
         loading.value = false;
         if (res.code === 200) {
+          const deregisterCancelled = Boolean(res.data?.deregisterCancelled);
           playRouteTransition(
             'login',
             async () => {
@@ -281,6 +282,14 @@ const login = () => {
             {
               onAfterReveal: () => {
                 ElMessage.success('登录成功，欢迎回来！');
+                if (deregisterCancelled) {
+                  ElNotification({
+                    title: '已自动取消账号注销',
+                    message: '检测到您在 7 天注销冷静期内重新登录，系统已为您自动取消注销并恢复正常状态。',
+                    type: 'success',
+                    duration: 6500
+                  });
+                }
               }
             }
           );

@@ -12,7 +12,6 @@
         <el-button type="primary" :icon="Search" @click="load">查询</el-button>
         <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         <el-button type="success" :icon="Plus" @click="handleAdd" v-if="data.user.role === 'USER'">新建计划</el-button>
-        <el-button type="danger" :icon="Delete" @click="delBatch" v-if="data.user.perm >= 10">批量删除</el-button>
       </div>
     </el-card>
 
@@ -47,6 +46,7 @@
                   </div>
                   <div class="plan-actions">
                     <el-button
+                        v-if="data.user.role === 'USER'"
                         size="small"
                         type="primary"
                         :disabled="isPlanExpired(item)"
@@ -55,7 +55,18 @@
                     >
                       {{ isPlanExpired(item) ? '已结束' : '存一笔' }}
                     </el-button>
-                    <el-button size="small" @click.stop="handleEdit(item)" :icon="Edit" link>编辑</el-button>
+                    <el-button v-if="data.user.role === 'USER'" size="small" @click.stop="handleEdit(item)" :icon="Edit" link>编辑</el-button>
+                    <el-button
+                        v-if="data.user.perm >= 10"
+                        size="small"
+                        type="warning"
+                        link
+                        :disabled="!canAdminHideItem(item)"
+                        :title="canAdminHideItem(item) ? '移入小黑屋等待用户修改' : '已达 2 次整改重发上限，不可再隐藏，请直接删除'"
+                        @click.stop="handleHide(item)"
+                    >
+                      隐藏
+                    </el-button>
                     <el-button size="small" @click.stop="del(item.id)" :icon="Delete" link type="danger">删除</el-button>
                   </div>
                 </div>
@@ -151,6 +162,7 @@ import { useRouter } from 'vue-router'
 import {Delete, Edit, Search, Refresh, Plus} from "@element-plus/icons-vue";
 import BossProgressBar from "@/components/BossProgressBar.vue";
 import { getStoredLoginUser } from "@/utils/auth.js";
+import { canAdminHideItem, promptGovernanceReason } from "@/utils/governance.js";
 
 const router = useRouter()
 const formRef = ref()
@@ -277,8 +289,46 @@ const save = () => {
   })
 }
 
-const del = (id) => {
-  ElMessageBox.confirm('删除计划是永久且不可逆的。您确定要删除吗？','删除确认',{
+const handleHide = async (item) => {
+  if (!canAdminHideItem(item)) {
+    ElMessage.warning('该计划已达到最多 2 次整改重发上限，不可再隐藏，请直接删除')
+    return
+  }
+  const reason = await promptGovernanceReason({
+    title: '隐藏存钱计划至小黑屋',
+    message: `隐藏「${item.name}」后将通知用户整改重发（最多 2 次），请填写隐藏原因：`,
+    confirmText: '确认隐藏',
+  })
+  if (!reason) return
+  request.put(`/plans/${item.id}/hide`, { reason }).then(res => {
+    if (res.code === 200) {
+      ElMessage.success('已移入小黑屋并通知用户')
+      load()
+    } else {
+      ElMessage.error(res.msg || '操作失败')
+    }
+  })
+}
+
+const del = async (id) => {
+  if (data.user.perm >= 10) {
+    const reason = await promptGovernanceReason({
+      title: '管理员删除存钱计划确认',
+      message: '删除该存钱计划将通知对应用户并保留 30 天冷静期，请填写删除理由：',
+      confirmText: '确认删除',
+    })
+    if (!reason) return
+    request.delete('/plans/' + id, { params: { reason } }).then(res => {
+      if (res.code === 200) {
+        ElMessage.success('操作成功')
+        load()
+      } else {
+        ElMessage.error(res.msg)
+      }
+    })
+    return
+  }
+  ElMessageBox.confirm('确定删除该存钱计划吗？5 分钟内可在「陶片放逐」撤回。','删除确认',{
     confirmButtonText: '确认',
     cancelButtonText: '取消',
     type: 'warning',

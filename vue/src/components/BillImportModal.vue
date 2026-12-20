@@ -74,6 +74,25 @@
 
     <!-- ================= 步骤 1：选择渠道与上传文件 ================= -->
     <div v-if="currentStep === 0" class="step-main-body">
+      <div v-if="isAdmin" class="admin-target-user-box">
+        <div class="section-header-row" style="margin-bottom: 6px;">
+          <div class="section-label">指定账单归属普通用户（必选）</div>
+        </div>
+        <el-select
+          v-model="targetUserId"
+          filterable
+          style="width: 100%;"
+          placeholder="请选择目标普通用户（排重与入账均将绑定该用户）"
+        >
+          <el-option
+            v-for="u in normalUsers"
+            :key="u.id"
+            :label="`${u.username}${u.nickname ? '（' + u.nickname + '）' : ''} · #${u.id}`"
+            :value="u.id"
+          />
+        </el-select>
+      </div>
+
       <div class="section-header-row">
         <div class="section-label">选择账单渠道</div>
       </div>
@@ -677,7 +696,21 @@ import { ref, computed, nextTick, watch } from 'vue';
 import { Check, UploadFilled, Document, WarningFilled } from '@element-plus/icons-vue';
 import { ElMessage, ElNotification } from 'element-plus';
 import { request } from '@/utils/request.js';
+import { getStoredLoginUser } from '@/utils/auth.js';
 import dayjs from 'dayjs';
+
+const currentUser = ref(getStoredLoginUser());
+const isAdmin = computed(() => Number(currentUser.value?.perm || 0) >= 10);
+const targetUserId = ref(null);
+const normalUsers = ref([]);
+
+const ensureNormalUsersLoaded = () => {
+  if (!isAdmin.value || normalUsers.value.length) return;
+  request.get('/users/all').then((res) => {
+    const list = Array.isArray(res.data) ? res.data : [];
+    normalUsers.value = list.filter((u) => !u.deregisterDeadline);
+  }).catch(() => {});
+};
 
 const props = defineProps({
   visible: {
@@ -923,7 +956,10 @@ const handleFileDrop = (e) => {
 // 监听弹窗显隐，确保打开或关闭时完全重置批量分类选择状态
 watch(() => props.visible, (val) => {
   resetBatchCategoryState();
-  if (!val) {
+  if (val) {
+    currentUser.value = getStoredLoginUser();
+    ensureNormalUsersLoaded();
+  } else {
     guardrailBannerVisible.value = false;
   }
 });
@@ -941,6 +977,10 @@ watch(() => currentStep.value, () => {
 
 const handleStep0Next = async () => {
   resetBatchCategoryState();
+  if (isAdmin.value && !targetUserId.value) {
+    ElMessage.warning('管理员代导入账单必须先选择归属普通用户');
+    return;
+  }
   if (!uploadedFile.value) {
     ElMessage.warning('请先点击卡片或拖入要导入的账单文件');
     return;
@@ -951,6 +991,9 @@ const handleStep0Next = async () => {
     const formData = new FormData();
     formData.append('file', uploadedFile.value);
     formData.append('channel', currentChannel.value);
+    if (isAdmin.value && targetUserId.value) {
+      formData.append('targetUserId', targetUserId.value);
+    }
 
     const res = await request.post('/bills/import/precheck', formData);
 
@@ -1082,7 +1125,8 @@ const executeImport = async () => {
     const confirmDTO = {
       items: tableData.value,
       channel: currentChannel.value,
-      duplicateAction: duplicatePolicy.value === 'auto_merge' ? 'auto_merge' : 'keep_all'
+      duplicateAction: duplicatePolicy.value === 'auto_merge' ? 'auto_merge' : 'keep_all',
+      targetUserId: isAdmin.value ? targetUserId.value : undefined,
     };
 
     const res = await request.post('/bills/import/confirm', confirmDTO);
@@ -1105,6 +1149,7 @@ const finishAndClose = () => {
 
 const handleClosed = () => {
   currentStep.value = 0;
+  targetUserId.value = null;
   uploadedFile.value = null;
   tableData.value = [];
   guardrailBannerVisible.value = false;
@@ -1128,6 +1173,14 @@ const getPaymentMiniSvg = (paymentText) => {
 </script>
 
 <style scoped>
+.admin-target-user-box {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-light);
+}
+
 .num-font {
   font-family: var(--font-mono, monospace);
   font-variant-numeric: tabular-nums;

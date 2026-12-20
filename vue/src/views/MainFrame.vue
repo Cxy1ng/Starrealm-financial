@@ -61,6 +61,16 @@
             </el-menu-item>
           </el-sub-menu>
 
+          <el-menu-item index="/main/black-room">
+            <el-icon><Lock /></el-icon>
+            <template #title>小黑屋</template>
+          </el-menu-item>
+
+          <el-menu-item index="/main/exile-logs">
+            <el-icon><Tickets /></el-icon>
+            <template #title>陶片放逐</template>
+          </el-menu-item>
+
           <el-sub-menu index="3" v-if="data.user.perm >= 10">
             <template #title>
               <el-icon><User /></el-icon>
@@ -181,6 +191,64 @@
             <span class="exchange-btn-label">汇率 &amp; AI 助手</span>
           </el-button>
 
+          <!-- 个人消息通知铃铛弹出窗 -->
+          <el-popover
+              v-model:visible="notifPopoverVisible"
+              placement="bottom-end"
+              :width="350"
+              trigger="click"
+              popper-class="notif-popover"
+              @show="fetchNotificationSummary"
+          >
+            <template #reference>
+              <button type="button" class="header-icon-btn notif-bell-btn" title="个人消息通知">
+                <el-icon :size="18"><Bell /></el-icon>
+                <span v-if="unreadNotifCount > 0" class="notif-badge num-font">
+                  {{ unreadNotifCount > 99 ? '99+' : unreadNotifCount }}
+                </span>
+              </button>
+            </template>
+
+            <div class="notif-panel">
+              <div class="notif-panel-head">
+                <span class="notif-panel-title">消息通知<span v-if="unreadNotifCount > 0" class="notif-unread-label">（{{ unreadNotifCount }} 条未读）</span></span>
+                <button
+                    v-if="unreadNotifCount > 0"
+                    type="button"
+                    class="notif-mark-all-btn"
+                    @click="handleMarkAllNotifsRead"
+                >
+                  全部已读
+                </button>
+              </div>
+
+              <div v-if="recentNotifs.length" class="notif-panel-list">
+                <div
+                    v-for="item in recentNotifs"
+                    :key="item.id"
+                    class="notif-panel-item"
+                    :class="{ 'is-unread': item.isRead !== 1 }"
+                    @click="handleClickNotifItem(item)"
+                >
+                  <div class="notif-item-row">
+                    <span v-if="item.isRead !== 1" class="notif-item-dot"></span>
+                    <span class="notif-item-title">{{ item.title }}</span>
+                  </div>
+                  <div v-if="item.reason" class="notif-item-reason">理由：{{ item.reason }}</div>
+                  <div v-else-if="item.content" class="notif-item-content">{{ item.content }}</div>
+                  <div class="notif-item-time num-font">{{ formatNotifTime(item.createTime) }}</div>
+                </div>
+              </div>
+              <div v-else class="notif-panel-empty">暂无最近消息</div>
+
+              <div class="notif-panel-foot">
+                <button type="button" class="notif-view-all-btn" @click="goAllNotifications">
+                  查看全部通知历史
+                </button>
+              </div>
+            </div>
+          </el-popover>
+
           <!-- 主题调色盘弹出选择器（极客蓝 / 青翠绿 / 紫罗兰 / 蛋黄琥珀） -->
           <el-popover
               placement="bottom-end"
@@ -268,21 +336,26 @@ import { ref, computed, reactive, onMounted, onBeforeUnmount, nextTick } from "v
 import { useRoute, useRouter } from "vue-router";
 import {
   ArrowUp,
+  Bell,
   Check,
   Coin,
   DataAnalysis,
   House,
+  Lock,
   MessageBox,
   Moon,
   Setting,
   Sunny,
   SwitchButton,
+  Tickets,
   User
 } from "@element-plus/icons-vue";
 import { useDark } from "@vueuse/core";
+import dayjs from "dayjs";
 import Exchange from "@/views/Exchange.vue";
 import ParticleBackground from "@/components/ParticleBackground.vue";
 import avatarFallback from "@/assets/avatar.jpg";
+import request from "@/utils/request.js";
 import { useThemePalette } from "@/utils/theme.js";
 import { getStoredLoginUser } from "@/utils/auth.js";
 import { useAuthTransition } from "@/composables/useAuthTransition.js";
@@ -293,6 +366,10 @@ const isDark = useDark();
 const isCollapsed = ref(false);
 const showExchangeDrawer = ref(false);
 const userMenuVisible = ref(false);
+const notifPopoverVisible = ref(false);
+const unreadNotifCount = ref(0);
+const recentNotifs = ref([]);
+let notifTimer = null;
 
 const { presets, activeThemeKey, applyThemePalette } = useThemePalette();
 const { logoutWithSplash } = useAuthTransition();
@@ -418,6 +495,51 @@ const handleLogoutFromMenu = () => {
 
 const updateUser = () => {
   data.user = getStoredLoginUser();
+  fetchNotificationSummary();
+};
+
+const fetchNotificationSummary = () => {
+  if (!data.user || !data.user.token || data.user.needChangePwd === 1) return;
+  request.get("/notifications/summary").then((res) => {
+    if (res && res.code === 200 && res.data) {
+      unreadNotifCount.value = res.data.unreadCount || 0;
+      recentNotifs.value = Array.isArray(res.data.recent) ? res.data.recent : [];
+    }
+  }).catch(() => {});
+};
+
+const formatNotifTime = (val) => (val ? dayjs(val).format("MM-DD HH:mm") : "");
+
+const handleMarkAllNotifsRead = async () => {
+  const res = await request.put("/notifications/read-all");
+  if (res && res.code === 200) {
+    unreadNotifCount.value = 0;
+    recentNotifs.value = recentNotifs.value.map((n) => ({ ...n, isRead: 1 }));
+    window.dispatchEvent(new CustomEvent("sr-notifications-refresh"));
+  }
+};
+
+const handleClickNotifItem = async (item) => {
+  if (item && item.id && item.isRead !== 1) {
+    await request.put(`/notifications/${item.id}/read`).catch(() => {});
+    item.isRead = 1;
+    unreadNotifCount.value = Math.max(0, unreadNotifCount.value - 1);
+  }
+  notifPopoverVisible.value = false;
+  if (item?.action === "HIDE" || item?.action === "REPUBLISH") {
+    router.push("/main/black-room");
+  } else if (item?.action === "DELETE" || item?.action === "BATCH_DELETE" || item?.action === "ROLLBACK") {
+    router.push("/main/exile-logs");
+  } else if (item?.module === "BILL") {
+    router.push("/main/bill");
+  } else {
+    router.push("/main/notifications");
+  }
+};
+
+const goAllNotifications = () => {
+  notifPopoverVisible.value = false;
+  router.push("/main/notifications");
 };
 
 // 侧边导航底部实时数字时钟（setup 阶段立即初始化，保证首帧即渲染时间与日期）
@@ -455,10 +577,15 @@ onMounted(() => {
   applyThemePalette(activeThemeKey.value, isDark.value);
   updateClock();
   clockTimer = setInterval(updateClock, 1000);
+  fetchNotificationSummary();
+  notifTimer = setInterval(fetchNotificationSummary, 30000);
+  window.addEventListener("sr-notifications-refresh", fetchNotificationSummary);
 });
 
 onBeforeUnmount(() => {
   if (clockTimer) clearInterval(clockTimer);
+  if (notifTimer) clearInterval(notifTimer);
+  window.removeEventListener("sr-notifications-refresh", fetchNotificationSummary);
 });
 </script>
 
@@ -1357,5 +1484,154 @@ html.dark .sider-user-menu-panel .user-menu-role-tag.is-user { color: #60a5fa; }
 .sider-user-menu-panel .user-menu-item.is-danger:hover {
   background: rgba(239, 68, 68, 0.12);
   color: #ef4444;
+}
+
+.notif-bell-btn {
+  position: relative;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+  border: 1.5px solid var(--el-bg-color-overlay);
+}
+
+.notif-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notif-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--el-border-color-light);
+}
+
+.notif-panel-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+}
+
+.notif-unread-label {
+  font-weight: 500;
+  font-size: 11.5px;
+  color: var(--el-color-danger);
+}
+
+.notif-mark-all-btn {
+  border: none;
+  background: transparent;
+  color: var(--el-color-primary);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.notif-panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 310px;
+  overflow-y: auto;
+}
+
+.notif-panel-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  background: var(--el-fill-color-light);
+  transition: background-color 0.16s ease;
+}
+
+.notif-panel-item.is-unread {
+  background: rgba(var(--theme-rgb), 0.08);
+  border-left: 3px solid var(--el-color-primary);
+}
+
+.notif-panel-item:hover {
+  background: rgba(var(--theme-rgb), 0.14);
+}
+
+.notif-item-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notif-item-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ef4444;
+  flex-shrink: 0;
+}
+
+.notif-item-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notif-item-reason,
+.notif-item-content {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--el-text-color-regular);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notif-item-time {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+
+.notif-panel-empty {
+  padding: 20px 8px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.notif-panel-foot {
+  padding-top: 6px;
+  border-top: 1px solid var(--el-border-color-light);
+  text-align: center;
+}
+
+.notif-view-all-btn {
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--el-color-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notif-view-all-btn:hover {
+  background: rgba(var(--theme-rgb), 0.08);
 }
 </style>

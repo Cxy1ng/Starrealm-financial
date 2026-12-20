@@ -71,6 +71,7 @@
         </template>
         <el-table-column type="selection" width="55" align="center" sortable/>
         <el-table-column prop="id" label="ID" width="80" align="center" sortable/>
+        <el-table-column prop="userName" label="归属用户" width="120" show-overflow-tooltip/>
         <el-table-column label="封面">
           <template #default="scope">
             <el-image :src="scope.row.cover" style="max-width: 120px; height: 60px" fit="cover"/>
@@ -82,15 +83,24 @@
             <el-button @click="showContent(scope.row.content)">查看内容</el-button>
           </template>
         </el-table-column>
+        <el-table-column label="整改重发" width="95" align="center">
+          <template #default="scope">
+            <el-tag size="small" :type="(scope.row.republishCount || 0) >= 2 ? 'danger' : 'info'">
+              {{ scope.row.republishCount || 0 }} / 2
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" align="center" width="160">
           <template #default="scope">
             <div class="table-action-group">
               <el-button
                   link
-                  type="primary"
-                  @click="handleUpdate(scope.row)"
-                  :icon="Edit">
-                编辑
+                  type="warning"
+                  :disabled="!canAdminHideItem(scope.row)"
+                  :title="canAdminHideItem(scope.row) ? '移入小黑屋等待用户修改' : '已达 2 次整改重发上限，不可再隐藏，请直接删除'"
+                  @click="handleHide(scope.row)"
+              >
+                隐藏
               </el-button>
               <el-button
                   link
@@ -158,6 +168,7 @@ import {ElMessage, ElMessageBox} from "element-plus";
 import request from "@/utils/request.js";
 import {Delete, Edit, Plus, Search, Document, Refresh} from "@element-plus/icons-vue";
 import { getStoredLoginUser } from "@/utils/auth.js";
+import { canAdminHideItem, promptGovernanceReason } from "@/utils/governance.js";
 
 const data = reactive({
   user: getStoredLoginUser(),
@@ -261,8 +272,46 @@ const handleUpdate = (row) => {
   data.formVisible = true
 }
 
-const handleDelete = (id) => {
-  ElMessageBox.confirm('删除日记是永久且不可逆的。您确定要删除吗？','删除确认',{
+const handleHide = async (row) => {
+  if (!canAdminHideItem(row)) {
+    ElMessage.warning('该日记已达到最多 2 次整改重发上限，不可再隐藏，请直接删除')
+    return
+  }
+  const reason = await promptGovernanceReason({
+    title: '隐藏理财日记至小黑屋',
+    message: `隐藏「${row.title}」后将通知用户整改重发（最多 2 次），请填写隐藏原因：`,
+    confirmText: '确认隐藏',
+  })
+  if (!reason) return
+  request.put(`/notebooks/${row.id}/hide`, { reason }).then(res => {
+    if (res.code === 200) {
+      ElMessage.success('已移入小黑屋并通知用户')
+      load()
+    } else {
+      ElMessage.error(res.msg || '操作失败')
+    }
+  })
+}
+
+const handleDelete = async (id) => {
+  if (data.user.perm >= 10) {
+    const reason = await promptGovernanceReason({
+      title: '管理员删除理财日记确认',
+      message: '删除该理财日记将通知对应用户并保留 30 天冷静期，请填写删除理由：',
+      confirmText: '确认删除',
+    })
+    if (!reason) return
+    request.delete('/notebooks/' + id, { params: { reason } }).then(res => {
+      if (res.code === 200) {
+        ElMessage.success('操作成功')
+        load()
+      } else {
+        ElMessage.error(res.msg)
+      }
+    })
+    return
+  }
+  ElMessageBox.confirm('确定删除这篇理财日记吗？5 分钟内可在「陶片放逐」撤回。','删除确认',{
     confirmButtonText: '确认',
     cancelButtonText: '取消',
     type: 'warning',
@@ -308,25 +357,42 @@ const update = () => {
   })
 }
 
-const delBatch = () => {
+const delBatch = async () => {
   if (data.ids.length === 0) {
-    ElMessage.warning('Choose an row')
-  } else {
-    ElMessageBox.confirm('删除日记是永久且不可逆的。您确定要删除吗？','删除确认',{
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
-      type: 'warning',
-    }).then(() => {
-      request.delete('/notebooks/batch', { data: data.ids }).then(res => {
-        if (res.code === 200) {
-          ElMessage.success('操作成功')
-          load()
-        } else {
-          ElMessage.error(res.msg)
-        }
-      })
-    }).catch(() => {})
+    ElMessage.warning('请至少选择一条日记记录')
+    return
   }
+  if (data.user.perm >= 10) {
+    const reason = await promptGovernanceReason({
+      title: '管理员批量删除理财日记确认',
+      message: `确认删除选中的 ${data.ids.length} 篇日记吗？将向相关用户发送通知并填写审计理由：`,
+      confirmText: '确认删除',
+    })
+    if (!reason) return
+    request.delete('/notebooks/batch', { data: { ids: data.ids, reason } }).then(res => {
+      if (res.code === 200) {
+        ElMessage.success('操作成功')
+        load()
+      } else {
+        ElMessage.error(res.msg)
+      }
+    })
+    return
+  }
+  ElMessageBox.confirm('确定删除选中的理财日记吗？5 分钟内可在「陶片放逐」撤回。','删除确认',{
+    confirmButtonText: '确认',
+    cancelButtonText: '取消',
+    type: 'warning',
+  }).then(() => {
+    request.delete('/notebooks/batch', { data: data.ids }).then(res => {
+      if (res.code === 200) {
+        ElMessage.success('操作成功')
+        load()
+      } else {
+        ElMessage.error(res.msg)
+      }
+    })
+  }).catch(() => {})
 }
 
 const handleEdit = (row) => {

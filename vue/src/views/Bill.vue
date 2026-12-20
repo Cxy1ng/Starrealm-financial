@@ -155,7 +155,6 @@
               class="btn-action btn-toolbar-create"
               :icon="Plus"
               @click="handleAdd"
-              v-if="data.user.role === 'USER'"
           >
             新建账单
           </el-button>
@@ -167,7 +166,6 @@
             批量删除
           </el-button>
           <el-button
-              v-if="data.user.role === 'USER'"
               class="btn-action btn-toolbar-import"
               :icon="Upload"
               @click="importModalVisible = true"
@@ -178,7 +176,6 @@
               class="btn-action btn-toolbar-export"
               :icon="Download"
               @click="exportData"
-              v-if="data.user.role === 'USER'"
           >
             导出
           </el-button>
@@ -319,13 +316,14 @@
           </template>
         </el-table-column>
 
-        <el-table-column v-if="data.user.perm >= 10" label="用户ID" prop="userId" width="74" align="center" show-overflow-tooltip/>
+        <el-table-column v-if="isAdmin" label="用户ID" prop="userId" width="74" align="center" show-overflow-tooltip/>
+        <el-table-column v-if="isAdmin" label="归属用户" prop="userName" width="110" show-overflow-tooltip/>
 
         <!-- 操作链接按钮组 -->
-        <el-table-column label="操作" align="center" :width="Math.round(132 * currentFontScale)" fixed="right" class-name="bill-action-col">
+        <el-table-column label="操作" align="center" :width="isAdmin ? Math.round(78 * currentFontScale) : Math.round(132 * currentFontScale)" fixed="right" class-name="bill-action-col">
           <template #default="scope">
             <div class="table-action-group">
-              <button type="button" class="action-link-btn is-edit" @click.stop="handleUpdate(scope.row)">
+              <button v-if="!isAdmin" type="button" class="action-link-btn is-edit" @click.stop="handleUpdate(scope.row)">
                 <el-icon><Edit /></el-icon> 编辑
               </button>
               <button type="button" class="action-link-btn is-del" @click.stop="handleDelete(scope.row.id)">
@@ -439,6 +437,10 @@
             {{ detailRow.comment || '无备注' }}
           </div>
         </div>
+        <div v-if="isAdmin" class="bill-detail-kv-item bill-detail-span-2">
+          <div class="bill-detail-kv-label">归属普通用户</div>
+          <div class="bill-detail-kv-val">{{ detailRow.userName || ('用户 #' + (detailRow.userId || '-')) }}</div>
+        </div>
       </div>
 
       <template #footer>
@@ -448,7 +450,7 @@
           </el-button>
           <div class="bill-detail-footer-right">
             <el-button @click="detailVisible = false">关闭</el-button>
-            <el-button type="primary" @click="switchDetailToEdit">
+            <el-button v-if="!isAdmin" type="primary" @click="switchDetailToEdit">
               <el-icon style="margin-right: 4px;"><Edit /></el-icon>编辑此账单
             </el-button>
           </div>
@@ -479,6 +481,22 @@
           label-position="top"
           class="bill-editor-form-grid"
       >
+        <el-form-item v-if="isAdmin && !data.form.id" label="归属普通用户" prop="userId" class="bill-form-span-2">
+          <el-select
+              v-model="data.form.userId"
+              style="width: 100%;"
+              filterable
+              placeholder="请选择归属普通用户"
+          >
+            <el-option
+                v-for="u in normalUsers"
+                :key="u.id"
+                :label="`${u.username}${u.nickname ? '（' + u.nickname + '）' : ''} · #${u.id}`"
+                :value="u.id"
+            />
+          </el-select>
+        </el-form-item>
+
         <!-- 第1排：收支类型切换 + 金额 -->
         <el-form-item label="账单类型" prop="type">
           <div class="bill-type-switcher" role="radiogroup" aria-label="账单类型">
@@ -641,6 +659,7 @@ import dayjs from "dayjs";
 import BillImportModal from "@/components/BillImportModal.vue";
 import { getStoredLoginUser } from "@/utils/auth.js";
 import { getChartFontScale } from "@/utils/theme.js";
+import { promptGovernanceReason } from "@/utils/governance.js";
 import {
   BILL_STATUS_PRESETS,
   buildBillQueryParams,
@@ -749,6 +768,18 @@ const data = reactive({
   ids: [],
   rows: [],
   rules: {
+    userId: [
+      {
+        validator: (_rule, val, callback) => {
+          if (isAdmin.value && !data.form.id && !val) {
+            callback(new Error('管理员代建账单必须选择归属普通用户'));
+            return;
+          }
+          callback();
+        },
+        trigger: 'change',
+      }
+    ],
     category: [
       { required: true, message: '请选择账单分类', trigger: 'change' },
     ],
@@ -777,12 +808,22 @@ const data = reactive({
 });
 
 const historyPayments = ref([]);
+const normalUsers = ref([]);
+const isAdmin = computed(() => Number(data.user?.perm || 0) >= 10);
 const paymentOptionGroups = computed(() => groupBillPaymentOptions(historyPayments.value, data.form.payment));
 const statusSelectOptions = computed(() => mergeSelectableOptions(BILL_STATUS_PRESETS, data.form.status));
 
 // 加载全部分类用于顶部双列筛选下拉菜单
 const formRef = ref();
 const groupedCategories = computed(() => groupCategoriesByType(data.allCategories));
+
+const ensureNormalUsersLoaded = () => {
+  if (!isAdmin.value || normalUsers.value.length) return Promise.resolve();
+  return request.get('/users/all').then(res => {
+    const list = Array.isArray(res.data) ? res.data : [];
+    normalUsers.value = list.filter(u => !u.deregisterDeadline);
+  }).catch(() => {});
+};
 
 const fetchDistinctPayments = () => {
   return request.get('/bills/payments').then(res => {
@@ -1063,6 +1104,7 @@ const handleRowClick = (row, column, event) => {
 };
 
 const switchDetailToEdit = () => {
+  if (isAdmin.value) return;
   const row = detailRow.value;
   detailVisible.value = false;
   if (row && row.id) {
@@ -1077,6 +1119,7 @@ const handleBillsMutated = () => {
 
 const handleAdd = () => {
   data.form = {
+    userId: isAdmin.value ? null : data.user?.id,
     type: '支出',
     category: '',
     payee: '',
@@ -1088,11 +1131,16 @@ const handleAdd = () => {
     time: formatBillDateTimeInput(new Date()),
   };
   ensurePaymentsLoaded();
+  ensureNormalUsersLoaded();
   loadFormCategories('支出', false);
   data.formVisible = true;
 };
 
 const handleUpdate = (row) => {
+  if (isAdmin.value) {
+    ElMessage.warning('管理员无权编辑用户账单');
+    return;
+  }
   const copy = JSON.parse(JSON.stringify(row));
   copy.type = copy.type === '收入' ? '收入' : '支出';
   copy.time = formatBillDateTimeInput(copy.time);
@@ -1117,8 +1165,28 @@ const handleFormTypeChange = (nextType) => {
   loadFormCategories(nextType, true);
 };
 
-const handleDelete = (id) => {
-  ElMessageBox.confirm('删除账单是永久且不可逆的。您确定要删除吗？', '删除确认', {
+const handleDelete = async (id) => {
+  if (isAdmin.value) {
+    const reason = await promptGovernanceReason({
+      title: '管理员删除账单确认',
+      message: '删除该账单后将通知对应用户，并保留 30 天冷静期，请填写删除理由：',
+      confirmText: '确认删除',
+    });
+    if (!reason) return;
+    request.delete('/bills/' + id, { params: { reason } }).then(res => {
+      if (res.code === 200) {
+        if (detailVisible.value && detailRow.value?.id === id) {
+          detailVisible.value = false;
+        }
+        ElMessage.success('操作成功');
+        handleBillsMutated();
+      } else {
+        ElMessage.error(res.msg);
+      }
+    });
+    return;
+  }
+  ElMessageBox.confirm('确定删除该账单吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
     confirmButtonText: '确认',
     cancelButtonText: '取消',
     type: 'warning',
@@ -1175,25 +1243,42 @@ const update = () => {
   });
 };
 
-const delBatch = () => {
+const delBatch = async () => {
   if (data.ids.length === 0) {
     ElMessage.warning('请至少选择一行账单记录');
-  } else {
-    ElMessageBox.confirm('删除账单是永久且不可逆的。您确定要删除吗？', '删除确认', {
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
-      type: 'warning',
-    }).then(() => {
-      request.delete('/bills/batch', { data: data.ids }).then(res => {
-        if (res.code === 200) {
-          ElMessage.success('操作成功');
-          handleBillsMutated();
-        } else {
-          ElMessage.error(res.msg);
-        }
-      });
-    }).catch(() => {});
+    return;
   }
+  if (isAdmin.value) {
+    const reason = await promptGovernanceReason({
+      title: '管理员批量删除账单确认',
+      message: `确认删除选中的 ${data.ids.length} 笔账单吗？将向相关用户发送通知并填写审计理由：`,
+      confirmText: '确认删除',
+    });
+    if (!reason) return;
+    request.delete('/bills/batch', { data: { ids: data.ids, reason } }).then(res => {
+      if (res.code === 200) {
+        ElMessage.success('操作成功');
+        handleBillsMutated();
+      } else {
+        ElMessage.error(res.msg);
+      }
+    });
+    return;
+  }
+  ElMessageBox.confirm('确定删除选中的账单吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
+    confirmButtonText: '确认',
+    cancelButtonText: '取消',
+    type: 'warning',
+  }).then(() => {
+    request.delete('/bills/batch', { data: data.ids }).then(res => {
+      if (res.code === 200) {
+        ElMessage.success('操作成功');
+        handleBillsMutated();
+      } else {
+        ElMessage.error(res.msg);
+      }
+    });
+  }).catch(() => {});
 };
 
 const exportData = () => {
