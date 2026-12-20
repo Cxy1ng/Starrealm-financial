@@ -174,6 +174,7 @@
       title="修改并重发存钱计划"
       width="min(calc(540px * var(--app-font-scale, 1)), 92vw)"
       :close-on-click-modal="false"
+      append-to-body
       destroy-on-close
     >
       <el-alert
@@ -210,6 +211,7 @@
       title="修改并重发理财日记"
       width="min(calc(760px * var(--app-font-scale, 1)), 92vw)"
       :close-on-click-modal="false"
+      append-to-body
       destroy-on-close
     >
       <el-alert
@@ -236,7 +238,7 @@
     </el-dialog>
 
     <!-- 正文只读预览弹窗 -->
-    <el-dialog v-model="previewVisible" :title="previewTitle" width="min(calc(760px * var(--app-font-scale, 1)), 92vw)">
+    <el-dialog v-model="previewVisible" :title="previewTitle" width="min(calc(760px * var(--app-font-scale, 1)), 92vw)" append-to-body destroy-on-close>
       <div v-html="previewHtml" style="max-height: 420px; overflow-y: auto; padding: 0 12px"></div>
     </el-dialog>
   </div>
@@ -250,6 +252,7 @@ import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import '@wangeditor/editor/dist/css/style.css'
 import dayjs from 'dayjs'
 import request from '@/utils/request.js'
+import { buildApiUrl } from '@/utils/apiBase.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import { getRemainingRepublishes, promptGovernanceReason } from '@/utils/governance.js'
 
@@ -294,7 +297,7 @@ const editorConfig = {
   MENU_CONF: {
     uploadImage: {
       headers: { token: currentUser.value?.token },
-      server: 'http://localhost:8080/files/wang/upload',
+      server: buildApiUrl('/files/wang/upload'),
       fieldName: 'file',
     },
   },

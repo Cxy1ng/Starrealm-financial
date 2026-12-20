@@ -41,7 +41,7 @@
           </template>
 
           <el-form label-position="top" :model="form">
-            <el-form-item label="Finexly API Key (Authorization: Bearer YOUR_KEY)">
+            <el-form-item label="Finexly API 密钥 (Bearer Token)">
               <el-input
                   v-model="form.finexly_api_key"
                   type="password"
@@ -405,7 +405,7 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="64" align="center">
+            <el-table-column label="操作" width="64" align="center" fixed="right">
               <template #default="{ $index }">
                 <el-button type="danger" link size="small" @click="removeMappingRow($index)">删除</el-button>
               </template>
@@ -1342,5 +1342,11 @@ html.dark .badge-small {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.site-config-page :deep(.el-form--label-top .el-form-item__label) {
+  white-space: normal !important;
+  line-height: 1.4 !important;
+  height: auto !important;
 }
 </style>

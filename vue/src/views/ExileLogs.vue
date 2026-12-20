@@ -158,6 +158,7 @@
       v-model="snapshotVisible"
       title="变更前后数据快照"
       width="min(calc(680px * var(--app-font-scale, 1)), 92vw)"
+      append-to-body
       destroy-on-close
     >
       <div class="snapshot-grid">

@@ -44,7 +44,9 @@
             :key="item.id"
             :xs="24"
             :sm="12"
-            :md="6"
+            :md="8"
+            :lg="8"
+            :xl="6"
         >
           <div class="record-card">
             <div class="record-header">
@@ -86,7 +88,7 @@
       </div>
     </div>
 
-    <el-dialog title="存钱" v-model="data.detailFromVisible" width="min(calc(440px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
+    <el-dialog title="存钱" v-model="data.detailFromVisible" width="min(calc(440px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
       <el-form :model="data.detailForm" label-width="auto" style="padding: 8px 20px 0 12px" :rules="data.rules" ref="formRef">
         <el-form-item label="金额" prop="money">
           <el-input v-model="data.detailForm.money" placeholder="金额"></el-input>
@@ -196,16 +198,25 @@ const savePlanDetail = () => {
     ElMessage.warning('该存钱计划已结束过期，已停止存钱功能')
     return
   }
-  const prevPct = realPercent.value
-  request.post('/plan-details', data.detailForm).then(res => {
-    if (res.code === 200) {
-      ElMessage.success('存入成功，正在充能进度条...')
-      load(true, prevPct)
-      data.detailFromVisible = false
-    } else {
-      ElMessage.error(res.msg)
-    }
-  })
+  const executeSave = () => {
+    const prevPct = realPercent.value
+    request.post('/plan-details', data.detailForm).then(res => {
+      if (res.code === 200) {
+        ElMessage.success('存入成功，正在充能进度条...')
+        load(true, prevPct)
+        data.detailFromVisible = false
+      } else {
+        ElMessage.error(res.msg)
+      }
+    })
+  }
+  if (typeof formRef.value?.validate === 'function') {
+    formRef.value.validate((valid) => {
+      if (valid) executeSave()
+    })
+  } else {
+    executeSave()
+  }
 }
 
 const del = (id) => {
@@ -699,23 +710,27 @@ html.dark .record-card:hover {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
 
 .record-money {
-  flex: 1;
-  font-size: 14.5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: calc(14px * var(--app-font-scale, 1));
 }
 
 .record-sum {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
   color: var(--el-text-color-secondary);
+  white-space: nowrap;
 }
 
 .record-sum-amount {
   color: var(--el-color-primary);
-  font-size: 17px;
+  font-size: calc(16px * var(--app-font-scale, 1));
   font-weight: 700;
   margin-left: 4px;
 }
@@ -723,7 +738,9 @@ html.dark .record-card:hover {
 .record-footer {
   display: flex;
   justify-content: space-between;
-  font-size: 12.5px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
   color: var(--el-text-color-secondary);
   align-items: center;
 }

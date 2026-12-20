@@ -7,7 +7,7 @@
         <div class="avatar-column">
           <el-upload
               class="hero-avatar-uploader"
-              action="http://localhost:8080/files/upload"
+              :action="uploadActionUrl"
               :headers="{ token: data.user.token }"
               :show-file-list="false"
               :on-success="handleQuickAvatarSuccess"
@@ -343,7 +343,7 @@
               </div>
               <el-select
                   v-model="currentFontSize"
-                  style="width: 168px;"
+                  style="width: calc(168px * var(--app-font-scale, 1)); flex-shrink: 0;"
                   :style="{ fontSize: currentFontSize }"
                   @change="handleFontSizeChange"
               >
@@ -413,6 +413,7 @@
         title="编辑个人档案资料"
         width="min(calc(520px * var(--app-font-scale, 1)), 92vw)"
         :close-on-click-modal="false"
+        append-to-body
         destroy-on-close
     >
       <el-form
@@ -425,7 +426,7 @@
       >
         <el-upload
             class="avatar-uploader"
-            action="http://localhost:8080/files/upload"
+            :action="uploadActionUrl"
             :headers="{ token: data.user.token }"
             :show-file-list="false"
             :on-success="handleDialogAvatarSuccess"
@@ -491,6 +492,7 @@
         title="修改账户登录密码"
         width="min(calc(460px * var(--app-font-scale, 1)), 92vw)"
         :close-on-click-modal="false"
+        append-to-body
         destroy-on-close
     >
       <div class="pwd-dialog-tip">
@@ -547,6 +549,7 @@
         title="安全确认 · 注销账户"
         width="min(calc(440px * var(--app-font-scale, 1)), 92vw)"
         align-center
+        append-to-body
         destroy-on-close
     >
       <div style="margin-bottom: 14px;">
@@ -616,6 +619,9 @@ import { Refresh as AiRefreshIcon } from "@element-plus/icons-vue";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import request from "@/utils/request.js";
+import { buildApiUrl } from "@/utils/apiBase.js";
+
+const uploadActionUrl = buildApiUrl('/files/upload');
 import { ElMessage, ElMessageBox } from "element-plus";
 import defaultAvatar from "@/assets/avatar.jpg";
 import { useThemePalette } from "@/utils/theme.js";
@@ -1736,6 +1742,7 @@ html.dark .bio-showcase-box {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 14px;
 }
 

@@ -8,31 +8,30 @@
             placeholder="输入计划名称以查询"
             clearable
             :prefix-icon="Search"
+            @keydown.enter.prevent="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="load">查询</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
         <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         <el-button type="success" :icon="Plus" @click="handleAdd" v-if="data.user.role === 'USER'">新建计划</el-button>
       </div>
     </el-card>
 
     <el-card style="margin-top: 10px" v-if="data.tableData.length">
-      <el-row :gutter="20">
-        <el-col
+      <div class="plan-cards-grid">
+        <el-card
             v-for="item in data.tableData"
             :key="item.id"
-            :xs="24"
-            :sm="24"
-            :md="12"
-            :lg="12"
+            class="plan-card"
+            shadow="hover"
+            @click="router.push('/main/planDetail?planId=' + item.id)"
         >
-          <el-card class="plan-card" shadow="hover" @click="router.push('/main/planDetail?planId=' + item.id)">
             <div class="plan-card-body">
               <el-image :src="item.cover" fit="cover" class="plan-cover" />
               <div class="plan-content">
                 <div class="plan-header">
                   <el-tag :type="statusTagType(item.status)" size="small">{{ item.status }}</el-tag>
-                  <div class="plan-title">{{ item.name }}</div>
-                  <div class="plan-date"><i class="el-icon-date"></i> {{ item.end }}</div>
+                  <div class="plan-title" :title="item.name">{{ item.name }}</div>
+                  <div class="plan-date num-font"><el-icon><Calendar /></el-icon> {{ item.end }}</div>
                 </div>
                 <BossProgressBar
                     :percent="getRealPercent(item)"
@@ -41,8 +40,8 @@
                 />
                 <div class="plan-footer">
                   <div class="plan-user-info">
-                    <i class="el-icon-user"></i> {{ item.userName }}
-                    <span style="margin-left: 12px"><i class="el-icon-date"></i> {{ item.date }}</span>
+                    <span class="plan-meta-item"><el-icon><User /></el-icon> {{ item.userName }}</span>
+                    <span class="plan-meta-item num-font"><el-icon><Calendar /></el-icon> {{ item.date }}</span>
                   </div>
                   <div class="plan-actions">
                     <el-button
@@ -73,8 +72,7 @@
               </div>
             </div>
           </el-card>
-        </el-col>
-      </el-row>
+      </div>
       <div style="margin-top: 15px">
         <el-pagination
             @current-change="load"
@@ -102,14 +100,14 @@
       </el-card>
     </el-card>
 
-    <el-dialog title="计划信息" v-model="data.fromVisible" width="min(calc(540px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
+    <el-dialog title="计划信息" v-model="data.fromVisible" width="min(calc(540px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
       <el-form :model="data.form" label-width="auto" style="padding: 8px 20px 0 12px" :rules="data.rules" ref="formRef">
         <el-form-item label="计划名称" prop="name">
           <el-input v-model="data.form.name" placeholder="计划名称"></el-input>
         </el-form-item>
         <el-form-item label="封面" prop="cover">
           <el-upload
-              action="http://localhost:8080/files/upload"
+              :action="uploadActionUrl"
               :headers="{ token: data.user.token }"
               list-type="picture"
               :on-success="handleImgSuccess"
@@ -137,8 +135,8 @@
       </template>
     </el-dialog>
 
-    <el-dialog title="存钱" v-model="data.detailFromVisible" width="min(calc(440px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
-      <el-form :model="data.detailForm" label-width="auto" style="padding: 8px 20px 0 12px" :rules="data.rules" ref="formRef">
+    <el-dialog title="存钱" v-model="data.detailFromVisible" width="min(calc(440px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
+      <el-form :model="data.detailForm" label-width="auto" style="padding: 8px 20px 0 12px" :rules="data.rules" ref="detailFormRef">
         <el-form-item label="金额" prop="money">
           <el-input v-model="data.detailForm.money" placeholder="金额"></el-input>
         </el-form-item>
@@ -157,15 +155,19 @@
 <script setup>
 import {reactive, ref} from "vue";
 import request from "@/utils/request.js";
+import { buildApiUrl } from "@/utils/apiBase.js";
+
+const uploadActionUrl = buildApiUrl('/files/upload');
 import {ElMessage, ElMessageBox} from "element-plus";
 import { useRouter } from 'vue-router'
-import {Delete, Edit, Search, Refresh, Plus} from "@element-plus/icons-vue";
+import {Delete, Edit, Search, Refresh, Plus, Calendar, User} from "@element-plus/icons-vue";
 import BossProgressBar from "@/components/BossProgressBar.vue";
 import { getStoredLoginUser } from "@/utils/auth.js";
 import { canAdminHideItem, promptGovernanceReason } from "@/utils/governance.js";
 
 const router = useRouter()
 const formRef = ref()
+const detailFormRef = ref()
 
 const data = reactive({
   user: getStoredLoginUser(),
@@ -250,8 +252,14 @@ const load = (animatePlanId = null, prevPct = null) => {
 }
 load()
 
+const handleSearch = () => {
+  data.pageNum = 1
+  load()
+}
+
 const reset = () => {
   data.name = null
+  data.pageNum = 1
   load()
 }
 
@@ -394,18 +402,28 @@ const addPlanDetail = (item) => {
 }
 
 const savePlanDetail = () => {
-  const targetPlanId = data.detailForm.planId
-  const targetPlan = data.tableData.find(p => p.id === targetPlanId)
-  const prevPct = targetPlan ? getRealPercent(targetPlan) : 0
-  request.post('/plan-details', data.detailForm).then(res => {
-    if (res.code === 200) {
-      ElMessage.success('存入成功，正在充能进度条...')
-      load(targetPlanId, prevPct)
-      data.detailFromVisible = false
-    } else {
-      ElMessage.error(res.msg)
-    }
-  })
+  const validateFn = detailFormRef.value?.validate
+  const executeSave = () => {
+    const targetPlanId = data.detailForm.planId
+    const targetPlan = data.tableData.find(p => p.id === targetPlanId)
+    const prevPct = targetPlan ? getRealPercent(targetPlan) : 0
+    request.post('/plan-details', data.detailForm).then(res => {
+      if (res.code === 200) {
+        ElMessage.success('存入成功，正在充能进度条...')
+        load(targetPlanId, prevPct)
+        data.detailFromVisible = false
+      } else {
+        ElMessage.error(res.msg)
+      }
+    })
+  }
+  if (typeof validateFn === 'function') {
+    validateFn((valid) => {
+      if (valid) executeSave()
+    })
+  } else {
+    executeSave()
+  }
 }
 
 const statusTagType = (status) => {
@@ -414,21 +432,28 @@ const statusTagType = (status) => {
     case '进行中': return 'primary'
     case '已完成': return 'success'
     case '已结束': return 'danger'
-    default: return ''
+    default: return 'info'
   }
 }
 
 
 </script>
 <style scoped>
+.plan-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(460px * var(--app-font-scale, 1))), 1fr));
+  gap: 14px 18px;
+}
+
 .plan-card {
-  margin-top: 10px;
+  margin-top: 0;
+  min-width: 0;
 }
 
 .plan-card-body {
   display: flex;
   gap: 15px;
-  flex-wrap: wrap;
+  align-items: stretch;
 }
 
 @media (max-width: 768px) {
@@ -440,6 +465,7 @@ const statusTagType = (status) => {
 
   .plan-content {
     align-items: center;
+    width: 100%;
   }
 
   .plan-header,
@@ -450,7 +476,8 @@ const statusTagType = (status) => {
 
   .plan-title {
     text-align: center;
-    font-size: 16px;
+    white-space: normal;
+    font-size: calc(16px * var(--app-font-scale, 1));
   }
 
   .plan-date {
@@ -478,6 +505,7 @@ const statusTagType = (status) => {
 
 .plan-content {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -486,24 +514,53 @@ const statusTagType = (status) => {
 .plan-header {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
   flex-wrap: wrap;
 }
 
 .plan-title {
-  font-size: 16px;
+  font-size: calc(15.5px * var(--app-font-scale, 1));
   font-weight: 600;
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .plan-date {
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   color: var(--el-text-color-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.plan-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 2px;
 }
 
 .plan-user-info {
-  font-size: 13px;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
   color: var(--el-text-color-regular);
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.plan-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* 四层 Boss 充能血条及双模态（即时推进电弧 + 持续均匀环绕粒子）特效系统 */
@@ -914,8 +971,12 @@ html.dark .boss-bar-track {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 5px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.plan-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 .empty-placeholder-card {

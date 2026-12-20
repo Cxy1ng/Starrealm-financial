@@ -8,24 +8,34 @@
             placeholder="输入分类名以查询"
             clearable
             :prefix-icon="Search"
+            @keydown.enter.prevent="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="load">查询</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
         <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         <el-button type="success" :icon="Plus" @click="handleAdd">添加分类</el-button>
         <el-button type="danger" :icon="Delete" @click="delBatch">批量删除</el-button>
       </div>
     </el-card>
-    <el-card style="margin-top: 5px">
+    <el-card style="margin-top: 10px">
       <el-table :data="data.tableData"
                 :table-layout="'auto'"
                 :default-sort="{ prop: 'id', order: 'descending'}"
                 @selection-change="handleSelectionChange"
                 >
+        <template #empty>
+          <el-empty description="暂无收支分类数据" :image-size="68" />
+        </template>
         <el-table-column type="selection" width="55" align="center"/>
-        <el-table-column label="ID" prop="id" sortable />
-        <el-table-column label="分类名称" prop="name"/>
-        <el-table-column label="收支类型" prop="type"/>
-        <el-table-column label="操作" align="center" width="160">
+        <el-table-column label="ID" prop="id" sortable width="80" align="center" />
+        <el-table-column label="分类名称" prop="name" min-width="160" show-overflow-tooltip/>
+        <el-table-column label="收支类型" prop="type" width="120" align="center">
+          <template #default="scope">
+            <el-tag :type="scope.row.type === '收入' ? 'success' : 'danger'" size="small" effect="light">
+              {{ scope.row.type }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" align="center" width="160" fixed="right">
           <template #default="scope">
             <div class="table-action-group">
               <el-button
@@ -59,7 +69,7 @@
         />
       </div>
     </el-card>
-    <el-dialog v-model="data.formVisible" title="分类详情" width="min(calc(480px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
+    <el-dialog v-model="data.formVisible" title="分类详情" width="min(calc(480px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
       <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
         <el-form-item label="分类名称" prop="name">
           <el-input v-model="data.form.name" placeholder="请输入分类名称" />
@@ -120,14 +130,26 @@ const load = () => {
       name: data.name,
     }
   }).then(res => {
-    data.tableData = res.data.list
-    data.total = res.data.total
+    if (res.code === 200 && res.data) {
+      data.tableData = res.data.list || []
+      data.total = res.data.total || 0
+    } else {
+      data.tableData = []
+      data.total = 0
+      if (res.msg) ElMessage.warning(res.msg)
+    }
   })
 }
 load()
 
+const handleSearch = () => {
+  data.pageNum = 1
+  load()
+}
+
 const reset = () => {
   data.name = null
+  data.pageNum = 1
   load()
 }
 

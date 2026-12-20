@@ -881,6 +881,7 @@ onBeforeUnmount(() => {
 .boss-bar-track {
   position: relative;
   flex: 1;
+  min-width: 72px;
   height: 12px;
   border-radius: 999px;
   background: linear-gradient(180deg, rgba(8, 13, 26, 0.92) 0%, rgba(15, 23, 42, 0.78) 100%);
@@ -1049,9 +1050,12 @@ onBeforeUnmount(() => {
 
 /* ==================== 读数与倍率徽章 ==================== */
 .boss-bar-label {
+  position: relative;
+  z-index: 15;
+  flex-shrink: 0;
   font-size: 13px;
   font-weight: 700;
-  min-width: 78px;
+  min-width: auto;
   text-align: right;
   display: inline-flex;
   align-items: center;
@@ -1062,7 +1066,7 @@ onBeforeUnmount(() => {
 
 .boss-progress-row.is-large .boss-bar-label {
   font-size: 15px;
-  min-width: 88px;
+  min-width: auto;
 }
 
 .stage-tag {

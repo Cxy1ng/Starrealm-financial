@@ -8,25 +8,29 @@
             placeholder="输入公告标题以查询"
             clearable
             :prefix-icon="Search"
+            @keydown.enter.prevent="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="load">查询</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
         <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         <el-button type="success" :icon="Plus" @click="handleAdd">新建公告</el-button>
         <el-button type="danger" :icon="Delete" @click="delBatch">批量删除</el-button>
       </div>
     </el-card>
-    <el-card style="margin-top: 5px">
+    <el-card style="margin-top: 10px">
       <el-table :data="data.tableData"
                 :table-layout="'auto'"
                 :default-sort="{ prop: 'id', order: 'descending'}"
                 @selection-change="handleSelectionChange"
                 >
+        <template #empty>
+          <el-empty description="暂无系统公告数据" :image-size="68" />
+        </template>
         <el-table-column type="selection" width="55" align="center"/>
         <el-table-column label="ID" prop="id" sortable width="80" align="center"/>
-        <el-table-column label="公告标题" prop="title" show-overflow-tooltip />
-        <el-table-column label="内容" prop="content" show-overflow-tooltip/>
-        <el-table-column label="发布时间" prop="time" show-overflow-tooltip/>
-        <el-table-column label="发布者" prop="user" show-overflow-tooltip/>
+        <el-table-column label="公告标题" prop="title" min-width="180" show-overflow-tooltip />
+        <el-table-column label="内容" prop="content" min-width="220" show-overflow-tooltip/>
+        <el-table-column label="发布时间" prop="time" width="165" show-overflow-tooltip/>
+        <el-table-column label="发布者" prop="user" width="120" show-overflow-tooltip/>
         <el-table-column label="操作" width="160" align="center" fixed="right">
           <template #default="scope">
             <div class="table-action-group">
@@ -61,7 +65,7 @@
         />
       </div>
     </el-card>
-    <el-dialog v-model="data.formVisible" title="公告信息" width="min(calc(560px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
+    <el-dialog v-model="data.formVisible" title="公告信息" width="min(calc(560px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
       <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
         <el-form-item label="公告标题" prop="title">
           <el-input v-model="data.form.title" autocomplete="off"/>
@@ -124,8 +128,14 @@ const load = () => {
 }
 load()
 
+const handleSearch = () => {
+  data.pageNum = 1
+  load()
+}
+
 const reset = () => {
   data.title = null
+  data.pageNum = 1
   load()
 }
 

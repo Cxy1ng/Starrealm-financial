@@ -1257,7 +1257,11 @@ html.dark .el-pagination.is-background .btn-next {
 .el-dialog,
 .el-drawer {
   border-radius: 16px !important;
+  --el-dialog-bg-color: var(--table-row-bg, #f6f9fe);
+  background: var(--table-row-bg, #f6f9fe) !important;
   background-color: var(--table-row-bg, #f6f9fe) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: 1px solid var(--table-border-color, #d3e1f4) !important;
   box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.18) !important;
 }
@@ -1269,6 +1273,8 @@ html.dark .el-pagination.is-background .btn-next {
 
 html.dark .el-dialog,
 html.dark .el-drawer {
+  --el-dialog-bg-color: var(--table-row-bg, #0c1322);
+  background: var(--table-row-bg, #0c1322) !important;
   background-color: var(--table-row-bg, #0c1322) !important;
   border: 1px solid var(--table-border-color, #1e2c46) !important;
 }

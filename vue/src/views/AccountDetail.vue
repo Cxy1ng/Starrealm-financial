@@ -8,26 +8,42 @@
             placeholder="输入用户名以查询"
             clearable
             :prefix-icon="Search"
+            @keydown.enter.prevent="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="load">查询</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
         <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         <el-button type="danger" :icon="Delete" @click="delBatch">批量删除</el-button>
       </div>
     </el-card>
-    <el-card style="margin-top: 5px">
+    <el-card style="margin-top: 10px">
       <el-table :data="data.tableData"
                 :table-layout="'auto'"
                 :default-sort="{ prop: 'id', order: 'descending'}"
                 @selection-change="handleSelectionChange"
                 >
+        <template #empty>
+          <el-empty description="暂无账户汇总数据" :image-size="68" />
+        </template>
         <el-table-column type="selection" width="55" align="center"/>
-        <el-table-column label="ID" prop="id" sortable />
-        <el-table-column label="用户 ID" prop="userId"/>
-        <el-table-column label="用户名" prop="userName" show-overflow-tooltip/>
-        <el-table-column label="账户总收支差" prop="balance" />
-        <el-table-column label="账户总收入" prop="income" />
-        <el-table-column label="账户总支出" prop="pay" />
-        <el-table-column label="操作" align="center" width="120">
+        <el-table-column label="ID" prop="id" sortable width="80" align="center" />
+        <el-table-column label="用户 ID" prop="userId" width="95" align="center" />
+        <el-table-column label="用户名" prop="userName" min-width="120" show-overflow-tooltip/>
+        <el-table-column label="账户总收支差" prop="balance" min-width="135" align="right">
+          <template #default="scope">
+            <span class="num-font">¥ {{ formatAmount(scope.row.balance) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="账户总收入" prop="income" min-width="130" align="right">
+          <template #default="scope">
+            <span class="num-font" style="color: #10b981;">¥ {{ formatAmount(scope.row.income) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="账户总支出" prop="pay" min-width="130" align="right">
+          <template #default="scope">
+            <span class="num-font" style="color: #ef4444;">¥ {{ formatAmount(scope.row.pay) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" align="center" width="120" fixed="right">
           <template #default="scope">
             <div class="table-action-group">
               <el-button
@@ -90,8 +106,19 @@ const load = () => {
 }
 load()
 
+const formatAmount = (val) => {
+  const num = Number(val)
+  return Number.isFinite(num) ? num.toFixed(2) : (val ?? '0.00')
+}
+
+const handleSearch = () => {
+  data.pageNum = 1
+  load()
+}
+
 const reset = () => {
   data.userName = null
+  data.pageNum = 1
   load()
 }
 
@@ -114,7 +141,6 @@ const handleDelete = (id) => {
 
 const handleSelectionChange = (rows) => {
   data.ids = rows.map(row => row.id)
-  console.log(data.ids)
 }
 
 const delBatch = () => {

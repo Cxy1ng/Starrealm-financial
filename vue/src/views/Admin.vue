@@ -8,19 +8,23 @@
             placeholder="输入用户名以查询"
             clearable
             :prefix-icon="Search"
+            @keydown.enter.prevent="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="load">查询</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
         <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         <el-button type="success" :icon="Plus" @click="handleAdd" v-if="currentUser.perm === 15">添加管理员</el-button>
         <el-button type="danger" :icon="Delete" @click="delBatch" v-if="currentUser.perm === 15">批量删除</el-button>
       </div>
     </el-card>
-    <el-card style="margin-top: 5px">
+    <el-card style="margin-top: 10px">
       <el-table :data="data.tableData"
                 :table-layout="'auto'"
                 :default-sort="{ prop: 'id', order: 'descending'}"
                 @selection-change="handleSelectionChange"
                 >
+        <template #empty>
+          <el-empty description="暂无管理员账号数据" :image-size="68" />
+        </template>
         <el-table-column type="selection" width="55"/>
         <el-table-column label="ID" prop="id" sortable />
         <el-table-column label="用户名" prop="username" show-overflow-tooltip>
@@ -108,7 +112,7 @@
         />
       </div>
     </el-card>
-    <el-dialog v-model="data.formVisible" title="管理员信息" width="min(calc(540px * var(--app-font-scale, 1)), 92vw)" align-center destroy-on-close>
+    <el-dialog v-model="data.formVisible" title="管理员信息" width="min(calc(540px * var(--app-font-scale, 1)), 92vw)" align-center append-to-body destroy-on-close>
       <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
         <el-form-item label="用户名" prop="username">
           <el-input :disabled="data.form.id" v-model="data.form.username" autocomplete="off" placeholder="请输入用户名" clearable/>
@@ -128,7 +132,7 @@
         <el-form-item label="头像">
           <el-upload
               class="avatar-uploader"
-              action="http://localhost:8080/files/upload"
+              :action="uploadActionUrl"
               :show-file-list="false"
               :on-success="handleAvatarSuccess"
           >
@@ -165,6 +169,9 @@
 import {reactive, ref} from "vue";
 import {Delete, Edit, Female, Lock, Male, Plus, Search, Unlock, Refresh} from "@element-plus/icons-vue";
 import {request} from "@/utils/request.js";
+import { buildApiUrl } from "@/utils/apiBase.js";
+
+const uploadActionUrl = buildApiUrl('/files/upload');
 import {ElMessage, ElMessageBox} from 'element-plus'
 
 import { validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
@@ -218,8 +225,14 @@ const load = () => {
 }
 load()
 
+const handleSearch = () => {
+  data.pageNum = 1
+  load()
+}
+
 const reset = () => {
   data.username = null
+  data.pageNum = 1
   load()
 }
 
@@ -253,7 +266,6 @@ const handleDelete = async (id) => {
 
 const handleSelectionChange = (rows) => {
   data.ids = rows.map(row => row.id)
-  console.log(data.ids)
 }
 
 const save = () => {
@@ -366,7 +378,6 @@ const delBatch = async () => {
 }
 
 const handleAvatarSuccess = (res) => {
-  console.log(res.data)
   data.form.avatar = res.data
 }
 </script>

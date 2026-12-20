@@ -8,19 +8,23 @@
             placeholder="输入用户名以查询"
             clearable
             :prefix-icon="Search"
+            @keydown.enter.prevent="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="load">查询</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
         <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         <el-button type="success" :icon="Plus" @click="handleAdd">添加用户</el-button>
         <el-button type="danger" :icon="Delete" @click="delBatch">批量删除</el-button>
       </div>
     </el-card>
-    <el-card style="margin-top: 5px">
+    <el-card style="margin-top: 10px">
       <el-table :data="data.tableData"
                 :table-layout="'auto'"
                 :default-sort="{ prop: 'id', order: 'descending'}"
                 @selection-change="handleSelectionChange"
                 >
+        <template #empty>
+          <el-empty description="暂无用户账号数据" :image-size="68" />
+        </template>
         <el-table-column type="selection" width="55" align="center"/>
         <el-table-column label="ID" prop="id" sortable width="80" align="center"/>
         <el-table-column label="用户名" prop="username" show-overflow-tooltip />
@@ -150,7 +154,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="data.formVisible" title="用户信息" width="min(calc(560px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
+    <el-dialog v-model="data.formVisible" title="用户信息" width="min(calc(560px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
       <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
         <el-form-item label="用户名" prop="username">
           <el-input :disabled="data.form.id" v-model="data.form.username" autocomplete="off" placeholder="请输入用户名" clearable/>
@@ -188,7 +192,7 @@
         <el-form-item label="头像">
           <el-upload
               class="avatar-uploader"
-              action="http://localhost:8080/files/upload"
+              :action="uploadActionUrl"
               :show-file-list="false"
               :on-success="handleAvatarSuccess"
           >
@@ -211,7 +215,7 @@
     </el-dialog>
 
     <!-- 账号封禁弹窗：仅针对存钱日记、存钱计划、个人简介等社区内容违规 -->
-    <el-dialog v-model="data.banVisible" title="封禁违规账号（存钱日记 / 存钱计划 / 个人简介违规）" width="min(calc(500px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
+    <el-dialog v-model="data.banVisible" title="封禁违规账号（存钱日记 / 存钱计划 / 个人简介违规）" width="min(calc(500px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
       <el-form :model="data.banForm" label-position="top" style="padding: 4px 10px 0;">
         <el-alert
             title="注意：全账号封禁仅适用于「存钱日记」、「存钱计划」或「个人简介」出现违规违禁内容。封禁后该用户将被强制下线且无法登录。若仅需限制 AI 对话功能，请使用【AI审核】。"
@@ -262,6 +266,7 @@
         :title="`AI 安全审计与阶梯封禁管理 — ${data.aiAuditRow.username || ''}`"
         width="min(calc(720px * var(--app-font-scale, 1)), 94vw)"
         :close-on-click-modal="false"
+        append-to-body
         destroy-on-close
     >
       <div style="padding: 0 6px;">
@@ -407,6 +412,9 @@
 import {reactive, ref} from "vue";
 import {Delete, Edit, Female, Lock, Male, Plus, Search, Unlock, Warning, Refresh} from "@element-plus/icons-vue";
 import {request} from "@/utils/request.js";
+import { buildApiUrl } from "@/utils/apiBase.js";
+
+const uploadActionUrl = buildApiUrl('/files/upload');
 import {ElMessage, ElMessageBox} from 'element-plus'
 import { validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
 import { getStoredLoginUser } from "@/utils/auth.js";
@@ -472,8 +480,14 @@ const load = () => {
 }
 load()
 
+const handleSearch = () => {
+  data.pageNum = 1
+  load()
+}
+
 const reset = () => {
   data.username = null
+  data.pageNum = 1
   load()
 }
 
@@ -696,7 +710,6 @@ const delBatch = async () => {
 }
 
 const handleAvatarSuccess = (res) => {
-  console.log(res.data)
   data.form.avatar = res.data
 }
 </script>

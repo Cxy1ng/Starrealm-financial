@@ -8,14 +8,15 @@
             placeholder="输入日记标题以查询"
             clearable
             :prefix-icon="Search"
+            @keydown.enter.prevent="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="load">查询</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
         <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         <el-button type="success" :icon="Plus" @click="handleAdd" v-if="data.user.role === 'USER'">新建日记</el-button>
         <el-button type="danger" :icon="Delete" @click="delBatch" v-if="data.user.perm >= 10">批量删除</el-button>
       </div>
     </el-card>
-    <el-card style="margin-top: 5px" v-if="data.user.role === 'USER'">
+    <el-card style="margin-top: 10px" v-if="data.user.role === 'USER'">
       <el-row :gutter="16" v-if="data.tableData.length">
         <el-col
             v-for="item in data.tableData"
@@ -30,21 +31,32 @@
             <div class="card-body">
               <el-image :src="item.cover" fit="cover" class="card-image" />
               <div class="card-main">
-                <div class="card-title line1">{{ item.title }}</div>
+                <div class="card-title line1" :title="item.title">{{ item.title }}</div>
                 <div class="card-info">
-                  <i class="el-icon-user" /> {{ item.userName }}
-                  <i class="el-icon-date" style="margin-left: 10px" /> {{ item.date }}
+                  <span class="card-meta-item"><el-icon><User /></el-icon> {{ item.userName }}</span>
+                  <span class="card-meta-item num-font"><el-icon><Calendar /></el-icon> {{ item.date }}</span>
                 </div>
                 <div class="card-actions">
                   <el-button @click="showContent(item.content)" :icon="Document" link>查看</el-button>
                   <el-button @click="handleEdit(item)" :icon="Edit" type="primary" link>编辑</el-button>
-                  <el-button @click="del(item.id)" :icon="Delete" type="danger" link>删除</el-button>
+                  <el-button @click="handleDelete(item.id)" :icon="Delete" type="danger" link>删除</el-button>
                 </div>
               </div>
             </div>
           </el-card>
         </el-col>
       </el-row>
+      <div v-if="data.tableData.length && data.total > 0" style="margin-top: 4px">
+        <el-pagination
+            @current-change="load"
+            @size-change="load"
+            v-model:current-page="data.pageNum"
+            v-model:page-size="data.pageSize"
+            background
+            layout="total, sizes, prev, pager, next, jumper"
+            :total="data.total"
+        />
+      </div>
       <el-card v-else class="empty-placeholder-card" shadow="never">
         <div class="empty-card-inner">
           <div class="empty-card-title">暂无理财日记</div>
@@ -56,9 +68,10 @@
       </el-card>
     </el-card>
 
-    <el-card style="margin-top: 5px" v-else-if="data.user.perm >= 10">
+    <el-card style="margin-top: 10px" v-else-if="data.user.perm >= 10">
       <el-table
           :data="data.tableData"
+          :table-layout="'auto'"
           style="width: 100%"
           border
           @selection-change="handleSelectionChange"
@@ -72,15 +85,15 @@
         <el-table-column type="selection" width="55" align="center" sortable/>
         <el-table-column prop="id" label="ID" width="80" align="center" sortable/>
         <el-table-column prop="userName" label="归属用户" width="120" show-overflow-tooltip/>
-        <el-table-column label="封面">
+        <el-table-column label="封面" width="145" align="center">
           <template #default="scope">
             <el-image :src="scope.row.cover" style="max-width: 120px; height: 60px" fit="cover"/>
           </template>
         </el-table-column>
-        <el-table-column prop="title" label="标题" show-overflow-tooltip/>
-        <el-table-column label="内容">
+        <el-table-column prop="title" label="标题" min-width="150" show-overflow-tooltip/>
+        <el-table-column label="内容" width="120" align="center">
           <template #default="scope">
-            <el-button @click="showContent(scope.row.content)">查看内容</el-button>
+            <el-button size="small" @click="showContent(scope.row.content)">查看内容</el-button>
           </template>
         </el-table-column>
         <el-table-column label="整改重发" width="95" align="center">
@@ -90,7 +103,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="160">
+        <el-table-column label="操作" align="center" width="160" fixed="right">
           <template #default="scope">
             <div class="table-action-group">
               <el-button
@@ -127,14 +140,14 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="data.formVisible" title="日记信息" width="min(calc(760px * var(--app-font-scale, 1)), 92vw)">
-      <el-form :model="data.form" :rules="data.rules" ref="formRef" label-width="auto" style="margin-right: 20px">
+    <el-dialog v-model="data.formVisible" title="日记信息" width="min(calc(760px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
+      <el-form :model="data.form" :rules="data.rules" ref="formRef" label-width="auto" style="padding: 8px 16px 0 8px">
         <el-form-item label="日记标题" prop="title">
           <el-input v-model="data.form.title" />
         </el-form-item>
         <el-form-item label="日记封面" prop="cover">
           <el-upload
-              action="http://localhost:8080/files/upload"
+              :action="uploadActionUrl"
               list-type="picture"
               :headers="{ token: data.user.token }"
               :on-success="handleCoverSuccess"
@@ -154,7 +167,7 @@
         </span>
       </template>
     </el-dialog>
-    <el-dialog v-model="data.contentVisible" title="日记内容" width="min(calc(760px * var(--app-font-scale, 1)), 92vw)">
+    <el-dialog v-model="data.contentVisible" title="日记内容" width="min(calc(760px * var(--app-font-scale, 1)), 92vw)" append-to-body destroy-on-close>
       <div v-html="data.content" style="max-height: 400px; overflow-y: auto; padding: 0 20px;"></div>
     </el-dialog>
   </div>
@@ -166,7 +179,10 @@ import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import '@wangeditor/editor/dist/css/style.css'
 import {ElMessage, ElMessageBox} from "element-plus";
 import request from "@/utils/request.js";
-import {Delete, Edit, Plus, Search, Document, Refresh} from "@element-plus/icons-vue";
+import { buildApiUrl } from "@/utils/apiBase.js";
+
+const uploadActionUrl = buildApiUrl('/files/upload');
+import {Delete, Edit, Plus, Search, Document, Refresh, User, Calendar} from "@element-plus/icons-vue";
 import { getStoredLoginUser } from "@/utils/auth.js";
 import { canAdminHideItem, promptGovernanceReason } from "@/utils/governance.js";
 
@@ -204,7 +220,7 @@ editorConfig.MENU_CONF['uploadImage'] = {
   headers: {
     token: data.user.token,
   },
-  server: 'http://localhost:8080/files/editor/upload',
+  server: buildApiUrl('/files/editor/upload'),
   fieldName: 'file',
   maxFileSize: 10 * 1024 * 1024,
 }
@@ -213,7 +229,7 @@ editorConfig.MENU_CONF['uploadVideo'] = {
   headers: {
     token: data.user.token,
   },
-  server: 'http://localhost:8080/files/editor/upload',
+  server: buildApiUrl('/files/editor/upload'),
   fieldName: 'file',
   maxFileSize: 20 * 1024 * 1024,
 }
@@ -245,8 +261,14 @@ const load = () => {
 }
 load()
 
+const handleSearch = () => {
+  data.pageNum = 1
+  load()
+}
+
 const reset = () => {
   data.title = null
+  data.pageNum = 1
   load()
 }
 
@@ -265,11 +287,6 @@ const save = () => {
       data.form.id ? update() : add()
     }
   })
-}
-
-const handleUpdate = (row) => {
-  data.form = JSON.parse(JSON.stringify(row))
-  data.formVisible = true
 }
 
 const handleHide = async (row) => {
@@ -427,27 +444,40 @@ const showContent = (content) => {
 
 .card-main {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
 .card-title {
-  font-size: 18px;
+  font-size: calc(17px * var(--app-font-scale, 1));
   font-weight: bold;
 }
 
 .card-info {
-  font-size: 13px;
-  color: #666;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  color: var(--el-text-color-secondary);
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.card-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .card-actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.card-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 @media (max-width: 768px) {
