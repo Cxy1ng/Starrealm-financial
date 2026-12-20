@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cxy1ng.mapper.NotificationMapper">
+
+    <sql id="Base_Column_List">
+        id, recipient_type, recipient_id, sender_name, sender_role, module, action,
+        target_id, title, content, reason, is_read, read_time, create_time
+    </sql>
+
+    <insert id="insert" parameterType="com.cxy1ng.entity.Notification" useGeneratedKeys="true" keyProperty="id">
+        insert into notification (
+            recipient_type, recipient_id, sender_name, sender_role, module, action,
+            target_id, title, content, reason, is_read, read_time, create_time
+        ) values (
+            #{recipientType}, #{recipientId}, #{senderName}, #{senderRole}, #{module}, #{action},
+            #{targetId}, #{title}, #{content}, #{reason},
+            COALESCE(#{isRead}, 0), #{readTime}, COALESCE(#{createTime}, NOW())
+        )
+    </insert>
+
+    <select id="selectList" resultType="com.cxy1ng.entity.Notification">
+        select
+        <include refid="Base_Column_List" />
+        from notification
+        <where>
+            and recipient_type = #{recipientType}
+            and recipient_id = #{recipientId}
+            <if test="isRead != null">
+                and is_read = #{isRead}
+            </if>
+            <if test="module != null and module.trim() != ''">
+                and module = #{module}
+            </if>
+        </where>
+        order by is_read asc, id desc
+    </select>
+
+    <select id="countUnread" resultType="int">
+        select count(*) from notification
+        where recipient_type = #{recipientType}
+          and recipient_id = #{recipientId}
+          and is_read = 0
+    </select>
+
+    <update id="markRead">
+        update notification
+        set is_read = 1, read_time = NOW()
+        where id = #{id}
+          and recipient_type = #{recipientType}
+          and recipient_id = #{recipientId}
+    </update>
+
+    <update id="markAllRead">
+        update notification
+        set is_read = 1, read_time = NOW()
+        where recipient_type = #{recipientType}
+          and recipient_id = #{recipientId}
+          and is_read = 0
+    </update>
+
+    <delete id="deleteByIdAndRecipient">
+        delete from notification
+        where id = #{id}
+          and recipient_type = #{recipientType}
+          and recipient_id = #{recipientId}
+    </delete>
+
+    <delete id="deleteAllRead">
+        delete from notification
+        where recipient_type = #{recipientType}
+          and recipient_id = #{recipientId}
+          and is_read = 1
+    </delete>
+</mapper>

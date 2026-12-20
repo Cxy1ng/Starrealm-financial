@@ -26,6 +26,9 @@ public class Bill implements Serializable {
     private Integer percent;
     private String ids;
     private String[] idsArr;
+    private Date deletedAt;
+    private String deletedBy;
+    private String deleteReason;
 
     public Integer getId() {
         return id;
@@ -169,6 +172,30 @@ public class Bill implements Serializable {
 
     public void setIdsArr(String[] idsArr) {
         this.idsArr = idsArr;
+    }
+
+    public Date getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(Date deletedAt) {
+        this.deletedAt = deletedAt;
+    }
+
+    public String getDeletedBy() {
+        return deletedBy;
+    }
+
+    public void setDeletedBy(String deletedBy) {
+        this.deletedBy = deletedBy;
+    }
+
+    public String getDeleteReason() {
+        return deleteReason;
+    }
+
+    public void setDeleteReason(String deleteReason) {
+        this.deleteReason = deleteReason;
     }
 
     @Override

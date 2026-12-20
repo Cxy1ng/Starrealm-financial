@@ -5,7 +5,7 @@
 <mapper namespace="com.cxy1ng.mapper.AdminMapper">
 
     <sql id="Base_Column_List">
-        id,username,nickname,pwd,avatar,phone,email,perm,role,api_key
+        id,username,nickname,pwd,avatar,phone,email,perm,role,api_key,deleted_at,deleted_by,delete_reason
     </sql>
 
     <select id="selectAll" resultType="com.cxy1ng.entity.Admin">
@@ -13,6 +13,7 @@
         <include refid="Base_Column_List" />
         from admin
         <where>
+            and deleted_at is null
             <if test="id != null"> and id = #{id}</if>
             <if test="username != null"> and username like concat('%', #{username}, '%')</if>
             <if test="nickname != null"> and nickname = #{nickname}</if>
@@ -30,8 +31,42 @@
         select
         <include refid="Base_Column_List"/>
         from admin
+        where id = #{id} and deleted_at is null
+    </select>
+
+    <select id="selectByIdIncludeDeleted" resultType="com.cxy1ng.entity.Admin">
+        select
+        <include refid="Base_Column_List"/>
+        from admin
         where id = #{id}
     </select>
+
+    <update id="softDeleteById">
+        update admin
+        set deleted_at = #{deletedAt},
+            deleted_by = #{deletedBy},
+            delete_reason = #{deleteReason}
+        where id = #{id} and deleted_at is null
+    </update>
+
+    <update id="restoreDeletedById">
+        update admin
+        set deleted_at = null,
+            deleted_by = null,
+            delete_reason = null
+        where id = #{id}
+    </update>
+
+    <select id="selectExpiredDeletedAdmins" resultType="com.cxy1ng.entity.Admin">
+        select
+        <include refid="Base_Column_List"/>
+        from admin
+        where deleted_at is not null and deleted_at &lt;= #{cutoff}
+    </select>
+
+    <delete id="physicalDeleteById">
+        delete from admin where id = #{id}
+    </delete>
 
     <delete id="deleteById">
         delete from admin

@@ -16,8 +16,12 @@ public class Admin extends Account implements Serializable {
     private String role;
     private String apiKey;
     private Integer banned; // 0-正常 1-封禁
+    private String banReason;
     private Integer needChangePwd; // 1-临时密码需重置
     private String tempPassword; // 仅在超级管理员创建成功时回传展示一次
+    private java.util.Date deletedAt;
+    private String deletedBy;
+    private String deleteReason;
 
     public Integer getNeedChangePwd() {
         return needChangePwd;
@@ -41,6 +45,14 @@ public class Admin extends Account implements Serializable {
 
     public void setBanned(Integer banned) {
         this.banned = banned;
+    }
+
+    public String getBanReason() {
+        return banReason;
+    }
+
+    public void setBanReason(String banReason) {
+        this.banReason = banReason;
     }
 
     @Override
@@ -123,5 +135,29 @@ public class Admin extends Account implements Serializable {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public java.util.Date getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(java.util.Date deletedAt) {
+        this.deletedAt = deletedAt;
+    }
+
+    public String getDeletedBy() {
+        return deletedBy;
+    }
+
+    public void setDeletedBy(String deletedBy) {
+        this.deletedBy = deletedBy;
+    }
+
+    public String getDeleteReason() {
+        return deleteReason;
+    }
+
+    public void setDeleteReason(String deleteReason) {
+        this.deleteReason = deleteReason;
     }
 }

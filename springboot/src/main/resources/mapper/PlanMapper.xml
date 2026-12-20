@@ -5,7 +5,7 @@
 <mapper namespace="com.cxy1ng.mapper.PlanMapper">
 
     <sql id="Base_Column_List">
-        id,name,cover,money,start,end,user_id,date
+        id,name,cover,money,start,end,user_id,date,is_hidden,hide_reason,hidden_by,hidden_time,republish_count,deleted_at,deleted_by,delete_reason
     </sql>
 
     <select id="selectAll" resultType="com.cxy1ng.entity.Plan">
@@ -15,8 +15,11 @@
         left join user
         on plan.user_id = user.id
         <where>
-            <if test="name != null"> and plan.name like concat('%', #{name}, '%')</if>
+            and plan.deleted_at is null
+            <if test="name != null and name.trim() != ''"> and plan.name like concat('%', #{name}, '%')</if>
             <if test="userId != null"> and plan.user_id = #{userId}</if>
+            <if test="userName != null and userName.trim() != ''"> and user.username like concat('%', #{userName}, '%')</if>
+            <if test="isHidden != null"> and COALESCE(plan.is_hidden, 0) = #{isHidden}</if>
         </where>
         order by id desc
     </select>
@@ -25,8 +28,73 @@
         select
         <include refid="Base_Column_List" />
         from plan
+        where id = #{id} and deleted_at is null
+    </select>
+
+    <select id="selectByIdIncludeDeleted" resultType="com.cxy1ng.entity.Plan">
+        select
+        <include refid="Base_Column_List" />
+        from plan
         where id = #{id}
     </select>
+
+    <update id="hideById">
+        update plan
+        set is_hidden = 1,
+            hide_reason = #{hideReason},
+            hidden_by = #{hiddenBy},
+            hidden_time = #{hiddenTime}
+        where id = #{id} and deleted_at is null
+    </update>
+
+    <update id="restoreHiddenById">
+        update plan
+        set is_hidden = 0,
+            hide_reason = null,
+            hidden_by = null,
+            hidden_time = null
+            <if test="incrementRepublish">
+                , republish_count = COALESCE(republish_count, 0) + 1
+            </if>
+        where id = #{id} and deleted_at is null
+    </update>
+
+    <update id="restoreHideSnapshot">
+        update plan
+        set is_hidden = COALESCE(#{isHidden}, 0),
+            hide_reason = #{hideReason},
+            hidden_by = #{hiddenBy},
+            hidden_time = #{hiddenTime},
+            republish_count = COALESCE(#{republishCount}, 0)
+        where id = #{id}
+    </update>
+
+    <update id="softDeleteById">
+        update plan
+        set deleted_at = #{deletedAt},
+            deleted_by = #{deletedBy},
+            delete_reason = #{deleteReason}
+        where id = #{id} and deleted_at is null
+    </update>
+
+    <update id="restoreDeletedById">
+        update plan
+        set deleted_at = null,
+            deleted_by = null,
+            delete_reason = null
+        where id = #{id}
+    </update>
+
+    <select id="selectExpiredDeleted" resultType="com.cxy1ng.entity.Plan">
+        select
+        <include refid="Base_Column_List" />
+        from plan
+        where deleted_at is not null and deleted_at &lt;= #{cutoff}
+    </select>
+
+    <delete id="physicalDeleteById">
+        delete from plan where id = #{id}
+    </delete>
 
     <delete id="deleteById">
         delete from plan

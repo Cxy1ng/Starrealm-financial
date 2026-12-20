@@ -13,6 +13,15 @@ public class Account {
     private Boolean hasApiKey;
     private Integer needChangePwd;
     private Boolean rememberMe;
+    private Boolean deregisterCancelled;
+
+    public Boolean getDeregisterCancelled() {
+        return deregisterCancelled;
+    }
+
+    public void setDeregisterCancelled(Boolean deregisterCancelled) {
+        this.deregisterCancelled = deregisterCancelled;
+    }
 
     public Boolean getRememberMe() {
         return rememberMe;

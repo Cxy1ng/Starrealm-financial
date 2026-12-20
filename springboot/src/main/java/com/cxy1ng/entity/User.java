@@ -36,6 +36,10 @@ public class User extends Account implements Serializable {
     private Integer violationCount24h;
     private String violationLogs;
     private Integer needChangePwd; // 1-初始默认密码需重置
+    private java.util.Date deregisterDeadline;
+    private java.util.Date deletedAt;
+    private String deletedBy;
+    private String deleteReason;
 
     public Integer getNeedChangePwd() {
         return needChangePwd;
@@ -277,5 +281,37 @@ public class User extends Account implements Serializable {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public java.util.Date getDeregisterDeadline() {
+        return deregisterDeadline;
+    }
+
+    public void setDeregisterDeadline(java.util.Date deregisterDeadline) {
+        this.deregisterDeadline = deregisterDeadline;
+    }
+
+    public java.util.Date getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(java.util.Date deletedAt) {
+        this.deletedAt = deletedAt;
+    }
+
+    public String getDeletedBy() {
+        return deletedBy;
+    }
+
+    public void setDeletedBy(String deletedBy) {
+        this.deletedBy = deletedBy;
+    }
+
+    public String getDeleteReason() {
+        return deleteReason;
+    }
+
+    public void setDeleteReason(String deleteReason) {
+        this.deleteReason = deleteReason;
     }
 }

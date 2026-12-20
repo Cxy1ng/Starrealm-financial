@@ -4,7 +4,7 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cxy1ng.mapper.BillMapper">
     <sql id="Base_Column_List">
-        id,time,category,payee,detail,type,amount,payment,status,comment,user_id
+        id,time,category,payee,detail,type,amount,payment,status,comment,user_id,deleted_at,deleted_by,delete_reason
     </sql>
 
     <select id="selectAll" resultType="com.cxy1ng.entity.Bill">
@@ -14,6 +14,7 @@
         left join user
         on bill.user_id = user.id
         <where>
+            and bill.deleted_at is null
             <if test="category != null and category.trim() != ''">
                 <bind name="trimmedCategory" value="category.trim()" />
                 and bill.category = #{trimmedCategory}
@@ -62,17 +63,25 @@
         select
         <include refid="Base_Column_List" />
         from bill
+        where id = #{id} and deleted_at is null
+    </select>
+
+    <select id="selectByIdIncludeDeleted" resultType="com.cxy1ng.entity.Bill">
+        select
+        <include refid="Base_Column_List" />
+        from bill
         where id = #{id}
     </select>
 
     <select id="selectCategoryByType" resultType="java.lang.String">
-        select distinct category from bill where type =#{type}
+        select distinct category from bill where type =#{type} and deleted_at is null
     </select>
 
     <select id="selectDistinctPayments" resultType="java.lang.String">
         select distinct trim(payment)
         from bill
-        where payment is not null
+        where deleted_at is null
+          and payment is not null
           and trim(payment) != ''
           and trim(payment) != '/'
           and trim(payment) != '-'
@@ -80,6 +89,33 @@
             and user_id = #{userId}
         </if>
     </select>
+
+    <update id="softDeleteById">
+        update bill
+        set deleted_at = #{deletedAt},
+            deleted_by = #{deletedBy},
+            delete_reason = #{deleteReason}
+        where id = #{id} and deleted_at is null
+    </update>
+
+    <update id="restoreDeletedById">
+        update bill
+        set deleted_at = null,
+            deleted_by = null,
+            delete_reason = null
+        where id = #{id}
+    </update>
+
+    <select id="selectExpiredDeleted" resultType="com.cxy1ng.entity.Bill">
+        select
+        <include refid="Base_Column_List" />
+        from bill
+        where deleted_at is not null and deleted_at &lt;= #{cutoff}
+    </select>
+
+    <delete id="physicalDeleteById">
+        delete from bill where id = #{id}
+    </delete>
 
     <delete id="deleteById">
         delete from bill

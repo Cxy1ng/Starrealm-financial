@@ -60,6 +60,9 @@ CREATE TABLE `admin` (
   `perm` int DEFAULT '10' COMMENT '管理员权限',
   `role` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '账户角色',
   `api_key` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `deleted_at` datetime DEFAULT NULL COMMENT '软删除时间(30天冷静期)',
+  `deleted_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除人',
+  `delete_reason` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除原因',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -93,6 +96,9 @@ CREATE TABLE `bill` (
   `status` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '交易状态',
   `comment` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '备注',
   `user_id` int NOT NULL COMMENT '用户ID',
+  `deleted_at` datetime DEFAULT NULL COMMENT '软删除时间(30天冷静期)',
+  `deleted_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除人',
+  `delete_reason` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除原因',
   PRIMARY KEY (`id`),
   KEY `ID` (`user_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=125 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -147,6 +153,14 @@ CREATE TABLE `notebook` (
   `content` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '内容',
   `user_id` int DEFAULT NULL COMMENT '用户ID',
   `date` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '发布日期',
+  `is_hidden` tinyint NOT NULL DEFAULT '0' COMMENT '是否被管理员隐藏至小黑屋(0-正常 1-隐藏)',
+  `hide_reason` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '隐藏驳回原因',
+  `hidden_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '隐藏操作管理员',
+  `hidden_time` datetime DEFAULT NULL COMMENT '隐藏时间',
+  `republish_count` int NOT NULL DEFAULT '0' COMMENT '重新发布次数(上限2次)',
+  `deleted_at` datetime DEFAULT NULL COMMENT '软删除时间(30天冷静期)',
+  `deleted_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除人',
+  `delete_reason` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除原因',
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='记账日记';
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -204,6 +218,14 @@ CREATE TABLE `plan` (
   `end` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '结束日期',
   `user_id` int DEFAULT NULL COMMENT '用户ID',
   `date` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '创建日期',
+  `is_hidden` tinyint NOT NULL DEFAULT '0' COMMENT '是否被管理员隐藏至小黑屋(0-正常 1-隐藏)',
+  `hide_reason` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '隐藏驳回原因',
+  `hidden_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '隐藏操作管理员',
+  `hidden_time` datetime DEFAULT NULL COMMENT '隐藏时间',
+  `republish_count` int NOT NULL DEFAULT '0' COMMENT '重新发布次数(上限2次)',
+  `deleted_at` datetime DEFAULT NULL COMMENT '软删除时间(30天冷静期)',
+  `deleted_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除人',
+  `delete_reason` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除原因',
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='存钱计划';
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -231,6 +253,7 @@ CREATE TABLE `plan_detail` (
   `date` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '日期',
   `plan_id` int DEFAULT NULL COMMENT '存钱计划ID',
   `sum` decimal(10,2) DEFAULT '0.00' COMMENT '总金额',
+  `deleted_at` datetime DEFAULT NULL COMMENT '软删除时间',
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='计划明细';
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -295,6 +318,10 @@ CREATE TABLE `user` (
   `perm` int DEFAULT '1' COMMENT '用户权限',
   `role` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '用户角色',
   `api_key` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `deregister_deadline` datetime DEFAULT NULL COMMENT '主动注销7天冷静期到期时间',
+  `deleted_at` datetime DEFAULT NULL COMMENT '软删除时间(30天冷静期)',
+  `deleted_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除人',
+  `delete_reason` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删号原因',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -305,9 +332,75 @@ CREATE TABLE `user` (
 
 LOCK TABLES `user` WRITE;
 /*!40000 ALTER TABLE `user` DISABLE KEYS */;
-INSERT INTO `user` VALUES (1,'Zirconium','WT auf Zirconium','男','12345','http://localhost:8080/files/1745594076171-4fd8a06b61d271c4eb71c85df79268429de46d63.gif','13113131313','demo@starrealm.com','2001-01-01','First account.',1,NULL,NULL),(2,'Testuser','Test','女','123456','http://localhost:8080/files/1745305721968-0d81afcfee604d3b93b374ac74c2ce2d34a5b63a.gif','12112121212','123@qq.com','2025-03-20','test',1,NULL,NULL);
+INSERT INTO `user` VALUES (1,'Zirconium','WT auf Zirconium','男','12345','http://localhost:8080/files/1745594076171-4fd8a06b61d271c4eb71c85df79268429de46d63.gif','13113131313','demo@starrealm.com','2001-01-01','First account.',1,NULL,NULL,NULL,NULL,NULL,NULL);
+INSERT INTO `user` VALUES (2,'Testuser','Test','女','123456','http://localhost:8080/files/1745305721968-0d81afcfee604d3b93b374ac74c2ce2d34a5b63a.gif','12112121212','123@qq.com','2025-03-20','test',1,NULL,NULL,NULL,NULL,NULL,NULL);
 /*!40000 ALTER TABLE `user` ENABLE KEYS */;
 UNLOCK TABLES;
+
+--
+-- Table structure for table `notification`
+--
+
+DROP TABLE IF EXISTS `notification`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `notification` (
+  `id` int NOT NULL AUTO_INCREMENT COMMENT '通知ID',
+  `recipient_type` varchar(20) NOT NULL DEFAULT 'USER' COMMENT '接收人角色类型(USER/ADMIN)',
+  `recipient_id` int NOT NULL COMMENT '接收人ID',
+  `sender_name` varchar(100) DEFAULT NULL COMMENT '触发者账号名',
+  `sender_role` varchar(32) DEFAULT NULL COMMENT '触发者角色(USER/ADMIN/SUPER_ADMIN/SYSTEM)',
+  `module` varchar(32) NOT NULL COMMENT '业务模块(BILL/PLAN/NOTEBOOK/ACCOUNT/AUDIT/SYSTEM)',
+  `action` varchar(64) NOT NULL COMMENT '触发动作',
+  `target_id` int DEFAULT NULL COMMENT '关联业务对象ID',
+  `title` varchar(255) NOT NULL COMMENT '通知标题',
+  `content` text COMMENT '通知详情',
+  `reason` varchar(500) DEFAULT NULL COMMENT '操作原因',
+  `is_read` tinyint NOT NULL DEFAULT '0' COMMENT '是否已读(0-未读 1-已读)',
+  `read_time` datetime DEFAULT NULL COMMENT '阅读时间',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_notif_recipient_read` (`recipient_type`, `recipient_id`, `is_read`, `id`),
+  KEY `idx_notif_module` (`module`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='个人消息通知中心表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `audit_log`
+--
+
+DROP TABLE IF EXISTS `audit_log`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `audit_log` (
+  `id` int NOT NULL AUTO_INCREMENT COMMENT '审计日志ID',
+  `operator_type` varchar(20) NOT NULL COMMENT '操作者角色(USER/ADMIN/SUPER_ADMIN/SYSTEM)',
+  `operator_id` int DEFAULT NULL COMMENT '操作者ID',
+  `operator_name` varchar(100) DEFAULT NULL COMMENT '操作者用户名',
+  `target_user_type` varchar(20) DEFAULT 'USER' COMMENT '受影响账户类型(USER/ADMIN)',
+  `target_user_id` int DEFAULT NULL COMMENT '受影响用户/管理员ID',
+  `target_user_name` varchar(100) DEFAULT NULL COMMENT '受影响用户名',
+  `module` varchar(32) NOT NULL COMMENT '模块(BILL/PLAN/PLAN_DETAIL/NOTEBOOK/USER/ADMIN/SYSTEM)',
+  `action` varchar(64) NOT NULL COMMENT '动作',
+  `target_id` int DEFAULT NULL COMMENT '主对象ID',
+  `target_ids` text COMMENT '批量对象ID JSON数组',
+  `summary` varchar(500) NOT NULL COMMENT '操作摘要',
+  `reason` varchar(500) DEFAULT NULL COMMENT '操作原因',
+  `before_snapshot` longtext COMMENT '操作前JSON快照',
+  `after_snapshot` longtext COMMENT '操作后JSON快照',
+  `client_ip` varchar(64) DEFAULT NULL COMMENT '客户端IP',
+  `reversible` tinyint NOT NULL DEFAULT '0' COMMENT '是否支持冷静期回滚(0-否 1-是)',
+  `rollback_status` varchar(32) NOT NULL DEFAULT 'NONE' COMMENT '回滚状态(NONE/ROLLED_BACK/EXPIRED_PURGED)',
+  `user_rollback_deadline` datetime DEFAULT NULL COMMENT '普通用户5分钟短期撤回截止',
+  `admin_rollback_deadline` datetime DEFAULT NULL COMMENT '超级管理员30天冷静期撤回截止',
+  `rolled_back_by` varchar(100) DEFAULT NULL COMMENT '回滚操作人',
+  `rolled_back_time` datetime DEFAULT NULL COMMENT '回滚时间',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_audit_target_user` (`target_user_type`, `target_user_id`, `id`),
+  KEY `idx_audit_operator` (`operator_type`, `operator_id`, `id`),
+  KEY `idx_audit_deadline` (`rollback_status`, `admin_rollback_deadline`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='全站操作审计与陶片放逐冷静期日志表';
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

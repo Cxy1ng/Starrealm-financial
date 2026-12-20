@@ -5,7 +5,7 @@
 <mapper namespace="com.cxy1ng.mapper.PlanDetailMapper">
 
     <sql id="Base_Column_List">
-        id,money,date,plan_id,sum
+        id,money,date,plan_id,sum,deleted_at
     </sql>
 
     <select id="selectAll" resultType="com.cxy1ng.entity.PlanDetail">
@@ -13,6 +13,7 @@
         <include refid="Base_Column_List" />
         from plan_detail
         <where>
+            and deleted_at is null
             <if test="id != null"> and id = #{id}</if>
             <if test="money != null"> and money = #{money}</if>
             <if test="date != null"> and date like concat('%', #{date}, '%')</if>
@@ -25,8 +26,46 @@
         select
         <include refid="Base_Column_List" />
         from plan_detail
+        where id = #{id} and deleted_at is null
+    </select>
+
+    <select id="selectByIdIncludeDeleted" resultType="com.cxy1ng.entity.PlanDetail">
+        select
+        <include refid="Base_Column_List" />
+        from plan_detail
         where id = #{id}
     </select>
+
+    <update id="softDeleteById">
+        update plan_detail set deleted_at = #{deletedAt} where id = #{id} and deleted_at is null
+    </update>
+
+    <update id="softDeleteByPlanId">
+        update plan_detail set deleted_at = #{deletedAt} where plan_id = #{planId} and deleted_at is null
+    </update>
+
+    <update id="restoreDeletedById">
+        update plan_detail set deleted_at = null where id = #{id}
+    </update>
+
+    <update id="restoreDeletedByPlanId">
+        update plan_detail set deleted_at = null where plan_id = #{planId}
+    </update>
+
+    <select id="selectExpiredDeleted" resultType="com.cxy1ng.entity.PlanDetail">
+        select
+        <include refid="Base_Column_List" />
+        from plan_detail
+        where deleted_at is not null and deleted_at &lt;= #{cutoff}
+    </select>
+
+    <delete id="physicalDeleteById">
+        delete from plan_detail where id = #{id}
+    </delete>
+
+    <delete id="physicalDeleteByPlanId">
+        delete from plan_detail where plan_id = #{planId}
+    </delete>
 
     <delete id="deleteById">
         delete from plan_detail

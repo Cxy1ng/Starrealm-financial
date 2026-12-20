@@ -11,6 +11,7 @@ public class PlanDetail implements Serializable {
     private BigDecimal sum;
     private String date;
     private Integer planId;
+    private java.util.Date deletedAt;
 
     public BigDecimal getSum() {
         return sum;
@@ -50,6 +51,14 @@ public class PlanDetail implements Serializable {
 
     public void setPlanId(Integer planId) {
         this.planId = planId;
+    }
+
+    public java.util.Date getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(java.util.Date deletedAt) {
+        this.deletedAt = deletedAt;
     }
 
 }

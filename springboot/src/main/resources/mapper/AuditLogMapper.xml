@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cxy1ng.mapper.AuditLogMapper">
+
+    <sql id="Base_Column_List">
+        id, operator_type, operator_id, operator_name, target_user_type, target_user_id, target_user_name,
+        module, action, target_id, target_ids, summary, reason, before_snapshot, after_snapshot,
+        client_ip, reversible, rollback_status, user_rollback_deadline, admin_rollback_deadline,
+        rolled_back_by, rolled_back_time, create_time
+    </sql>
+
+    <insert id="insert" parameterType="com.cxy1ng.entity.AuditLog" useGeneratedKeys="true" keyProperty="id">
+        insert into audit_log (
+            operator_type, operator_id, operator_name, target_user_type, target_user_id, target_user_name,
+            module, action, target_id, target_ids, summary, reason, before_snapshot, after_snapshot,
+            client_ip, reversible, rollback_status, user_rollback_deadline, admin_rollback_deadline,
+            rolled_back_by, rolled_back_time, create_time
+        ) values (
+            #{operatorType}, #{operatorId}, #{operatorName}, #{targetUserType}, #{targetUserId}, #{targetUserName},
+            #{module}, #{action}, #{targetId}, #{targetIds}, #{summary}, #{reason}, #{beforeSnapshot}, #{afterSnapshot},
+            #{clientIp}, COALESCE(#{reversible}, 0), COALESCE(#{rollbackStatus}, 'NONE'),
+            #{userRollbackDeadline}, #{adminRollbackDeadline},
+            #{rolledBackBy}, #{rolledBackTime}, COALESCE(#{createTime}, NOW())
+        )
+    </insert>
+
+    <select id="selectById" resultType="com.cxy1ng.entity.AuditLog">
+        select
+        <include refid="Base_Column_List" />
+        from audit_log
+        where id = #{id}
+    </select>
+
+    <select id="selectList" resultType="com.cxy1ng.entity.AuditLog">
+        select
+        <include refid="Base_Column_List" />
+        from audit_log
+        <where>
+            <if test="scopeRole == 'USER' and userId != null">
+                and (
+                    (operator_type = 'USER' and operator_id = #{userId})
+                    or (target_user_type = 'USER' and target_user_id = #{userId})
+                )
+            </if>
+            <if test="onlyUserModules != null and onlyUserModules">
+                and module in ('BILL', 'PLAN', 'PLAN_DETAIL', 'NOTEBOOK')
+            </if>
+            <if test="module != null and module.trim() != ''">
+                and module = #{module}
+            </if>
+            <if test="action != null and action.trim() != ''">
+                and action = #{action}
+            </if>
+            <if test="rollbackStatus != null and rollbackStatus.trim() != ''">
+                and rollback_status = #{rollbackStatus}
+            </if>
+            <if test="keyword != null and keyword.trim() != ''">
+                <bind name="kw" value="'%' + keyword.trim() + '%'" />
+                and (
+                    summary like #{kw}
+                    or reason like #{kw}
+                    or operator_name like #{kw}
+                    or target_user_name like #{kw}
+                )
+            </if>
+        </where>
+        order by id desc
+    </select>
+
+    <update id="markRolledBack">
+        update audit_log
+        set rollback_status = 'ROLLED_BACK',
+            rolled_back_by = #{rolledBackBy},
+            rolled_back_time = #{rolledBackTime}
+        where id = #{id}
+          and rollback_status = 'NONE'
+    </update>
+
+    <update id="markExpiredPurged">
+        update audit_log
+        set rollback_status = 'EXPIRED_PURGED'
+        where rollback_status = 'NONE'
+          and reversible = 1
+          and admin_rollback_deadline is not null
+          and admin_rollback_deadline &lt;= #{now}
+    </update>
+</mapper>

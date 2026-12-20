@@ -20,6 +20,14 @@ public class Plan implements Serializable {
     private String status;
 
     private String userName;
+    private Integer isHidden;
+    private String hideReason;
+    private String hiddenBy;
+    private java.util.Date hiddenTime;
+    private Integer republishCount;
+    private java.util.Date deletedAt;
+    private String deletedBy;
+    private String deleteReason;
 
     public String getUserName() {
         return userName;
@@ -107,6 +115,70 @@ public class Plan implements Serializable {
 
     public void setDate(String date) {
         this.date = date;
+    }
+
+    public Integer getIsHidden() {
+        return isHidden;
+    }
+
+    public void setIsHidden(Integer isHidden) {
+        this.isHidden = isHidden;
+    }
+
+    public String getHideReason() {
+        return hideReason;
+    }
+
+    public void setHideReason(String hideReason) {
+        this.hideReason = hideReason;
+    }
+
+    public String getHiddenBy() {
+        return hiddenBy;
+    }
+
+    public void setHiddenBy(String hiddenBy) {
+        this.hiddenBy = hiddenBy;
+    }
+
+    public java.util.Date getHiddenTime() {
+        return hiddenTime;
+    }
+
+    public void setHiddenTime(java.util.Date hiddenTime) {
+        this.hiddenTime = hiddenTime;
+    }
+
+    public Integer getRepublishCount() {
+        return republishCount;
+    }
+
+    public void setRepublishCount(Integer republishCount) {
+        this.republishCount = republishCount;
+    }
+
+    public java.util.Date getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(java.util.Date deletedAt) {
+        this.deletedAt = deletedAt;
+    }
+
+    public String getDeletedBy() {
+        return deletedBy;
+    }
+
+    public void setDeletedBy(String deletedBy) {
+        this.deletedBy = deletedBy;
+    }
+
+    public String getDeleteReason() {
+        return deleteReason;
+    }
+
+    public void setDeleteReason(String deleteReason) {
+        this.deleteReason = deleteReason;
     }
 
 }
