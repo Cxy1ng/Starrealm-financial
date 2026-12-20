@@ -1086,12 +1086,129 @@ html.dark .el-table .el-table__body tr.el-table__row:nth-child(even) > td.el-tab
   border-bottom: none !important;
 }
 
-.el-table .el-table__body tr.el-table__row:hover > td.el-table__cell {
+.el-table .el-table__body tr.el-table__row:hover > td.el-table__cell,
+.el-table .el-table__body tr.el-table__row.hover-row > td.el-table__cell {
   background-color: var(--table-hover-bg, #dbe8fa) !important;
 }
 
-html.dark .el-table .el-table__body tr.el-table__row:hover > td.el-table__cell {
+html.dark .el-table .el-table__body tr.el-table__row:hover > td.el-table__cell,
+html.dark .el-table .el-table__body tr.el-table__row.hover-row > td.el-table__cell {
   background-color: var(--table-hover-bg, #18243c) !important;
+}
+
+/* 公共表格左右固定列（fixed="left" / fixed="right"）实底覆盖与防透底分割阴影 */
+.el-table th.el-table__cell.el-table-fixed-column--left,
+.el-table th.el-table__cell.el-table-fixed-column--right {
+  background-color: var(--table-head-bg, #e4eefb) !important;
+  z-index: 3;
+}
+
+.el-table td.el-table__cell.el-table-fixed-column--left,
+.el-table td.el-table__cell.el-table-fixed-column--right {
+  background-color: var(--table-row-bg, #f6f9fe) !important;
+  z-index: 2;
+}
+
+.el-table .el-table__body tr.el-table__row:nth-child(even) > td.el-table__cell.el-table-fixed-column--left,
+.el-table .el-table__body tr.el-table__row:nth-child(even) > td.el-table__cell.el-table-fixed-column--right {
+  background-color: var(--table-row-alt-bg, #eef4fc) !important;
+}
+
+.el-table .el-table__body tr.el-table__row:hover > td.el-table__cell.el-table-fixed-column--left,
+.el-table .el-table__body tr.el-table__row.hover-row > td.el-table__cell.el-table-fixed-column--left,
+.el-table .el-table__body tr.el-table__row:hover > td.el-table__cell.el-table-fixed-column--right,
+.el-table .el-table__body tr.el-table__row.hover-row > td.el-table__cell.el-table-fixed-column--right {
+  background-color: var(--table-hover-bg, #dbe8fa) !important;
+}
+
+html.dark .el-table th.el-table__cell.el-table-fixed-column--left,
+html.dark .el-table th.el-table__cell.el-table-fixed-column--right {
+  background-color: var(--table-head-bg, #121b2d) !important;
+}
+
+html.dark .el-table td.el-table__cell.el-table-fixed-column--left,
+html.dark .el-table td.el-table__cell.el-table-fixed-column--right {
+  background-color: var(--table-row-bg, #0c1322) !important;
+}
+
+html.dark .el-table .el-table__body tr.el-table__row:nth-child(even) > td.el-table__cell.el-table-fixed-column--left,
+html.dark .el-table .el-table__body tr.el-table__row:nth-child(even) > td.el-table__cell.el-table-fixed-column--right {
+  background-color: var(--table-row-alt-bg, #101829) !important;
+}
+
+html.dark .el-table .el-table__body tr.el-table__row:hover > td.el-table__cell.el-table-fixed-column--left,
+html.dark .el-table .el-table__body tr.el-table__row.hover-row > td.el-table__cell.el-table-fixed-column--left,
+html.dark .el-table .el-table__body tr.el-table__row:hover > td.el-table__cell.el-table-fixed-column--right,
+html.dark .el-table .el-table__body tr.el-table__row.hover-row > td.el-table__cell.el-table-fixed-column--right {
+  background-color: var(--table-hover-bg, #18243c) !important;
+}
+
+.el-table:not(.is-scrolling-none):not(.is-scrolling-right) th.el-table__cell.el-table-fixed-column--right.is-first-column {
+  box-shadow: -6px 0 12px -8px rgba(15, 23, 42, 0.16), 3px 0 0 0 var(--table-head-bg, #e4eefb);
+}
+
+.el-table:not(.is-scrolling-none):not(.is-scrolling-right) td.el-table__cell.el-table-fixed-column--right.is-first-column {
+  box-shadow: -6px 0 12px -8px rgba(15, 23, 42, 0.16), 3px 0 0 0 var(--table-row-bg, #f6f9fe);
+}
+
+.el-table:not(.is-scrolling-none):not(.is-scrolling-right) .el-table__body tr.el-table__row:nth-child(even) > td.el-table__cell.el-table-fixed-column--right.is-first-column {
+  box-shadow: -6px 0 12px -8px rgba(15, 23, 42, 0.16), 3px 0 0 0 var(--table-row-alt-bg, #eef4fc);
+}
+
+.el-table:not(.is-scrolling-none):not(.is-scrolling-right) .el-table__body tr.el-table__row:hover > td.el-table__cell.el-table-fixed-column--right.is-first-column,
+.el-table:not(.is-scrolling-none):not(.is-scrolling-right) .el-table__body tr.el-table__row.hover-row > td.el-table__cell.el-table-fixed-column--right.is-first-column {
+  box-shadow: -6px 0 12px -8px rgba(15, 23, 42, 0.16), 3px 0 0 0 var(--table-hover-bg, #dbe8fa);
+}
+
+html.dark .el-table:not(.is-scrolling-none):not(.is-scrolling-right) th.el-table__cell.el-table-fixed-column--right.is-first-column {
+  box-shadow: -8px 0 16px -8px rgba(2, 6, 23, 0.65), 3px 0 0 0 var(--table-head-bg, #121b2d);
+}
+
+html.dark .el-table:not(.is-scrolling-none):not(.is-scrolling-right) td.el-table__cell.el-table-fixed-column--right.is-first-column {
+  box-shadow: -8px 0 16px -8px rgba(2, 6, 23, 0.65), 3px 0 0 0 var(--table-row-bg, #0c1322);
+}
+
+html.dark .el-table:not(.is-scrolling-none):not(.is-scrolling-right) .el-table__body tr.el-table__row:nth-child(even) > td.el-table__cell.el-table-fixed-column--right.is-first-column {
+  box-shadow: -8px 0 16px -8px rgba(2, 6, 23, 0.65), 3px 0 0 0 var(--table-row-alt-bg, #101829);
+}
+
+html.dark .el-table:not(.is-scrolling-none):not(.is-scrolling-right) .el-table__body tr.el-table__row:hover > td.el-table__cell.el-table-fixed-column--right.is-first-column,
+html.dark .el-table:not(.is-scrolling-none):not(.is-scrolling-right) .el-table__body tr.el-table__row.hover-row > td.el-table__cell.el-table-fixed-column--right.is-first-column {
+  box-shadow: -8px 0 16px -8px rgba(2, 6, 23, 0.65), 3px 0 0 0 var(--table-hover-bg, #18243c);
+}
+
+.el-table:not(.is-scrolling-none):not(.is-scrolling-left) th.el-table__cell.el-table-fixed-column--left.is-last-column {
+  box-shadow: 6px 0 12px -8px rgba(15, 23, 42, 0.16), -3px 0 0 0 var(--table-head-bg, #e4eefb);
+}
+
+.el-table:not(.is-scrolling-none):not(.is-scrolling-left) td.el-table__cell.el-table-fixed-column--left.is-last-column {
+  box-shadow: 6px 0 12px -8px rgba(15, 23, 42, 0.16), -3px 0 0 0 var(--table-row-bg, #f6f9fe);
+}
+
+.el-table:not(.is-scrolling-none):not(.is-scrolling-left) .el-table__body tr.el-table__row:nth-child(even) > td.el-table__cell.el-table-fixed-column--left.is-last-column {
+  box-shadow: 6px 0 12px -8px rgba(15, 23, 42, 0.16), -3px 0 0 0 var(--table-row-alt-bg, #eef4fc);
+}
+
+.el-table:not(.is-scrolling-none):not(.is-scrolling-left) .el-table__body tr.el-table__row:hover > td.el-table__cell.el-table-fixed-column--left.is-last-column,
+.el-table:not(.is-scrolling-none):not(.is-scrolling-left) .el-table__body tr.el-table__row.hover-row > td.el-table__cell.el-table-fixed-column--left.is-last-column {
+  box-shadow: 6px 0 12px -8px rgba(15, 23, 42, 0.16), -3px 0 0 0 var(--table-hover-bg, #dbe8fa);
+}
+
+html.dark .el-table:not(.is-scrolling-none):not(.is-scrolling-left) th.el-table__cell.el-table-fixed-column--left.is-last-column {
+  box-shadow: 8px 0 16px -8px rgba(2, 6, 23, 0.65), -3px 0 0 0 var(--table-head-bg, #121b2d);
+}
+
+html.dark .el-table:not(.is-scrolling-none):not(.is-scrolling-left) td.el-table__cell.el-table-fixed-column--left.is-last-column {
+  box-shadow: 8px 0 16px -8px rgba(2, 6, 23, 0.65), -3px 0 0 0 var(--table-row-bg, #0c1322);
+}
+
+html.dark .el-table:not(.is-scrolling-none):not(.is-scrolling-left) .el-table__body tr.el-table__row:nth-child(even) > td.el-table__cell.el-table-fixed-column--left.is-last-column {
+  box-shadow: 8px 0 16px -8px rgba(2, 6, 23, 0.65), -3px 0 0 0 var(--table-row-alt-bg, #101829);
+}
+
+html.dark .el-table:not(.is-scrolling-none):not(.is-scrolling-left) .el-table__body tr.el-table__row:hover > td.el-table__cell.el-table-fixed-column--left.is-last-column,
+html.dark .el-table:not(.is-scrolling-none):not(.is-scrolling-left) .el-table__body tr.el-table__row.hover-row > td.el-table__cell.el-table-fixed-column--left.is-last-column {
+  box-shadow: 8px 0 16px -8px rgba(2, 6, 23, 0.65), -3px 0 0 0 var(--table-hover-bg, #18243c);
 }
 
 .el-table .el-table__row {
@@ -1136,13 +1253,18 @@ html.dark .el-pagination.is-background .btn-next {
   box-shadow: none !important;
 }
 
-/* 弹窗与抽屉主题色联动 */
+/* 弹窗与抽屉主题色联动及全站安全宽度兜底 */
 .el-dialog,
 .el-drawer {
   border-radius: 16px !important;
   background-color: var(--table-row-bg, #f6f9fe) !important;
   border: 1px solid var(--table-border-color, #d3e1f4) !important;
   box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.18) !important;
+}
+
+.el-dialog {
+  max-width: calc(100vw - 32px) !important;
+  box-sizing: border-box;
 }
 
 html.dark .el-dialog,
@@ -1377,14 +1499,15 @@ code {
   flex: 0 0 calc(68px * var(--app-font-scale, 1)) !important;
 }
 
-/* 右侧抽屉（汇率与AI客服抽屉、历史存档抽屉）宽度随字阶等比扩展 */
-.assistant-drawer.el-drawer {
-  width: min(calc(430px * var(--app-font-scale, 1)), 96vw) !important;
+/* 右侧/左侧抽屉（历史存档抽屉、汇率与AI客服抽屉）宽度随字阶等比扩展并限制视口上限 */
+.el-drawer.rtl,
+.el-drawer.ltr {
+  width: min(calc(400px * var(--app-font-scale, 1)), calc(100vw - 16px)) !important;
+  max-width: calc(100vw - 16px) !important;
 }
 
-.el-drawer.rtl {
-  width: min(calc(400px * var(--app-font-scale, 1)), 96vw) !important;
-  max-width: 96vw !important;
+.assistant-drawer.el-drawer {
+  width: min(calc(430px * var(--app-font-scale, 1)), calc(100vw - 16px)) !important;
 }
 
 /* 方案一：表格工具栏标准化按钮配色（全站页面完全统一，杜绝在蛋黄琥珀主题下撞色） */

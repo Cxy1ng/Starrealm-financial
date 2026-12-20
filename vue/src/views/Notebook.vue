@@ -117,7 +117,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="data.formVisible" title="日记信息" width="min(760px, 92vw)">
+    <el-dialog v-model="data.formVisible" title="日记信息" width="min(calc(760px * var(--app-font-scale, 1)), 92vw)">
       <el-form :model="data.form" :rules="data.rules" ref="formRef" label-width="auto" style="margin-right: 20px">
         <el-form-item label="日记标题" prop="title">
           <el-input v-model="data.form.title" />
@@ -144,7 +144,7 @@
         </span>
       </template>
     </el-dialog>
-    <el-dialog v-model="data.contentVisible" title="日记内容" width="min(760px, 92vw)">
+    <el-dialog v-model="data.contentVisible" title="日记内容" width="min(calc(760px * var(--app-font-scale, 1)), 92vw)">
       <div v-html="data.content" style="max-height: 400px; overflow-y: auto; padding: 0 20px;"></div>
     </el-dialog>
   </div>

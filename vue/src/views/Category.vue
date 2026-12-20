@@ -59,8 +59,8 @@
         />
       </div>
     </el-card>
-    <el-dialog v-model="data.formVisible" title="分类详情" width="40vw" :close-on-click-modal="false" destroy-on-close>
-      <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 50px 0 20px;" label-position="right" label-width="auto">
+    <el-dialog v-model="data.formVisible" title="分类详情" width="min(calc(480px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
+      <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
         <el-form-item label="分类名称" prop="name">
           <el-input v-model="data.form.name" placeholder="请输入分类名称" />
         </el-form-item>

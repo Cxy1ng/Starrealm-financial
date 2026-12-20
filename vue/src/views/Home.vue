@@ -163,7 +163,7 @@
     <el-dialog
         v-model="forcePwdVisible"
         title="首次登录修改密码"
-        width="460px"
+        width="min(calc(460px * var(--app-font-scale, 1)), 92vw)"
         :close-on-click-modal="false"
         :close-on-press-escape="false"
         :show-close="false"

@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="dialogVisible"
-    width="980px"
+    width="min(980px, 94vw)"
     append-to-body
     :close-on-click-modal="false"
     :close-on-press-escape="false"

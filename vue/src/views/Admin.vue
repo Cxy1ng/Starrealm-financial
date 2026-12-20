@@ -108,8 +108,8 @@
         />
       </div>
     </el-card>
-    <el-dialog v-model="data.formVisible" title="管理员信息" width="40vw" align-center destroy-on-close>
-      <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 50px 0 20px;" label-position="right" label-width="auto">
+    <el-dialog v-model="data.formVisible" title="管理员信息" width="min(calc(540px * var(--app-font-scale, 1)), 92vw)" align-center destroy-on-close>
+      <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
         <el-form-item label="用户名" prop="username">
           <el-input :disabled="data.form.id" v-model="data.form.username" autocomplete="off" placeholder="请输入用户名" clearable/>
         </el-form-item>

@@ -427,7 +427,7 @@
     <el-dialog
         v-model="feedbackDialogVisible"
         title="提交反馈 · 客户支持与申诉"
-        width="400px"
+        width="min(calc(420px * var(--app-font-scale, 1)), 92vw)"
         destroy-on-close
     >
       <div class="feedback-dialog-body">

@@ -61,8 +61,8 @@
         />
       </div>
     </el-card>
-    <el-dialog v-model="data.formVisible" title="公告信息" width="40vw" :close-on-click-modal="false" destroy-on-close>
-      <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 50px 0 20px;" label-position="right" label-width="auto">
+    <el-dialog v-model="data.formVisible" title="公告信息" width="min(calc(560px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
+      <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
         <el-form-item label="公告标题" prop="title">
           <el-input v-model="data.form.title" autocomplete="off"/>
         </el-form-item>

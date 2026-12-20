@@ -3,7 +3,7 @@
       :model-value="modelValue"
       @update:model-value="$emit('update:modelValue', $event)"
       :title="activeTab === 'agreement' ? '《星界 (Star Realm) 用户服务协议》' : '《星界 (Star Realm) 隐私保护政策》'"
-      width="680px"
+      width="min(calc(680px * var(--app-font-scale, 1)), 92vw)"
       top="6vh"
       class="legal-doc-dialog"
       destroy-on-close

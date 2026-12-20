@@ -357,7 +357,7 @@
     </div>
 
     <!-- 账单编辑与新建弹窗 -->
-    <el-dialog v-model="data.formVisible" title="账单信息" width="40vw" :close-on-click-modal="false" destroy-on-close>
+    <el-dialog v-model="data.formVisible" title="账单信息" width="min(calc(560px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
       <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 50px 0 20px;" label-position="right" label-width="auto">
         <el-form-item label="账单类型" prop="type">
           <el-select style="width: 100%;" v-model="data.form.type" @change="getCategoryList">

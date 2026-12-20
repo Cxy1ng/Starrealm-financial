@@ -143,8 +143,8 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="data.formVisible" title="用户信息" width="40vw" :close-on-click-modal="false" destroy-on-close>
-      <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 50px 0 20px;" label-position="right" label-width="auto">
+    <el-dialog v-model="data.formVisible" title="用户信息" width="min(calc(560px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
+      <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
         <el-form-item label="用户名" prop="username">
           <el-input :disabled="data.form.id" v-model="data.form.username" autocomplete="off" placeholder="请输入用户名" clearable/>
         </el-form-item>
@@ -204,7 +204,7 @@
     </el-dialog>
 
     <!-- 账号封禁弹窗：仅针对存钱日记、存钱计划、个人简介等社区内容违规 -->
-    <el-dialog v-model="data.banVisible" title="封禁违规账号（存钱日记 / 存钱计划 / 个人简介违规）" width="500px" :close-on-click-modal="false" destroy-on-close>
+    <el-dialog v-model="data.banVisible" title="封禁违规账号（存钱日记 / 存钱计划 / 个人简介违规）" width="min(calc(500px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" destroy-on-close>
       <el-form :model="data.banForm" label-position="top" style="padding: 4px 10px 0;">
         <el-alert
             title="注意：全账号封禁仅适用于「存钱日记」、「存钱计划」或「个人简介」出现违规违禁内容。封禁后该用户将被强制下线且无法登录。若仅需限制 AI 对话功能，请使用【AI审核】。"
@@ -253,7 +253,7 @@
     <el-dialog
         v-model="data.aiAuditVisible"
         :title="`AI 安全审计与阶梯封禁管理 — ${data.aiAuditRow.username || ''}`"
-        width="720px"
+        width="min(calc(720px * var(--app-font-scale, 1)), 94vw)"
         :close-on-click-modal="false"
         destroy-on-close
     >

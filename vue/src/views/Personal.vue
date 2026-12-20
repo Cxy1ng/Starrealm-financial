@@ -411,7 +411,7 @@
     <el-dialog
         v-model="data.formVisible"
         title="编辑个人档案资料"
-        width="520px"
+        width="min(calc(520px * var(--app-font-scale, 1)), 92vw)"
         :close-on-click-modal="false"
         destroy-on-close
     >
@@ -489,7 +489,7 @@
     <el-dialog
         v-model="pwdDialogVisible"
         title="修改账户登录密码"
-        width="460px"
+        width="min(calc(460px * var(--app-font-scale, 1)), 92vw)"
         :close-on-click-modal="false"
         destroy-on-close
     >
@@ -545,7 +545,7 @@
     <el-dialog
         v-model="deleteAccountDialogVisible"
         title="安全确认 · 注销账户"
-        width="440px"
+        width="min(calc(440px * var(--app-font-scale, 1)), 92vw)"
         align-center
         destroy-on-close
     >
