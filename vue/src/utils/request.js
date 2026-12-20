@@ -2,10 +2,10 @@ import axios from 'axios'
 import router from "@/router/index.js";
 import {ElMessage} from "element-plus";
 import { getStoredLoginUser, clearLoginSession } from "@/utils/auth.js";
+import { API_BASE_URL } from "@/utils/apiBase.js";
 
 export const request = axios.create({
-    // baseURL: process.env.VUE_APP_URL,
-    baseURL: 'http://127.0.0.1:8080',
+    baseURL: API_BASE_URL,
     timeout: 30000,
     withCredentials: true
 })

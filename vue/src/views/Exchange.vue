@@ -276,6 +276,7 @@ import {
 import { ArrowDown as AiArrowDownIcon, Check as AiCheckIcon } from '@element-plus/icons-vue'
 import MarkdownIt from 'markdown-it'
 import request from '@/utils/request.js'
+import { buildApiUrl } from '@/utils/apiBase.js'
 import LegalAgreementDialog from '@/components/LegalAgreementDialog.vue'
 import AiModelLogo from '@/components/AiModelLogo.vue'
 import { inspectUserPromptLocally } from '@/utils/aiGuardrail.js'
@@ -656,7 +657,7 @@ const sendMessage = async () => {
   ]
 
   try {
-    const response = await fetch('http://127.0.0.1:8080/deepseek/chat/stream', {
+    const response = await fetch(buildApiUrl('/deepseek/chat/stream'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

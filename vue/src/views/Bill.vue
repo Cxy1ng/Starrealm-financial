@@ -655,6 +655,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from "v
 import { Delete, Edit, Search, Refresh, Plus, Download, Upload, ArrowDown, CircleClose } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { request } from "@/utils/request.js";
+import { buildApiUrl } from "@/utils/apiBase.js";
 import dayjs from "dayjs";
 import BillImportModal from "@/components/BillImportModal.vue";
 import { getStoredLoginUser } from "@/utils/auth.js";
@@ -1298,7 +1299,7 @@ const exportData = () => {
   if (data.user.token) {
     searchParams.set('token', data.user.token);
   }
-  window.open(`http://localhost:8080/bills/export?${searchParams.toString()}`);
+  window.open(buildApiUrl(`/bills/export?${searchParams.toString()}`));
 };
 
 const dateShortcuts = buildBillRangeShortcuts();
