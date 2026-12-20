@@ -428,6 +428,7 @@
         v-model="feedbackDialogVisible"
         title="提交反馈 · 客户支持与申诉"
         width="min(calc(420px * var(--app-font-scale, 1)), 92vw)"
+        append-to-body
         destroy-on-close
     >
       <div class="feedback-dialog-body">
@@ -461,6 +462,7 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick, m
 import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'
 import request from '@/utils/request'
+import { buildApiUrl } from '@/utils/apiBase.js'
 import { ElMessage } from 'element-plus'
 import {
   Refresh,
@@ -840,14 +842,17 @@ const buildPieOption = (titleText, subText, dark, list, palette) => {
   },
   legend: {
     orient: 'horizontal',
-    bottom: 0,
-    textStyle: { color: dark ? '#cbd5e1' : '#475569', fontSize: Math.round(12 * scale) }
+    bottom: 2,
+    itemWidth: 10,
+    itemHeight: 8,
+    itemGap: 6,
+    textStyle: { color: dark ? '#cbd5e1' : '#475569', fontSize: Math.round(11 * scale) }
   },
   series: [
     {
       type: 'pie',
-      radius: ['42%', '70%'],
-      center: ['50%', '48%'],
+      radius: list.length > 4 ? ['34%', '54%'] : ['38%', '62%'],
+      center: ['50%', list.length > 4 ? '43%' : '47%'],
       avoidLabelOverlap: false,
       showEmptyCircle: true,
       emptyCircleStyle: {
@@ -1577,7 +1582,7 @@ const analyze = async () => {
   }
 
   try {
-    const response = await fetch('http://127.0.0.1:8080/deepseek/chat/stream', {
+    const response = await fetch(buildApiUrl('/deepseek/chat/stream'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1670,11 +1675,26 @@ const analyze = async () => {
   }
 }
 
+let chartResizeObserver = null
+let chartResizeRaf = null
+
 const handleResize = () => {
-  if (inlinePie1Ref.value) echarts.getInstanceByDom(inlinePie1Ref.value)?.resize()
-  if (inlinePie2Ref.value) echarts.getInstanceByDom(inlinePie2Ref.value)?.resize()
-  if (modalPie1Ref.value) echarts.getInstanceByDom(modalPie1Ref.value)?.resize()
-  if (modalPie2Ref.value) echarts.getInstanceByDom(modalPie2Ref.value)?.resize()
+  if (chartResizeRaf) cancelAnimationFrame(chartResizeRaf)
+  chartResizeRaf = requestAnimationFrame(() => {
+    if (inlinePie1Ref.value) echarts.getInstanceByDom(inlinePie1Ref.value)?.resize()
+    if (inlinePie2Ref.value) echarts.getInstanceByDom(inlinePie2Ref.value)?.resize()
+    if (modalPie1Ref.value) echarts.getInstanceByDom(modalPie1Ref.value)?.resize()
+    if (modalPie2Ref.value) echarts.getInstanceByDom(modalPie2Ref.value)?.resize()
+  })
+}
+
+const bindChartResizeObserver = () => {
+  if (typeof ResizeObserver === 'undefined') return
+  chartResizeObserver?.disconnect()
+  chartResizeObserver = new ResizeObserver(() => handleResize())
+  ;[chatViewportRef.value, inlinePie1Ref.value, inlinePie2Ref.value, modalPie1Ref.value, modalPie2Ref.value]
+    .filter(Boolean)
+    .forEach((el) => chartResizeObserver.observe(el))
 }
 
 watch(isDark, () => {
@@ -1685,6 +1705,13 @@ watch(isDark, () => {
     if (showChartOverlay.value) {
       renderChartsOnPair(modalPie1Ref.value, modalPie2Ref.value)
     }
+  })
+})
+
+watch([hasStartedChat, showChartOverlay], () => {
+  nextTick(() => {
+    bindChartResizeObserver()
+    handleResize()
   })
 })
 
@@ -1702,6 +1729,7 @@ onMounted(async () => {
   await syncPublicModelMappings()
   checkConnectivity()
   fetchBillCountsAndRender()
+  bindChartResizeObserver()
   window.addEventListener('resize', handleResize)
   window.addEventListener('font-size-change', handleFontSizeChangeForCharts)
   window.addEventListener('ai-config-change', handleAiConfigChange)
@@ -1715,6 +1743,12 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   persistActiveSessionState(true, true)
+  chartResizeObserver?.disconnect()
+  chartResizeObserver = null
+  if (chartResizeRaf) cancelAnimationFrame(chartResizeRaf)
+  ;[inlinePie1Ref.value, inlinePie2Ref.value, modalPie1Ref.value, modalPie2Ref.value]
+    .filter(Boolean)
+    .forEach((el) => echarts.getInstanceByDom(el)?.dispose())
   window.removeEventListener('resize', handleResize)
   window.removeEventListener('font-size-change', handleFontSizeChangeForCharts)
   window.removeEventListener('ai-config-change', handleAiConfigChange)

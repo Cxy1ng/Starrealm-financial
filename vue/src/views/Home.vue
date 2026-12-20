@@ -132,6 +132,38 @@
       </el-col>
     </el-row>
 
+    <!-- 管理员平台快捷工作台入口 -->
+    <div class="stagger-2 admin-quick-grid" v-else-if="data.user.perm >= 10">
+      <div class="admin-quick-card" @click="router.push('/main/bill')">
+        <div class="quick-icon-box primary"><el-icon><Tickets /></el-icon></div>
+        <div class="quick-meta">
+          <div class="quick-title">账单审核</div>
+          <div class="quick-desc">查看用户流水、代导入或删除记录</div>
+        </div>
+      </div>
+      <div class="admin-quick-card" @click="router.push('/main/plan')">
+        <div class="quick-icon-box success"><el-icon><Memo /></el-icon></div>
+        <div class="quick-meta">
+          <div class="quick-title">计划与日记审核</div>
+          <div class="quick-desc">核查存钱目标或转入小黑屋</div>
+        </div>
+      </div>
+      <div class="admin-quick-card" @click="router.push('/main/black-room')">
+        <div class="quick-icon-box warning"><el-icon><Lock /></el-icon></div>
+        <div class="quick-meta">
+          <div class="quick-title">小黑屋</div>
+          <div class="quick-desc">管理待整改隐藏计划与理财日记</div>
+        </div>
+      </div>
+      <div class="admin-quick-card" @click="router.push('/main/exile-logs')">
+        <div class="quick-icon-box info"><el-icon><Clock /></el-icon></div>
+        <div class="quick-meta">
+          <div class="quick-title">陶片放逐</div>
+          <div class="quick-desc">查阅审计台账{{ data.user.perm === 15 ? '与冷静期回滚' : '' }}</div>
+        </div>
+      </div>
+    </div>
+
     <!-- 系统公告时间轴 -->
     <el-card class="stagger-4" shadow="never">
       <template #header>
@@ -142,7 +174,7 @@
           <el-tag size="small" effect="plain">System Announcements</el-tag>
         </div>
       </template>
-      <el-timeline style="max-width: 720px; padding-left: 8px">
+      <el-timeline v-if="data.noticeData.length" style="max-width: 720px; padding-left: 8px">
         <el-timeline-item
             v-for="item in data.noticeData"
             :key="item.id"
@@ -157,6 +189,7 @@
           </div>
         </el-timeline-item>
       </el-timeline>
+      <el-empty v-else description="暂无平台系统公告" :image-size="72" />
     </el-card>
 
     <!-- 初始密码修改弹窗（禁止遮罩点击关闭、禁止ESC关闭） -->
@@ -168,6 +201,7 @@
         :close-on-press-escape="false"
         :show-close="false"
         align-center
+        append-to-body
         destroy-on-close
     >
       <div style="margin-bottom: 14px;">
@@ -231,7 +265,7 @@ import { request } from "@/utils/request.js";
 import { reactive, ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { Plus, MagicStick, Bell, Wallet, TrendCharts, Histogram } from "@element-plus/icons-vue";
+import { Plus, MagicStick, Bell, Wallet, TrendCharts, Histogram, Tickets, Memo, Lock, Clock } from "@element-plus/icons-vue";
 import { useDark, useTransition } from '@vueuse/core';
 import * as echarts from "echarts";
 import { getStoredLoginUser, updateStoredLoginUser } from "@/utils/auth.js";
@@ -501,6 +535,29 @@ const loadPie = () => {
   });
 };
 
+let chartResizeObserver = null;
+let chartResizeRaf = null;
+
+const resizeHomeCharts = () => {
+  if (chartResizeRaf) cancelAnimationFrame(chartResizeRaf);
+  chartResizeRaf = requestAnimationFrame(() => {
+    const dom1 = document.getElementById('pie1');
+    const dom2 = document.getElementById('pie2');
+    if (dom1) echarts.getInstanceByDom(dom1)?.resize();
+    if (dom2) echarts.getInstanceByDom(dom2)?.resize();
+  });
+};
+
+const bindHomeChartObserver = () => {
+  if (typeof ResizeObserver === 'undefined') return;
+  chartResizeObserver?.disconnect();
+  chartResizeObserver = new ResizeObserver(() => resizeHomeCharts());
+  const dom1 = document.getElementById('pie1');
+  const dom2 = document.getElementById('pie2');
+  if (dom1) chartResizeObserver.observe(dom1);
+  if (dom2) chartResizeObserver.observe(dom2);
+};
+
 const handleFontSizeChangeForCharts = () => {
   if (data.user.role === 'USER') {
     loadPie();
@@ -510,11 +567,21 @@ const handleFontSizeChangeForCharts = () => {
 onMounted(() => {
   if (data.user.role === 'USER') {
     loadPie();
+    bindHomeChartObserver();
   }
+  window.addEventListener('resize', resizeHomeCharts);
   window.addEventListener('font-size-change', handleFontSizeChangeForCharts);
 });
 
 onBeforeUnmount(() => {
+  chartResizeObserver?.disconnect();
+  chartResizeObserver = null;
+  if (chartResizeRaf) cancelAnimationFrame(chartResizeRaf);
+  const dom1 = document.getElementById('pie1');
+  const dom2 = document.getElementById('pie2');
+  if (dom1) echarts.getInstanceByDom(dom1)?.dispose();
+  if (dom2) echarts.getInstanceByDom(dom2)?.dispose();
+  window.removeEventListener('resize', resizeHomeCharts);
   window.removeEventListener('font-size-change', handleFontSizeChangeForCharts);
 });
 
@@ -718,5 +785,78 @@ watch(isDark, () => {
   font-size: 12px;
   color: var(--el-text-color-secondary);
   text-align: right;
+}
+
+.admin-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  margin-bottom: 16px;
+}
+
+@media (min-width: 1680px) {
+  .admin-quick-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-quick-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-quick-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 16px;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid var(--el-border-color-light);
+  background: var(--el-bg-color-overlay);
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.admin-quick-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--theme-rgb), 0.45);
+  box-shadow: 0 8px 20px -6px rgba(var(--theme-rgb), 0.18);
+}
+
+.quick-icon-box {
+  width: calc(40px * var(--app-font-scale, 1));
+  height: calc(40px * var(--app-font-scale, 1));
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: calc(18px * var(--app-font-scale, 1));
+}
+
+.quick-icon-box.primary { background: rgba(var(--theme-rgb), 0.12); color: var(--el-color-primary); }
+.quick-icon-box.success { background: rgba(16, 185, 129, 0.12); color: #10b981; }
+.quick-icon-box.warning { background: rgba(245, 158, 11, 0.12); color: #f59e0b; }
+.quick-icon-box.info { background: rgba(99, 102, 241, 0.12); color: #6366f1; }
+
+.quick-meta {
+  min-width: 0;
+}
+
+.quick-title {
+  font-size: calc(14.5px * var(--app-font-scale, 1));
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+  white-space: nowrap;
+}
+
+.quick-desc {
+  margin-top: 3px;
+  font-size: calc(12px * var(--app-font-scale, 1));
+  line-height: 1.45;
+  color: var(--el-text-color-secondary);
 }
 </style>
