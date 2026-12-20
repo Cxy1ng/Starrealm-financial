@@ -15,8 +15,9 @@ import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.util.*;
 
 @Service
 public class AdminService {
@@ -26,6 +27,12 @@ public class AdminService {
 
     @Resource
     private SiteConfigService siteConfigService;
+
+    @Resource
+    private AuditLogService auditLogService;
+
+    @Resource
+    private NotificationService notificationService;
 
     private void fillAdminBanStatus(Admin a) {
         if (a == null || a.getId() == null) return;
@@ -145,26 +152,56 @@ public class AdminService {
     }
 
     public void deleteById(Integer id) {
+        deleteById(id, null);
+    }
+
+    /**
+     * 仅超级管理员可删除普通管理员账号（软删除 30 天冷静期保护，必填理由）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteById(Integer id, String reason) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
-        if (role.equals(PermEnum.SUPER_ADMIN)) {
-            adminMapper.deleteById(id);
-        } else if (role.equals(PermEnum.ADMIN)) {
-            Admin target = adminMapper.selectById(id);
-            if (target != null && target.getPerm() >= 15) {
-                throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
-            }
-            adminMapper.deleteById(id);
-        } else {
-            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
+        if (!PermEnum.SUPER_ADMIN.equals(role)) {
+            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "仅超级管理员可删除管理员账号");
+        }
+        if (StrUtil.isBlank(reason)) {
+            throw new CustomException(400, "删除管理员必须填写操作理由");
+        }
+        Admin target = adminMapper.selectById(id);
+        if (target == null) {
+            return;
+        }
+        if (target.getPerm() != null && target.getPerm() >= 15) {
+            throw new CustomException(400, "不可删除超级管理员账号");
+        }
+        String trimmedReason = reason.trim();
+        adminMapper.softDeleteById(id, currentUser.getUsername(), trimmedReason, new Date());
+        if (auditLogService != null) {
+            auditLogService.record(
+                    currentUser,
+                    "ADMIN",
+                    id,
+                    target.getUsername(),
+                    "ADMIN",
+                    "DELETE",
+                    id,
+                    null,
+                    "删除管理员账号：" + target.getUsername() + " (#" + id + ")",
+                    trimmedReason,
+                    null,
+                    null,
+                    true
+            );
         }
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void updateBanStatus(Admin req) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
         if (!PermEnum.SUPER_ADMIN.equals(role)) {
-            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
+            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "仅超级管理员可封禁或解封管理员账号");
         }
         if (req == null || req.getId() == null) {
             throw new CustomException(ResultCodeEnum.PARAM_LOST_ERROR);
@@ -176,26 +213,105 @@ public class AdminService {
         if (target.getPerm() != null && target.getPerm() >= 15) {
             throw new CustomException(400, "不可封禁超级管理员账号");
         }
-        String key = "admin_ban_" + req.getId();
         int banned = (req.getBanned() != null && req.getBanned() == 1) ? 1 : 0;
+        if (StrUtil.isBlank(req.getBanReason())) {
+            throw new CustomException(400, banned == 1 ? "封禁管理员必须填写操作理由" : "解封管理员必须填写操作理由");
+        }
+        String reason = req.getBanReason().trim();
+        String key = "admin_ban_" + req.getId();
+        String oldValue = siteConfigService.getPlainValue(key, "0");
+        String beforeSnap = cn.hutool.json.JSONUtil.createObj()
+                .set("siteConfigKey", key)
+                .set("oldValue", oldValue)
+                .toString();
+        String operator = currentUser.getUsername();
         if (banned == 1) {
-            siteConfigService.putSystemValue(key, "1", "管理员账号封禁状态", currentUser != null ? currentUser.getUsername() : "system");
+            siteConfigService.putSystemValue(key, "1", "管理员账号封禁状态", operator);
         } else {
-            siteConfigService.putSystemValue(key, "0", "管理员账号封禁状态", currentUser != null ? currentUser.getUsername() : "system");
+            siteConfigService.putSystemValue(key, "0", "管理员账号封禁状态", operator);
+        }
+        if (auditLogService != null) {
+            String action = banned == 1 ? "BAN" : "UNBAN";
+            auditLogService.record(
+                    currentUser,
+                    "ADMIN",
+                    target.getId(),
+                    target.getUsername(),
+                    "ADMIN",
+                    action,
+                    target.getId(),
+                    null,
+                    (banned == 1 ? "封禁管理员账号：" : "解封管理员账号：") + target.getUsername(),
+                    reason,
+                    beforeSnap,
+                    null,
+                    true
+            );
+        }
+        if (notificationService != null) {
+            notificationService.notifyAdmin(
+                    target.getId(),
+                    currentUser,
+                    "ADMIN",
+                    banned == 1 ? "BAN" : "UNBAN",
+                    target.getId(),
+                    banned == 1 ? "您的管理员账号已被封禁" : "您的管理员账号已解除封禁",
+                    banned == 1 ? "超级管理员已封禁您的后台管理员权限。" : "超级管理员已解除对您管理员账号的封禁。",
+                    reason
+            );
         }
     }
 
     public void deleteBatch(List<Integer> ids) {
+        deleteBatch(ids, null);
+    }
+
+    /**
+     * 仅超级管理员可批量软删除普通管理员账号
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteBatch(List<Integer> ids, String reason) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
-        if (role.equals(PermEnum.SUPER_ADMIN)) {
-            for (Integer id : ids) {
-                this.deleteById(id);
-            }
-        } else {
-            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
+        if (!PermEnum.SUPER_ADMIN.equals(role)) {
+            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "仅超级管理员可删除管理员账号");
         }
-
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        if (StrUtil.isBlank(reason)) {
+            throw new CustomException(400, "批量删除管理员必须填写操作理由");
+        }
+        String trimmedReason = reason.trim();
+        Date now = new Date();
+        List<Integer> deletedIds = new ArrayList<>();
+        for (Integer id : ids) {
+            if (id == null) continue;
+            Admin target = adminMapper.selectById(id);
+            if (target == null) continue;
+            if (target.getPerm() != null && target.getPerm() >= 15) {
+                throw new CustomException(400, "不可删除超级管理员账号");
+            }
+            adminMapper.softDeleteById(id, currentUser.getUsername(), trimmedReason, now);
+            deletedIds.add(id);
+        }
+        if (auditLogService != null && !deletedIds.isEmpty()) {
+            auditLogService.record(
+                    currentUser,
+                    "ADMIN",
+                    deletedIds.size() == 1 ? deletedIds.get(0) : null,
+                    null,
+                    "ADMIN",
+                    "BATCH_DELETE",
+                    deletedIds.size() == 1 ? deletedIds.get(0) : null,
+                    deletedIds,
+                    "批量删除管理员账号 " + deletedIds.size() + " 个",
+                    trimmedReason,
+                    null,
+                    null,
+                    true
+            );
+        }
     }
 
     public Admin login(Account account) {

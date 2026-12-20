@@ -25,11 +25,14 @@ import com.github.pagehelper.PageInfo;
 import jakarta.annotation.Resource;
 import org.apache.poi.util.StringUtil;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.util.*;
 
 @Service
 public class UserService {
+
+    public static final long DEREGISTER_COOLDOWN_MILLIS = 7L * 24 * 60 * 60 * 1000L;
 
     @Resource
     private UserMapper userMapper;
@@ -45,6 +48,12 @@ public class UserService {
 
     @Resource
     private PlanMapper planMapper;
+
+    @Resource
+    private AuditLogService auditLogService;
+
+    @Resource
+    private NotificationService notificationService;
 
     private static final long WINDOW_24H_MS = 24L * 60 * 60 * 1000;
     private static final int AUTO_BAN_THRESHOLD = 10;
@@ -298,6 +307,7 @@ public class UserService {
     /**
      * 管理员更新用户「账号封禁」状态（仅限存钱日记、存钱计划、个人简介等社区内容违规）
      */
+    @Transactional(rollbackFor = Exception.class)
     public void updateBanStatus(User req) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
@@ -307,13 +317,24 @@ public class UserService {
         if (req == null || req.getId() == null) {
             throw new CustomException(ResultCodeEnum.PARAM_LOST_ERROR);
         }
+        User target = userMapper.selectById(req.getId());
+        if (target == null) {
+            throw new CustomException(ResultCodeEnum.USER_NOT_EXIST_ERROR);
+        }
         int banned = (req.getBanned() != null && req.getBanned() == 1) || (req.getAccountBanned() != null && req.getAccountBanned() == 1) ? 1 : 0;
+        String reason = StrUtil.isNotBlank(req.getBanReason()) ? req.getBanReason().trim()
+                : (StrUtil.isNotBlank(req.getAccountBanReason()) ? req.getAccountBanReason().trim() : null);
+        if (StrUtil.isBlank(reason)) {
+            throw new CustomException(400, banned == 1 ? "封禁用户账号必须填写操作理由" : "解封用户账号必须填写操作理由");
+        }
         String key = "account_ban_" + req.getId();
         String operator = currentUser.getUsername();
+        String oldValue = siteConfigService.getPlainValue(key, "");
+        String beforeSnap = cn.hutool.json.JSONUtil.createObj()
+                .set("siteConfigKey", key)
+                .set("oldValue", oldValue)
+                .toString();
         if (banned == 1) {
-            String reason = StrUtil.isNotBlank(req.getBanReason()) ? req.getBanReason().trim()
-                    : (StrUtil.isNotBlank(req.getAccountBanReason()) ? req.getAccountBanReason().trim()
-                    : "存钱计划、理财日记或个人简介存在违规违禁内容，违反《星界用户服务协议》");
             cn.hutool.json.JSONObject obj = new cn.hutool.json.JSONObject();
             obj.set("banned", 1);
             obj.set("banReason", reason);
@@ -321,6 +342,36 @@ public class UserService {
             siteConfigService.putSystemValue(key, obj.toString(), "用户账号封禁状态(日记/计划/简介违规)", operator);
         } else {
             siteConfigService.putSystemValue(key, "", "用户账号封禁状态(日记/计划/简介违规)", operator);
+        }
+        if (auditLogService != null) {
+            String action = banned == 1 ? "BAN" : "UNBAN";
+            auditLogService.record(
+                    currentUser,
+                    "USER",
+                    target.getId(),
+                    target.getUsername(),
+                    "USER",
+                    action,
+                    target.getId(),
+                    null,
+                    (banned == 1 ? "封禁用户账号：" : "解封用户账号：") + target.getUsername(),
+                    reason,
+                    beforeSnap,
+                    null,
+                    true
+            );
+        }
+        if (notificationService != null) {
+            notificationService.notifyUser(
+                    target.getId(),
+                    currentUser,
+                    "USER",
+                    banned == 1 ? "BAN" : "UNBAN",
+                    target.getId(),
+                    banned == 1 ? "您的账号已被封禁" : "您的账号已解除封禁",
+                    banned == 1 ? "您的账号已被管理员限制登录使用。" : "您的账号封禁状态已解除，现可正常登录。",
+                    reason
+            );
         }
     }
 
@@ -337,6 +388,7 @@ public class UserService {
         if (userId == null) {
             throw new CustomException(ResultCodeEnum.PARAM_LOST_ERROR);
         }
+        User existingUser = userMapper.selectById(userId);
         String action = String.valueOf(payload.getOrDefault("action", "UNBAN")).toUpperCase();
         String reason = String.valueOf(payload.getOrDefault("reason", "")).trim();
         String operator = currentUser.getUsername();
@@ -350,6 +402,10 @@ public class UserService {
         if ("CLEAR_VIOLATIONS".equals(action)) {
             siteConfigService.putSystemValue("user_violations_" + userId, "[]", "用户24h内AI违规记录", operator);
             return;
+        }
+
+        if (StrUtil.isBlank(reason)) {
+            throw new CustomException(400, "执行 AI 权限审核操作（封禁/降级/解封）必须填写处理理由");
         }
 
         if ("UNBAN".equals(action)) {
@@ -382,6 +438,19 @@ public class UserService {
                 } catch (Exception ignored) {
                 }
             }
+            if (auditLogService != null) {
+                auditLogService.record(currentUser, "USER", userId,
+                        existingUser != null ? existingUser.getUsername() : null,
+                        "USER", "AI_UNBAN", userId, null,
+                        "解除用户 AI 对话封禁：" + (existingUser != null ? existingUser.getUsername() : "#" + userId),
+                        reason, null, null, false);
+            }
+            if (notificationService != null) {
+                notificationService.notifyUser(userId, currentUser, "USER", "AI_UNBAN", userId,
+                        "您的 AI 对话权限已解除限制",
+                        "管理员已审核解除您的 AI 对话封禁，现可继续使用智能账单分析功能。",
+                        reason);
+            }
             return;
         }
 
@@ -390,13 +459,21 @@ public class UserService {
                     ? Integer.parseInt(String.valueOf(payload.get("targetLevel")))
                     : Math.max(1, currentLevel - 1);
             targetLevel = Math.max(1, Math.min(4, targetLevel));
-            String finalReason = StrUtil.isNotBlank(reason)
-                    ? reason
-                    : ("DOWNGRADE".equals(action)
-                        ? "管理员审核降级为第 " + targetLevel + " 档处分（" + getDurationLabelByLevel(targetLevel) + "）：" + (StrUtil.isNotBlank(target.getAiBanReason()) ? target.getAiBanReason() : "违反 AI 安全规范")
-                        : "违反《星界用户服务协议》第 4.2 条（恶意提示词破甲或违规提问），处以第 " + targetLevel + " 档 AI 对话封禁（" + getDurationLabelByLevel(targetLevel) + "）");
-            applyAiBanByLevel(userId, targetLevel, targetLevel, finalReason, operator);
+            applyAiBanByLevel(userId, targetLevel, targetLevel, reason, operator);
             siteConfigService.putSystemValue("user_ban_" + userId, "", "旧版AI封禁清理", operator);
+            if (auditLogService != null) {
+                auditLogService.record(currentUser, "USER", userId,
+                        existingUser != null ? existingUser.getUsername() : null,
+                        "USER", "AI_" + action, userId, null,
+                        ("DOWNGRADE".equals(action) ? "降级用户 AI 封禁至第 " : "调整用户 AI 封禁为第 ") + targetLevel + " 档（" + getDurationLabelByLevel(targetLevel) + "）",
+                        reason, null, null, false);
+            }
+            if (notificationService != null) {
+                notificationService.notifyUser(userId, currentUser, "USER", "AI_" + action, userId,
+                        "DOWNGRADE".equals(action) ? "您的 AI 对话封禁档位已降级调整" : "您的 AI 对话权限已被限制",
+                        "处分档位：第 " + targetLevel + " 档（" + getDurationLabelByLevel(targetLevel) + "）。",
+                        reason);
+            }
         }
     }
 
@@ -484,21 +561,51 @@ public class UserService {
     }
 
     public void deleteById(Integer id) {
+        deleteById(id, null);
+    }
+
+    /**
+     * 软删除用户账号（30天冷静期内保留文件与业务数据，可由超管无损回滚；管理员删除必填理由）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteById(Integer id, String reason) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
-        if (role.equals(PermEnum.ADMIN) || role.equals(PermEnum.SUPER_ADMIN)) {
-            User dbUser = userMapper.selectById(id);
-            if (dbUser != null) {
-                cleanupUserFilesAndData(dbUser);
-            }
-        } else {
+        if (!role.equals(PermEnum.ADMIN) && !role.equals(PermEnum.SUPER_ADMIN)) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
+        }
+        if (StrUtil.isBlank(reason)) {
+            throw new CustomException(400, "删除用户必须填写操作理由");
+        }
+        User dbUser = userMapper.selectById(id);
+        if (dbUser == null) {
+            return;
+        }
+        String trimmedReason = reason.trim();
+        userMapper.softDeleteById(id, currentUser.getUsername(), trimmedReason, new Date());
+        if (auditLogService != null) {
+            auditLogService.record(
+                    currentUser,
+                    "USER",
+                    id,
+                    dbUser.getUsername(),
+                    "USER",
+                    "DELETE",
+                    id,
+                    null,
+                    "删除用户账号：" + dbUser.getUsername() + " (#" + id + ")",
+                    trimmedReason,
+                    null,
+                    null,
+                    true
+            );
         }
     }
 
     /**
-     * 用户自主注销账户（验证密码通过后，执行不可逆物理删除并清理全部关联文件与业务数据）
+     * 用户自主注销账户（开启 7 天冷静期，不立即删除数据；冷静期内重新登录自动取消，到期由定时任务清理）
      */
+    @Transactional(rollbackFor = Exception.class)
     public void deregister(String pwd) {
         Account currentUser = TokenUtils.getCurrentUser();
         if (currentUser == null || currentUser.getId() == null) {
@@ -509,9 +616,39 @@ public class UserService {
             throw new CustomException(ResultCodeEnum.USER_NOT_EXIST_ERROR);
         }
         if (!pwd.equals(dbUser.getPwd())) {
-            throw new CustomException(400, "密码校验失败，无法注销账户");
+            throw new CustomException(400, "密码校验失败，无法提交注销申请");
         }
-        cleanupUserFilesAndData(dbUser);
+        Date deadline = new Date(System.currentTimeMillis() + DEREGISTER_COOLDOWN_MILLIS);
+        userMapper.updateDeregisterDeadline(dbUser.getId(), deadline);
+        if (auditLogService != null) {
+            auditLogService.record(
+                    currentUser,
+                    "USER",
+                    dbUser.getId(),
+                    dbUser.getUsername(),
+                    "USER",
+                    "DEREGISTER_REQUEST",
+                    dbUser.getId(),
+                    null,
+                    "申请注销账号：" + dbUser.getUsername() + "（7天冷静期至 " + DateUtil.formatDateTime(deadline) + "）",
+                    "用户自主申请注销",
+                    null,
+                    null,
+                    false
+            );
+        }
+        if (notificationService != null) {
+            notificationService.notifyUser(
+                    dbUser.getId(),
+                    currentUser,
+                    "USER",
+                    "DEREGISTER_REQUEST",
+                    dbUser.getId(),
+                    "账号已进入 7 天注销冷静期",
+                    "您的账号将于 " + DateUtil.formatDateTime(deadline) + " 后永久注销。如在此期间重新登录，将自动取消注销并恢复使用。",
+                    "用户自主申请注销"
+            );
+        }
     }
 
     /**
@@ -596,14 +733,52 @@ public class UserService {
     }
 
     public void deleteBatch(List<Integer> ids) {
+        deleteBatch(ids, null);
+    }
+
+    /**
+     * 批量软删除用户账号（30天冷静期保护，必填理由）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteBatch(List<Integer> ids, String reason) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
-        if (role.equals(PermEnum.ADMIN) || role.equals(PermEnum.SUPER_ADMIN)) {
-            for (Integer id : ids) {
-                this.deleteById(id);
-            }
-        } else {
+        if (!role.equals(PermEnum.ADMIN) && !role.equals(PermEnum.SUPER_ADMIN)) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
+        }
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        if (StrUtil.isBlank(reason)) {
+            throw new CustomException(400, "批量删除用户必须填写操作理由");
+        }
+        String trimmedReason = reason.trim();
+        Date now = new Date();
+        List<Integer> deletedIds = new ArrayList<>();
+        for (Integer id : ids) {
+            if (id == null) continue;
+            User dbUser = userMapper.selectById(id);
+            if (dbUser != null) {
+                userMapper.softDeleteById(id, currentUser.getUsername(), trimmedReason, now);
+                deletedIds.add(id);
+            }
+        }
+        if (auditLogService != null && !deletedIds.isEmpty()) {
+            auditLogService.record(
+                    currentUser,
+                    "USER",
+                    deletedIds.size() == 1 ? deletedIds.get(0) : null,
+                    null,
+                    "USER",
+                    "BATCH_DELETE",
+                    deletedIds.size() == 1 ? deletedIds.get(0) : null,
+                    deletedIds,
+                    "批量删除用户账号 " + deletedIds.size() + " 个",
+                    trimmedReason,
+                    null,
+                    null,
+                    true
+            );
         }
     }
 
@@ -621,6 +796,40 @@ public class UserService {
                     ? dbUser.getAccountBanReason()
                     : "您的账号因存钱计划、理财日记或个人简介内容违规已被封禁";
             throw new CustomException(ResultCodeEnum.USER_BANNED_ERROR.code, "账号已被封禁：" + reason);
+        }
+        if (dbUser.getDeregisterDeadline() != null) {
+            userMapper.updateDeregisterDeadline(dbUser.getId(), null);
+            dbUser.setDeregisterDeadline(null);
+            dbUser.setDeregisterCancelled(true);
+            if (auditLogService != null) {
+                auditLogService.record(
+                        dbUser,
+                        "USER",
+                        dbUser.getId(),
+                        dbUser.getUsername(),
+                        "USER",
+                        "DEREGISTER_CANCEL",
+                        dbUser.getId(),
+                        null,
+                        "用户在 7 天冷静期内重新登录，自动取消注销：" + dbUser.getUsername(),
+                        "冷静期内重新登录自动撤销注销",
+                        null,
+                        null,
+                        false
+                );
+            }
+            if (notificationService != null) {
+                notificationService.notifyUser(
+                        dbUser.getId(),
+                        null,
+                        "USER",
+                        "DEREGISTER_CANCEL",
+                        dbUser.getId(),
+                        "已自动取消账号注销申请",
+                        "检测到您在 7 天注销冷静期内重新登录，系统已为您自动取消注销并恢复账号正常状态。",
+                        "冷静期内重新登录"
+                );
+            }
         }
         if (StrUtil.isBlank(dbUser.getRole())) {
             dbUser.setRole(String.valueOf(PermEnum.getRoleByPerm(dbUser.getPerm())));

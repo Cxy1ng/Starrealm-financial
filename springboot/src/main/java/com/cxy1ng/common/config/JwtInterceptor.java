@@ -68,6 +68,9 @@ public class JwtInterceptor implements HandlerInterceptor {
                     account = adm;
                 } else if (role.equals(PermEnum.USER)) {
                     com.cxy1ng.entity.User u = userService.selectById(Integer.valueOf(userId));
+                    if (u != null && u.getDeregisterDeadline() != null) {
+                        throw new CustomException(401, "账号处于注销冷静期内，当前登录凭证已失效，如需取消注销请重新登录");
+                    }
                     if (u != null && Integer.valueOf(1).equals(u.getAccountBanned())) {
                         String reason = cn.hutool.core.util.StrUtil.isNotBlank(u.getAccountBanReason())
                                 ? u.getAccountBanReason()

@@ -20,6 +20,11 @@ public class BillImportConfirmDTO implements Serializable {
     private Integer userId;
 
     /**
+     * 管理员代用户导入时明确指定的目标普通用户 ID
+     */
+    private Integer targetUserId;
+
+    /**
      * 流水来源渠道（WECHAT、ALIPAY、BANK、PAYPAL 等）
      */
     private String channel;
@@ -57,6 +62,14 @@ public class BillImportConfirmDTO implements Serializable {
 
     public void setUserId(Integer userId) {
         this.userId = userId;
+    }
+
+    public Integer getTargetUserId() {
+        return targetUserId;
+    }
+
+    public void setTargetUserId(Integer targetUserId) {
+        this.targetUserId = targetUserId;
     }
 
     public String getChannel() {

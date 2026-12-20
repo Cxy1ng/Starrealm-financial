@@ -12,6 +12,7 @@ import com.cxy1ng.dto.bill.BillImportConfirmDTO;
 import com.cxy1ng.dto.bill.BillImportPrecheckVO;
 import com.cxy1ng.entity.Account;
 import com.cxy1ng.entity.Bill;
+import com.cxy1ng.service.AuditLogService;
 import com.cxy1ng.service.BillImportService;
 import com.cxy1ng.service.BillService;
 import com.cxy1ng.utils.TokenUtils;
@@ -43,6 +44,9 @@ public class BillController {
     @Resource
     private BillImportService billImportService;
 
+    @Resource
+    private AuditLogService auditLogService;
+
     @PostMapping({"", "/insert"})
     public Result insert(@RequestBody Bill bill) {
         billService.insert(bill);
@@ -50,14 +54,37 @@ public class BillController {
     }
 
     @DeleteMapping({"/{id}", "/delete/{id}"})
-    public Result delete(@PathVariable Integer id) {
-        billService.deleteById(id);
+    public Result delete(@PathVariable Integer id,
+                         @RequestParam(value = "reason", required = false) String reason,
+                         @RequestBody(required = false) Map<String, Object> body) {
+        String finalReason = StrUtil.isNotBlank(reason)
+                ? reason
+                : (body != null && body.get("reason") != null ? String.valueOf(body.get("reason")) : null);
+        billService.deleteById(id, finalReason);
         return Result.success();
     }
 
     @DeleteMapping({"", "/batch", "/delete/batch"})
-    public Result deleteBatch(@RequestBody List<Integer> ids) {
-        billService.deleteBatch(ids);
+    public Result deleteBatch(@RequestParam(value = "reason", required = false) String queryReason,
+                              @RequestBody Object body) {
+        List<Integer> ids = new ArrayList<>();
+        String finalReason = queryReason;
+        if (body instanceof List<?> rawList) {
+            for (Object item : rawList) {
+                if (item != null) ids.add(Integer.valueOf(String.valueOf(item)));
+            }
+        } else if (body instanceof Map<?, ?> map) {
+            Object rawIds = map.get("ids");
+            if (rawIds instanceof List<?> idList) {
+                for (Object item : idList) {
+                    if (item != null) ids.add(Integer.valueOf(String.valueOf(item)));
+                }
+            }
+            if (StrUtil.isBlank(finalReason) && map.get("reason") != null) {
+                finalReason = String.valueOf(map.get("reason"));
+            }
+        }
+        billService.deleteBatch(ids, finalReason);
         return Result.success();
     }
 
@@ -146,6 +173,23 @@ public class BillController {
             bill.setIdsArr(ids.split(","));
         }
         List<Bill> billList = billService.selectAll(bill);
+        if (!PermEnum.USER.equals(role) && auditLogService != null) {
+            auditLogService.record(
+                    currentUser,
+                    "USER",
+                    bill.getUserId(),
+                    bill.getUserName(),
+                    "BILL",
+                    "EXPORT",
+                    null,
+                    null,
+                    "导出账单数据 " + billList.size() + " 笔",
+                    null,
+                    null,
+                    null,
+                    false
+            );
+        }
         ExcelWriter excelWriter = ExcelUtil.getWriter(true);
         List<Map<String, Object>> exportRows = buildExportRows(billList);
         if (exportRows.isEmpty()) {
@@ -178,11 +222,30 @@ public class BillController {
     }
 
     /**
+     * 解析当前操作人应绑定的目标账单归属用户 ID（管理员必须显式指定有效普通用户，禁止误写入管理员自身 ID）
+     */
+    private Integer resolveImportTargetUserId(Account currentUser, Integer requestedTargetUserId) {
+        if (currentUser == null || currentUser.getId() == null) {
+            return null;
+        }
+        PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
+        if (PermEnum.USER.equals(role)) {
+            return currentUser.getId();
+        }
+        if (requestedTargetUserId == null) {
+            throw new com.cxy1ng.exception.CustomException(400, "管理员代导入账单必须指定归属的普通用户");
+        }
+        billService.requireValidTargetUser(requestedTargetUserId);
+        return requestedTargetUserId;
+    }
+
+    /**
      * 账单导入第一阶段：预检解析（不落库，返回多维指标与智能分类待确认条目）
      */
     @PostMapping({"/import/precheck", "/precheck"})
     public Result precheck(@RequestParam("file") MultipartFile file,
-                           @RequestParam(value = "channel", required = false) String channel) {
+                           @RequestParam(value = "channel", required = false) String channel,
+                           @RequestParam(value = "targetUserId", required = false) Integer targetUserId) {
         if (file == null || file.isEmpty()) {
             return Result.error(400, "请选择要导入的账单文件");
         }
@@ -191,7 +254,8 @@ public class BillController {
         if (userId == null) {
             return Result.error(401, "登录状态已失效，请重新登录");
         }
-        BillImportPrecheckVO precheckVO = billImportService.precheck(file, channel, userId);
+        Integer effectiveUserId = resolveImportTargetUserId(currentUser, targetUserId);
+        BillImportPrecheckVO precheckVO = billImportService.precheck(file, channel, effectiveUserId);
         return Result.success(precheckVO);
     }
 
@@ -208,13 +272,17 @@ public class BillController {
         if (userId == null) {
             return Result.error(401, "登录状态已失效，请重新登录");
         }
-        confirmDTO.setUserId(userId);
+        Integer requestedTarget = confirmDTO.getTargetUserId() != null ? confirmDTO.getTargetUserId() : confirmDTO.getUserId();
+        Integer effectiveUserId = resolveImportTargetUserId(currentUser, requestedTarget);
+        confirmDTO.setUserId(effectiveUserId);
+        confirmDTO.setTargetUserId(effectiveUserId);
         int count = billImportService.confirm(confirmDTO);
         return Result.success(count);
     }
 
     @PostMapping("/import")
-    public Result importData(MultipartFile file) throws Exception {
+    public Result importData(MultipartFile file,
+                             @RequestParam(value = "targetUserId", required = false) Integer targetUserId) throws Exception {
         if (file == null || file.isEmpty()) {
             return Result.error(400, "请选择要导入的账单文件");
         }
@@ -223,6 +291,7 @@ public class BillController {
         if (userId == null) {
             return Result.error(401, "登录状态已失效，请重新登录");
         }
+        userId = resolveImportTargetUserId(currentUser, targetUserId);
 
         byte[] fileBytes = file.getBytes();
         String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename().toLowerCase() : "";

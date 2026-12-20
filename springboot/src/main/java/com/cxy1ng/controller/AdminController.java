@@ -1,5 +1,6 @@
 package com.cxy1ng.controller;
 
+import cn.hutool.core.util.StrUtil;
 import com.cxy1ng.common.Result;
 import com.cxy1ng.entity.Admin;
 import com.cxy1ng.service.AdminService;
@@ -7,7 +8,9 @@ import com.github.pagehelper.PageInfo;
 import jakarta.annotation.Resource;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping({"/admins", "/admin"})
@@ -62,14 +65,37 @@ public class AdminController {
     }
 
     @DeleteMapping({"/{id}", "/delete/{id}"})
-    public Result deleteById(@PathVariable Integer id) {
-        adminService.deleteById(id);
+    public Result deleteById(@PathVariable Integer id,
+                             @RequestParam(value = "reason", required = false) String reason,
+                             @RequestBody(required = false) Map<String, Object> body) {
+        String finalReason = StrUtil.isNotBlank(reason)
+                ? reason
+                : (body != null && body.get("reason") != null ? String.valueOf(body.get("reason")) : null);
+        adminService.deleteById(id, finalReason);
         return Result.success();
     }
 
     @DeleteMapping({"", "/batch", "/delete/batch"})
-    public Result deleteBatch(@RequestBody List<Integer> ids) {
-        adminService.deleteBatch(ids);
+    public Result deleteBatch(@RequestParam(value = "reason", required = false) String queryReason,
+                              @RequestBody Object body) {
+        List<Integer> ids = new ArrayList<>();
+        String finalReason = queryReason;
+        if (body instanceof List<?> rawList) {
+            for (Object item : rawList) {
+                if (item != null) ids.add(Integer.valueOf(String.valueOf(item)));
+            }
+        } else if (body instanceof Map<?, ?> map) {
+            Object rawIds = map.get("ids");
+            if (rawIds instanceof List<?> idList) {
+                for (Object item : idList) {
+                    if (item != null) ids.add(Integer.valueOf(String.valueOf(item)));
+                }
+            }
+            if (StrUtil.isBlank(finalReason) && map.get("reason") != null) {
+                finalReason = String.valueOf(map.get("reason"));
+            }
+        }
+        adminService.deleteBatch(ids, finalReason);
         return Result.success();
     }
 }

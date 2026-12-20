@@ -1,5 +1,6 @@
 package com.cxy1ng.controller;
 
+import cn.hutool.core.util.StrUtil;
 import com.cxy1ng.common.Result;
 import com.cxy1ng.common.enums.PermEnum;
 import com.cxy1ng.entity.Account;
@@ -10,7 +11,9 @@ import com.github.pagehelper.PageInfo;
 import jakarta.annotation.Resource;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping({"/plans", "/plan"})
@@ -26,14 +29,37 @@ public class PlanController {
     }
 
     @DeleteMapping({"/{id}", "/delete/{id}"})
-    public Result deleteById(@PathVariable Integer id) {
-        planService.deleteById(id);
+    public Result deleteById(@PathVariable Integer id,
+                             @RequestParam(value = "reason", required = false) String reason,
+                             @RequestBody(required = false) Map<String, Object> body) {
+        String finalReason = StrUtil.isNotBlank(reason)
+                ? reason
+                : (body != null && body.get("reason") != null ? String.valueOf(body.get("reason")) : null);
+        planService.deleteById(id, finalReason);
         return Result.success();
     }
 
     @DeleteMapping({"", "/batch", "/delete/batch"})
-    public Result deleteBatch(@RequestBody List<Integer> ids) {
-        planService.deleteBatch(ids);
+    public Result deleteBatch(@RequestParam(value = "reason", required = false) String queryReason,
+                              @RequestBody Object body) {
+        List<Integer> ids = new ArrayList<>();
+        String finalReason = queryReason;
+        if (body instanceof List<?> rawList) {
+            for (Object item : rawList) {
+                if (item != null) ids.add(Integer.valueOf(String.valueOf(item)));
+            }
+        } else if (body instanceof Map<?, ?> map) {
+            Object rawIds = map.get("ids");
+            if (rawIds instanceof List<?> idList) {
+                for (Object item : idList) {
+                    if (item != null) ids.add(Integer.valueOf(String.valueOf(item)));
+                }
+            }
+            if (StrUtil.isBlank(finalReason) && map.get("reason") != null) {
+                finalReason = String.valueOf(map.get("reason"));
+            }
+        }
+        planService.deleteBatch(ids, finalReason);
         return Result.success();
     }
 
@@ -44,6 +70,47 @@ public class PlanController {
         }
         planService.updateById(plan);
         return Result.success();
+    }
+
+    /**
+     * 管理员将存钱计划隐藏至「小黑屋」
+     */
+    @PutMapping("/{id}/hide")
+    public Result hideById(@PathVariable Integer id, @RequestBody(required = false) Map<String, Object> body) {
+        String reason = body != null && body.get("reason") != null ? String.valueOf(body.get("reason")) : null;
+        planService.hideById(id, reason);
+        return Result.success();
+    }
+
+    /**
+     * 管理员审核恢复「小黑屋」中的存钱计划
+     */
+    @PutMapping("/{id}/restore")
+    public Result restoreById(@PathVariable Integer id, @RequestBody(required = false) Map<String, Object> body) {
+        String reason = body != null && body.get("reason") != null ? String.valueOf(body.get("reason")) : null;
+        planService.restoreById(id, reason);
+        return Result.success();
+    }
+
+    /**
+     * 普通用户修改小黑屋中的存钱计划并重新发布
+     */
+    @PutMapping("/{id}/republish")
+    public Result republish(@PathVariable Integer id, @RequestBody Plan plan) {
+        plan.setId(id);
+        planService.republish(plan);
+        return Result.success();
+    }
+
+    /**
+     * 分页查询「小黑屋」中被隐藏的存钱计划
+     */
+    @GetMapping("/black-room")
+    public Result selectBlackRoom(Plan plan,
+                                  @RequestParam(defaultValue = "1") Integer pageNum,
+                                  @RequestParam(defaultValue = "10") Integer pageSize) {
+        PageInfo<Plan> page = planService.selectBlackRoomPage(plan, pageNum, pageSize);
+        return Result.success(page);
     }
 
     @GetMapping({"/{id}", "/selectById/{id}"})
@@ -67,6 +134,7 @@ public class PlanController {
         if (role.equals(PermEnum.USER)) {
             plan.setUserId(currentUser.getId());
         }
+        plan.setIsHidden(0);
         PageInfo<Plan> page = planService.selectPage(plan, pageNum, pageSize);
         return Result.success(page);
     }
