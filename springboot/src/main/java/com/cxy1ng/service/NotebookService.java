@@ -36,12 +36,19 @@ public class NotebookService {
     @Resource
     private NotificationService notificationService;
 
+    @Resource
+    private ContentModerationService contentModerationService;
+
     @Transactional(rollbackFor = Exception.class)
     public void add(Notebook notebook) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
         if (!PermEnum.USER.equals(role)) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "管理员无法新建个人理财日记");
+        }
+        if (contentModerationService != null) {
+            contentModerationService.assertCleanPlain("日记标题", notebook.getTitle());
+            contentModerationService.assertCleanHtml("日记正文", notebook.getContent());
         }
         notebook.setUserId(currentUser.getId());
         notebook.setDate(DateUtil.today());
@@ -213,6 +220,10 @@ public class NotebookService {
         if (!Objects.equals(existing.getUserId(), currentUser.getId())) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
         }
+        if (contentModerationService != null) {
+            contentModerationService.assertCleanPlain("日记标题", notebook.getTitle());
+            contentModerationService.assertCleanHtml("日记正文", notebook.getContent());
+        }
         notebook.setUserId(existing.getUserId());
         String beforeSnap = AuditLogService.snapshotNotebook(existing);
         notebookMapper.updateById(notebook);
@@ -372,6 +383,10 @@ public class NotebookService {
         int rep = existing.getRepublishCount() != null ? existing.getRepublishCount() : 0;
         if (rep >= MAX_REPUBLISH_COUNT) {
             throw new CustomException(400, "已达到最多 2 次修改重发上限，无法继续重发");
+        }
+        if (contentModerationService != null) {
+            contentModerationService.assertCleanPlain("日记标题", notebook.getTitle());
+            contentModerationService.assertCleanHtml("日记正文", notebook.getContent());
         }
         String hiddenBy = existing.getHiddenBy();
         String beforeSnap = AuditLogService.snapshotNotebook(existing);

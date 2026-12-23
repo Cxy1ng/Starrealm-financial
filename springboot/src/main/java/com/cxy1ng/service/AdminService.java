@@ -34,6 +34,12 @@ public class AdminService {
     @Resource
     private NotificationService notificationService;
 
+    @Resource
+    private LoginSessionService loginSessionService;
+
+    @Resource
+    private ContentModerationService contentModerationService;
+
     private void fillAdminBanStatus(Admin a) {
         if (a == null || a.getId() == null) return;
         String val = siteConfigService.getPlainValue("admin_ban_" + a.getId(), "0");
@@ -105,6 +111,10 @@ public class AdminService {
             if (admin.getPerm() == null) {
                 admin.setPerm(PermEnum.ADMIN.getMinPerm());
             }
+            if (contentModerationService != null) {
+                contentModerationService.assertCleanPlain("用户名", admin.getUsername());
+                contentModerationService.assertCleanPlain("昵称", admin.getNickname());
+            }
             adminMapper.insert(admin);
             Admin created = adminMapper.selectByUsername(admin.getUsername());
             if (created != null && created.getId() != null) {
@@ -143,6 +153,9 @@ public class AdminService {
                 }
             } else {
                 admin.setApiKey(null);
+            }
+            if (contentModerationService != null) {
+                contentModerationService.assertCleanPlain("昵称", admin.getNickname());
             }
             adminMapper.update(admin);
         } else {
@@ -260,6 +273,9 @@ public class AdminService {
                     reason
             );
         }
+        if (banned == 1 && loginSessionService != null) {
+            loginSessionService.revokeAllForAccount("ADMIN", target.getId(), "管理员账号被封禁，会话失效");
+        }
     }
 
     public void deleteBatch(List<Integer> ids) {
@@ -331,7 +347,11 @@ public class AdminService {
         }
         String tokenData = dbAdmin.getId() + "-" + dbAdmin.getPerm() + "-" + dbAdmin.getRole();
         boolean rememberMe = Boolean.TRUE.equals(account.getRememberMe());
-        String token = TokenUtils.createToken(tokenData, dbAdmin.getPwd(), rememberMe);
+        String jti = TokenUtils.newJti();
+        String token = TokenUtils.createToken(tokenData, dbAdmin.getPwd(), rememberMe, jti);
+        if (loginSessionService != null) {
+            loginSessionService.recordLogin(dbAdmin, jti, rememberMe);
+        }
         dbAdmin.setToken(token);
         dbAdmin.setHasApiKey(StrUtil.isNotBlank(dbAdmin.getApiKey()));
         dbAdmin.setApiKey(ApiKeyCryptoUtil.mask(dbAdmin.getApiKey()));
@@ -351,6 +371,9 @@ public class AdminService {
         }
         dbAdmin.setPwd(account.getNewPwd());
         adminMapper.update(dbAdmin);
+        if (loginSessionService != null) {
+            loginSessionService.revokeAllForAccount("ADMIN", dbAdmin.getId(), "修改登录密码后全端会话自动失效");
+        }
         // 清除临时密码重置标记
         siteConfigService.putSystemValue("admin_need_change_pwd_" + dbAdmin.getId(), "0", "管理员初始临时密码已重置", account.getUsername() != null ? account.getUsername() : "system");
     }

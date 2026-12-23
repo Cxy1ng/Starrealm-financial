@@ -46,12 +46,18 @@ public class PlanService {
     @Resource
     private NotificationService notificationService;
 
+    @Resource
+    private ContentModerationService contentModerationService;
+
     @Transactional(rollbackFor = Exception.class)
     public void add(Plan plan) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
         if (!PermEnum.USER.equals(role)) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "管理员无权代建用户存钱计划");
+        }
+        if (contentModerationService != null) {
+            contentModerationService.assertCleanPlain("存钱计划名称", plan.getName());
         }
         plan.setUserId(currentUser.getId());
         Date start = DateUtil.parseDate(plan.getStart());
@@ -235,6 +241,9 @@ public class PlanService {
         if (!Objects.equals(existing.getUserId(), currentUser.getId())) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
         }
+        if (contentModerationService != null) {
+            contentModerationService.assertCleanPlain("存钱计划名称", plan.getName());
+        }
         plan.setUserId(existing.getUserId());
         String beforeSnap = AuditLogService.snapshotPlan(existing);
         planMapper.updateById(plan);
@@ -393,6 +402,9 @@ public class PlanService {
         int rep = existing.getRepublishCount() != null ? existing.getRepublishCount() : 0;
         if (rep >= MAX_REPUBLISH_COUNT) {
             throw new CustomException(400, "已达到最多 2 次修改重发上限，无法继续重发");
+        }
+        if (contentModerationService != null) {
+            contentModerationService.assertCleanPlain("存钱计划名称", plan.getName());
         }
         if (StrUtil.isNotBlank(plan.getStart()) && StrUtil.isNotBlank(plan.getEnd())) {
             Date start = DateUtil.parseDate(plan.getStart());

@@ -55,6 +55,12 @@ public class UserService {
     @Resource
     private NotificationService notificationService;
 
+    @Resource
+    private LoginSessionService loginSessionService;
+
+    @Resource
+    private ContentModerationService contentModerationService;
+
     private static final long WINDOW_24H_MS = 24L * 60 * 60 * 1000;
     private static final int AUTO_BAN_THRESHOLD = 10;
 
@@ -373,6 +379,9 @@ public class UserService {
                     reason
             );
         }
+        if (banned == 1 && loginSessionService != null) {
+            loginSessionService.revokeAllForAccount("USER", target.getId(), "账号被封禁，会话失效");
+        }
     }
 
     /**
@@ -533,6 +542,11 @@ public class UserService {
             }
             user.setPerm(PermEnum.USER.getMinPerm());
             user.setRole(String.valueOf(PermEnum.getRoleByPerm(user.getPerm())));
+            if (contentModerationService != null) {
+                contentModerationService.assertCleanPlain("用户名", user.getUsername());
+                contentModerationService.assertCleanPlain("昵称", user.getNickname());
+                contentModerationService.assertCleanPlain("个人简介", user.getDescriptiontext());
+            }
             userMapper.insert(user);
             User created = userMapper.selectByUsername(user.getUsername());
             if (created != null && created.getId() != null) {
@@ -556,6 +570,10 @@ public class UserService {
             }
         } else {
             user.setApiKey(null);
+        }
+        if (contentModerationService != null) {
+            contentModerationService.assertCleanPlain("昵称", user.getNickname());
+            contentModerationService.assertCleanPlain("个人简介", user.getDescriptiontext());
         }
         userMapper.update(user);
     }
@@ -620,6 +638,9 @@ public class UserService {
         }
         Date deadline = new Date(System.currentTimeMillis() + DEREGISTER_COOLDOWN_MILLIS);
         userMapper.updateDeregisterDeadline(dbUser.getId(), deadline);
+        if (loginSessionService != null) {
+            loginSessionService.revokeAllForAccount("USER", dbUser.getId(), "账号进入注销冷静期，会话失效");
+        }
         if (auditLogService != null) {
             auditLogService.record(
                     currentUser,
@@ -836,7 +857,11 @@ public class UserService {
         }
         String tokenData = dbUser.getId() + "-" + dbUser.getPerm() + "-" + dbUser.getRole();
         boolean rememberMe = Boolean.TRUE.equals(account.getRememberMe());
-        String token = TokenUtils.createToken(tokenData, dbUser.getPwd(), rememberMe);
+        String jti = TokenUtils.newJti();
+        String token = TokenUtils.createToken(tokenData, dbUser.getPwd(), rememberMe, jti);
+        if (loginSessionService != null) {
+            loginSessionService.recordLogin(dbUser, jti, rememberMe);
+        }
         dbUser.setToken(token);
         dbUser.setHasApiKey(StrUtil.isNotBlank(dbUser.getApiKey()));
         dbUser.setApiKey(ApiKeyCryptoUtil.mask(dbUser.getApiKey()));
@@ -854,6 +879,9 @@ public class UserService {
         User user = new User();
         user.setUsername(account.getUsername());
         user.setNickname(StrUtil.isNotBlank(account.getUsername()) ? account.getUsername() : "新用户");
+        if (contentModerationService != null) {
+            contentModerationService.assertCleanPlain("用户名", user.getUsername());
+        }
         user.setPwd(account.getPwd());
         user.setPerm(PermEnum.USER.getMinPerm());
         user.setRole(String.valueOf(PermEnum.USER));
@@ -873,6 +901,9 @@ public class UserService {
         }
         dbUser.setPwd(account.getNewPwd());
         this.update(dbUser);
+        if (loginSessionService != null) {
+            loginSessionService.revokeAllForAccount("USER", dbUser.getId(), "修改登录密码后全端会话自动失效");
+        }
         siteConfigService.putSystemValue("user_need_change_pwd_" + dbUser.getId(), "0", "普通用户初始密码已重置", account.getUsername() != null ? account.getUsername() : "system");
     }
 }
