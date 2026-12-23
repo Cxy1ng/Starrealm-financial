@@ -407,6 +407,116 @@
       </el-col>
     </el-row>
 
+    <!-- ================= 近期登录设备与会话信任管理 ================= -->
+    <div class="bento-panel sessions-panel stagger-3">
+      <div class="panel-head sessions-head">
+        <div class="panel-title-group">
+          <div class="panel-icon-box sessions-icon-box">
+            <el-icon :size="18"><Monitor /></el-icon>
+          </div>
+          <div>
+            <h3 class="panel-title">登录设备与会话安全</h3>
+            <span class="panel-sub">展示当前在线及近 30 天内已退出、过期或被撤销的登录记录</span>
+          </div>
+        </div>
+        <div class="sessions-head-actions">
+          <el-tag type="success" effect="light" round>
+            在线 {{ activeSessionCount }} 台
+          </el-tag>
+          <el-button plain size="small" :loading="loadingSessions" @click="loadLoginSessions">
+            <el-icon v-if="!loadingSessions" style="margin-right: 4px"><AiRefreshIcon /></el-icon>刷新
+          </el-button>
+          <el-button
+              type="danger"
+              plain
+              size="small"
+              :disabled="otherActiveSessionCount === 0"
+              :loading="revokingOthers"
+              @click="revokeAllOtherSessions"
+          >
+            下线其他全部设备
+          </el-button>
+        </div>
+      </div>
+
+      <el-table
+          :data="loginSessions"
+          v-loading="loadingSessions"
+          :table-layout="'auto'"
+          style="width: 100%"
+          border
+          empty-text="近 30 天内暂无登录设备记录"
+      >
+        <el-table-column label="设备与浏览器" min-width="200">
+          <template #default="{ row }">
+            <div class="session-device-cell">
+              <span class="session-device-name">{{ row.deviceName || '未知设备' }}</span>
+              <el-tag v-if="row.current" size="small" type="primary" effect="plain">本机</el-tag>
+              <el-tag size="small" type="info" effect="plain">
+                {{ row.rememberMe === 1 ? '7天免登录' : '普通会话' }}
+              </el-tag>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="登录 IP" prop="clientIp" min-width="130">
+          <template #default="{ row }">
+            <span class="num-font">{{ row.clientIp || '-' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="登录时间" min-width="165">
+          <template #default="{ row }">
+            <span class="num-font">{{ formatSessionTime(row.loginTime) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="最近活跃" min-width="165">
+          <template #default="{ row }">
+            <span class="num-font">{{ formatSessionTime(row.lastActiveTime) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="115" align="center">
+          <template #default="{ row }">
+            <el-tooltip
+                v-if="row.status === 'REVOKED' && row.revokeReason"
+                :content="row.revokeReason"
+                placement="top"
+            >
+              <el-tag
+                  :type="getSessionStatusMeta(row).tagType"
+                  :effect="getSessionStatusMeta(row).effect"
+                  size="small"
+              >
+                {{ getSessionStatusMeta(row).label }}
+              </el-tag>
+            </el-tooltip>
+            <el-tag
+                v-else
+                :type="getSessionStatusMeta(row).tagType"
+                :effect="getSessionStatusMeta(row).effect"
+                size="small"
+            >
+              {{ getSessionStatusMeta(row).label }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="130" align="center" fixed="right">
+          <template #default="{ row }">
+            <el-button
+                v-if="row.status === 'ACTIVE' && !row.current"
+                link
+                type="danger"
+                size="small"
+                :loading="revokingSessionId === row.id"
+                @click="revokeSingleSession(row)"
+            >
+              撤销信任
+            </el-button>
+            <span v-else-if="row.current" class="session-muted-note">当前设备</span>
+            <span v-else class="session-muted-note num-font">{{ formatSessionTime(row.revokeTime) }}</span>
+          </template>
+        </el-table-column>
+      </el-table>
+    </div>
+
     <!-- ================= 弹窗 1：编辑个人基本资料 ================= -->
     <el-dialog
         v-model="data.formVisible"
@@ -606,6 +716,7 @@ import {
   Lock,
   Male,
   Message,
+  Monitor,
   Plus,
   Document,
   Postcard,
@@ -628,6 +739,7 @@ import { useThemePalette } from "@/utils/theme.js";
 
 import { validatePasswordRule, validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
 import { getStoredLoginUser, updateStoredLoginUser } from "@/utils/auth.js";
+import { formatSessionTime, getSessionStatusMeta } from "@/utils/sessionFormat.js";
 import AiModelLogo from "@/components/AiModelLogo.vue";
 import {
   DEFAULT_AI_BASE_URL,
@@ -1083,6 +1195,84 @@ const submitDeleteAccount = async () => {
 
 const pwdDialogVisible = ref(false);
 const submittingPwd = ref(false);
+const loginSessions = ref([]);
+const loadingSessions = ref(false);
+const revokingSessionId = ref(null);
+const revokingOthers = ref(false);
+
+const activeSessionCount = computed(() =>
+  loginSessions.value.filter((item) => item?.status === "ACTIVE").length
+);
+const otherActiveSessionCount = computed(() =>
+  loginSessions.value.filter((item) => item?.status === "ACTIVE" && !item?.current).length
+);
+
+const loadLoginSessions = async () => {
+  loadingSessions.value = true;
+  try {
+    const res = await request.get("/auth/sessions");
+    if (res.code === 200) {
+      loginSessions.value = Array.isArray(res.data?.list) ? res.data.list : [];
+    } else {
+      loginSessions.value = [];
+    }
+  } catch {
+    loginSessions.value = [];
+  } finally {
+    loadingSessions.value = false;
+  }
+};
+
+const revokeSingleSession = async (row) => {
+  if (!row?.id || row.current) return;
+  try {
+    await ElMessageBox.confirm(
+      `确定撤销设备「${row.deviceName || "未知设备"} (${row.clientIp || "-"})」的登录信任吗？撤销后该设备上的现有登录状态将立即失效。`,
+      "撤销设备信任",
+      { confirmButtonText: "确认撤销", cancelButtonText: "取消", type: "warning" }
+    );
+  } catch {
+    return;
+  }
+  revokingSessionId.value = row.id;
+  try {
+    const res = await request.delete(`/auth/sessions/${row.id}`);
+    if (res.code === 200) {
+      ElMessage.success("已撤销该设备登录信任");
+      await loadLoginSessions();
+    } else {
+      ElMessage.error(res.msg || "撤销失败");
+    }
+  } finally {
+    revokingSessionId.value = null;
+  }
+};
+
+const revokeAllOtherSessions = async () => {
+  if (otherActiveSessionCount.value <= 0) return;
+  try {
+    await ElMessageBox.confirm(
+      `确定下线除本机外的其他 ${otherActiveSessionCount.value} 台在线设备吗？所有其他设备将需要重新登录。`,
+      "下线其他全部设备",
+      { confirmButtonText: "确认下线", cancelButtonText: "取消", type: "warning" }
+    );
+  } catch {
+    return;
+  }
+  revokingOthers.value = true;
+  try {
+    const res = await request.delete("/auth/sessions/others");
+    if (res.code === 200) {
+      const cnt = res.data?.revokedCount ?? 0;
+      ElMessage.success(cnt > 0 ? `已下线其他 ${cnt} 台设备` : "暂无其他在线设备");
+      await loadLoginSessions();
+    } else {
+      ElMessage.error(res.msg || "操作失败");
+    }
+  } finally {
+    revokingOthers.value = false;
+  }
+};
 const pwdFormRef = ref();
 const pwdForm = reactive({
   pwd: "",
@@ -1164,6 +1354,7 @@ onMounted(() => {
   applyGlobalFontSize(currentFontSize.value);
   loadProfile();
   loadAiPreferences();
+  loadLoginSessions();
 });
 </script>
 
@@ -1814,5 +2005,44 @@ html.dark .bio-showcase-box {
 
 .danger-title {
   color: #ef4444 !important;
+}
+
+.sessions-panel {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sessions-head {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sessions-icon-box {
+  background: rgba(14, 165, 233, 0.12) !important;
+  color: #0284c7 !important;
+}
+
+.sessions-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.session-device-cell {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.session-device-name {
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.session-muted-note {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>
