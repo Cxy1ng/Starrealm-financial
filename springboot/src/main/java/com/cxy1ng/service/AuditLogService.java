@@ -9,15 +9,13 @@ import com.cxy1ng.common.enums.ResultCodeEnum;
 import com.cxy1ng.entity.*;
 import com.cxy1ng.exception.CustomException;
 import com.cxy1ng.mapper.*;
+import com.cxy1ng.utils.ClientRequestUtil;
 import com.cxy1ng.utils.TokenUtils;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import jakarta.annotation.Resource;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.math.BigDecimal;
 import java.util.*;
@@ -152,7 +150,7 @@ public class AuditLogService {
         entry.setReason(StrUtil.trimToNull(reason));
         entry.setBeforeSnapshot(beforeSnapshot);
         entry.setAfterSnapshot(afterSnapshot);
-        entry.setClientIp(resolveClientIp());
+        entry.setClientIp(ClientRequestUtil.resolveClientIp());
         entry.setReversible(reversible ? 1 : 0);
         entry.setRollbackStatus(STATUS_NONE);
         if (reversible) {
@@ -554,25 +552,5 @@ public class AuditLogService {
                 .set("hiddenTimeMs", nb.getHiddenTime() != null ? nb.getHiddenTime().getTime() : null)
                 .set("republishCount", nb.getRepublishCount())
                 .toString();
-    }
-
-    private String resolveClientIp() {
-        try {
-            ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-            if (attrs == null) return "system";
-            HttpServletRequest req = attrs.getRequest();
-            if (req == null) return "system";
-            String xff = req.getHeader("X-Forwarded-For");
-            if (StrUtil.isNotBlank(xff) && !"unknown".equalsIgnoreCase(xff)) {
-                return xff.split(",")[0].trim();
-            }
-            String realIp = req.getHeader("X-Real-IP");
-            if (StrUtil.isNotBlank(realIp) && !"unknown".equalsIgnoreCase(realIp)) {
-                return realIp.trim();
-            }
-            return StrUtil.blankToDefault(req.getRemoteAddr(), "unknown");
-        } catch (Exception e) {
-            return "system";
-        }
     }
 }

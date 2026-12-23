@@ -12,7 +12,9 @@ import com.cxy1ng.entity.Account;
 import com.cxy1ng.entity.Admin;
 import com.cxy1ng.exception.CustomException;
 import com.cxy1ng.service.AdminService;
+import com.cxy1ng.service.LoginSessionService;
 import com.cxy1ng.service.UserService;
+import com.cxy1ng.utils.TokenUtils;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -32,23 +34,15 @@ public class JwtInterceptor implements HandlerInterceptor {
     @Resource
     UserService userService;
 
+    @Resource
+    private LoginSessionService loginSessionService;
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         if ("OPTIONS".equalsIgnoreCase(request.getMethod()) || jakarta.servlet.DispatcherType.ASYNC.equals(request.getDispatcherType())) {
             return true;
         }
-        String token = request.getHeader(Constants.TOKEN);
-        if (ObjectUtil.isEmpty(token)) {
-            token = request.getParameter(Constants.TOKEN);
-        }
-        if (ObjectUtil.isEmpty(token) && request.getCookies() != null) {
-            for (jakarta.servlet.http.Cookie cookie : request.getCookies()) {
-                if ("sr_auth_token".equals(cookie.getName()) && ObjectUtil.isNotEmpty(cookie.getValue())) {
-                    token = cookie.getValue();
-                    break;
-                }
-            }
-        }
+        String token = TokenUtils.resolveToken(request);
         if (ObjectUtil.isEmpty(token)) {
             throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
         }
@@ -93,6 +87,11 @@ public class JwtInterceptor implements HandlerInterceptor {
             jwtVerifier.verify(token);
         } catch (JWTVerificationException e) {
             throw new CustomException(ResultCodeEnum.TOKEN_CHECK_ERROR);
+        }
+
+        // 校验当前 JWT 对应的登录设备会话是否仍受信任且未退出/被撤销（并按 60 秒节流刷新活跃时间）
+        if (loginSessionService != null) {
+            loginSessionService.validateAndTouch(TokenUtils.extractJti(token));
         }
 
         // 强制重置初始密码安全硬拦截（防前端 DOM/F12 绕过）：

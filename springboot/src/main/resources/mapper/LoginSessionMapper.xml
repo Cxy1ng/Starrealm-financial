@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cxy1ng.mapper.LoginSessionMapper">
+
+    <sql id="Base_Column_List">
+        id, jti, account_type, account_id, client_ip, user_agent, device_name,
+        remember_me, status, login_time, last_active_time, expire_time, revoke_time, revoke_reason
+    </sql>
+
+    <insert id="insert" parameterType="com.cxy1ng.entity.LoginSession" useGeneratedKeys="true" keyProperty="id">
+        insert into login_session (
+            jti, account_type, account_id, client_ip, user_agent, device_name,
+            remember_me, status, login_time, last_active_time, expire_time, revoke_time, revoke_reason
+        ) values (
+            #{jti}, #{accountType}, #{accountId}, #{clientIp}, #{userAgent}, #{deviceName},
+            COALESCE(#{rememberMe}, 0), COALESCE(#{status}, 'ACTIVE'),
+            COALESCE(#{loginTime}, NOW()), COALESCE(#{lastActiveTime}, NOW()), #{expireTime},
+            #{revokeTime}, #{revokeReason}
+        )
+    </insert>
+
+    <select id="selectByJti" resultType="com.cxy1ng.entity.LoginSession">
+        select
+        <include refid="Base_Column_List" />
+        from login_session
+        where jti = #{jti}
+        limit 1
+    </select>
+
+    <select id="selectById" resultType="com.cxy1ng.entity.LoginSession">
+        select
+        <include refid="Base_Column_List" />
+        from login_session
+        where id = #{id}
+    </select>
+
+    <select id="selectRecentByAccount" resultType="com.cxy1ng.entity.LoginSession">
+        select
+        <include refid="Base_Column_List" />
+        from login_session
+        where account_type = #{accountType}
+          and account_id = #{accountId}
+          and (status = 'ACTIVE' or login_time &gt;= #{since})
+        order by
+            case when status = 'ACTIVE' then 0 else 1 end asc,
+            last_active_time desc,
+            id desc
+    </select>
+
+    <update id="updateLastActiveTime">
+        update login_session
+        set last_active_time = #{lastActiveTime}
+        where jti = #{jti}
+          and status = 'ACTIVE'
+    </update>
+
+    <update id="updateStatusByJti">
+        update login_session
+        set status = #{status},
+            revoke_time = #{revokeTime},
+            revoke_reason = #{revokeReason}
+        where jti = #{jti}
+          and status = 'ACTIVE'
+    </update>
+
+    <update id="revokeByIdAndAccount">
+        update login_session
+        set status = 'REVOKED',
+            revoke_time = #{revokeTime},
+            revoke_reason = #{revokeReason}
+        where id = #{id}
+          and account_type = #{accountType}
+          and account_id = #{accountId}
+          and status = 'ACTIVE'
+    </update>
+
+    <update id="revokeOtherSessions">
+        update login_session
+        set status = 'REVOKED',
+            revoke_time = #{revokeTime},
+            revoke_reason = #{revokeReason}
+        where account_type = #{accountType}
+          and account_id = #{accountId}
+          and status = 'ACTIVE'
+          and jti &lt;&gt; #{currentJti}
+    </update>
+
+    <update id="revokeAllByAccount">
+        update login_session
+        set status = 'REVOKED',
+            revoke_time = #{revokeTime},
+            revoke_reason = #{revokeReason}
+        where account_type = #{accountType}
+          and account_id = #{accountId}
+          and status = 'ACTIVE'
+    </update>
+
+    <update id="markExpiredSessions">
+        update login_session
+        set status = 'EXPIRED',
+            revoke_time = COALESCE(revoke_time, expire_time),
+            revoke_reason = COALESCE(revoke_reason, '登录会话自然过期')
+        where status = 'ACTIVE'
+          and expire_time &lt; #{now}
+    </update>
+
+    <delete id="deleteHistoryOlderThan">
+        delete from login_session
+        where login_time &lt; #{cutoff}
+          and (status &lt;&gt; 'ACTIVE' or expire_time &lt; #{cutoff})
+    </delete>
+
+</mapper>

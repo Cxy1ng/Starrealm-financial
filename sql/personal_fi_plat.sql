@@ -401,6 +401,36 @@ CREATE TABLE `audit_log` (
   KEY `idx_audit_operator` (`operator_type`, `operator_id`, `id`),
   KEY `idx_audit_deadline` (`rollback_status`, `admin_rollback_deadline`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='全站操作审计与陶片放逐冷静期日志表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `login_session`
+--
+
+DROP TABLE IF EXISTS `login_session`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `login_session` (
+  `id` int NOT NULL AUTO_INCREMENT COMMENT '登录会话ID',
+  `jti` varchar(64) NOT NULL COMMENT 'JWT唯一标识(jti)',
+  `account_type` varchar(20) NOT NULL DEFAULT 'USER' COMMENT '账号角色类型(USER/ADMIN)',
+  `account_id` int NOT NULL COMMENT '账号ID',
+  `client_ip` varchar(64) DEFAULT NULL COMMENT '登录客户端IP',
+  `user_agent` varchar(500) DEFAULT NULL COMMENT '原始User-Agent',
+  `device_name` varchar(120) DEFAULT NULL COMMENT '解析设备与浏览器摘要',
+  `remember_me` tinyint NOT NULL DEFAULT '0' COMMENT '是否勾选7天免登录(0-否 1-是)',
+  `status` varchar(20) NOT NULL DEFAULT 'ACTIVE' COMMENT '会话状态(ACTIVE/LOGGED_OUT/REVOKED/EXPIRED)',
+  `login_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '登录时间',
+  `last_active_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '最近活跃时间',
+  `expire_time` datetime NOT NULL COMMENT '令牌到期时间',
+  `revoke_time` datetime DEFAULT NULL COMMENT '退出或撤销时间',
+  `revoke_reason` varchar(255) DEFAULT NULL COMMENT '失效原因',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_login_session_jti` (`jti`),
+  KEY `idx_login_session_account` (`account_type`, `account_id`, `login_time`),
+  KEY `idx_login_session_expire` (`expire_time`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='登录设备与会话信任管理表';
+/*!40101 SET character_set_client = @saved_cs_client */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

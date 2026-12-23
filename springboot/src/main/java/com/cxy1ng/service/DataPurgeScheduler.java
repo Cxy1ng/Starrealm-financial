@@ -42,6 +42,8 @@ public class DataPurgeScheduler {
     private AuditLogService auditLogService;
     @Resource
     private SiteConfigService siteConfigService;
+    @Resource
+    private LoginSessionMapper loginSessionMapper;
 
     /**
      * 每天凌晨 03:00 执行冷静期到期清理
@@ -134,6 +136,12 @@ public class DataPurgeScheduler {
 
         // 7. 标记超期审计日志为已过期不可撤回
         auditLogMapper.markExpiredPurged(now);
+
+        // 8. 标记超时未清理会话为过期，并删除 30 天之前的历史登录记录
+        if (loginSessionMapper != null) {
+            loginSessionMapper.markExpiredSessions(now);
+            loginSessionMapper.deleteHistoryOlderThan(thirtyDaysAgo);
+        }
     }
 
     private void purgeUserCompletely(User dbUser) {
