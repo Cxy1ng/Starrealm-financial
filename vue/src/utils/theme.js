@@ -66,7 +66,8 @@ export const THEME_PRESETS = [
     desc: '优雅星云暗紫',
     primary: '#7c3aed',
     darkPrimary: '#6d28d9',
-    darkPrimaryHover: '#8b5cf6',
+    darkTextPrimary: '#a78bfa',
+    darkPrimaryHover: '#c4b5fd',
     secondary: '#ec4899',
     rgb: '124, 58, 237', secondaryRgb: '236, 72, 153',
     darkParticleRgb: '196, 181, 253', // 暗色下星云亮紫罗兰粒子
@@ -146,7 +147,7 @@ export function applyThemePalette(themeKey, isDarkMode = null) {
   const root = document.documentElement
   const dark = isDarkMode !== null ? isDarkMode : root.classList.contains('dark')
   saveThemePreferencesToCookie({ themeKey: preset.key, isDark: dark })
-  const baseColor = dark ? preset.darkPrimary : preset.primary
+  const baseColor = dark ? (preset.darkTextPrimary || preset.darkPrimary) : preset.primary
   const mixTarget = dark ? preset.darkBg : '#ffffff'
 
   root.setAttribute('data-accent', preset.key)

@@ -2749,7 +2749,7 @@ html.dark .bill-category-popover .category-popover-panel {
   padding: 2px 6px;
   border-radius: 5px;
   font-size: calc(12px * var(--app-font-scale, 1));
-  color: var(--theme-primary, #1677ff);
+  color: var(--el-color-primary, #1677ff);
   cursor: pointer;
 }
 

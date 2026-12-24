@@ -897,6 +897,14 @@ html.dark .el-button--primary:not(.is-link):not(.is-plain):hover {
   box-shadow: 0 6px 20px -2px rgba(var(--theme-rgb), 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
+/* 暗色模式下朴素/浅底主色按钮保持明亮主题字色，悬停切为深实底白字以保证对比度 */
+html.dark .el-button--primary.is-plain:hover,
+html.dark .el-button--primary.is-plain:focus {
+  background-color: var(--theme-dark-primary, var(--el-color-primary)) !important;
+  border-color: var(--el-color-primary) !important;
+  color: #f8fafc !important;
+}
+
 html.dark .el-button--default:not(.is-link):not(.is-text) {
   background-color: var(--table-row-alt-bg, #101829) !important;
   border-color: var(--table-border-color, #1e2c46) !important;
@@ -1222,6 +1230,14 @@ html.dark .el-table:not(.is-scrolling-none):not(.is-scrolling-left) .el-table__b
   border-color: var(--el-color-primary) !important;
 }
 
+html.dark .el-checkbox__input.is-checked .el-checkbox__inner,
+html.dark .el-checkbox__input.is-indeterminate .el-checkbox__inner,
+html.dark .el-radio__input.is-checked .el-radio__inner,
+html.dark .el-switch.is-checked .el-switch__core {
+  background-color: var(--theme-dark-primary, var(--el-color-primary)) !important;
+  border-color: var(--theme-dark-primary, var(--el-color-primary)) !important;
+}
+
 /* 极简扁平分页器（去除生硬边框与高光渐变） */
 .el-pagination.is-background .el-pager li,
 .el-pagination.is-background .btn-prev,
@@ -1251,6 +1267,11 @@ html.dark .el-pagination.is-background .btn-next {
   background: var(--el-color-primary) !important;
   color: #ffffff !important;
   box-shadow: none !important;
+}
+
+html.dark .el-pagination.is-background .el-pager li.is-active {
+  background: var(--theme-dark-primary, var(--el-color-primary)) !important;
+  color: #ffffff !important;
 }
 
 /* 弹窗与抽屉主题色联动及全站安全宽度兜底 */
