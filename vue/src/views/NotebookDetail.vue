@@ -2,28 +2,46 @@
   <div v-loading="loading" class="nb-detail-page">
     <template v-if="notebook">
       <!-- 顶部 Hero 大背景头图区：带标题、作者信息与快捷小工具按钮 -->
-      <section class="nb-hero-banner">
+      <section
+          class="nb-hero-banner"
+          :class="{
+            'is-bright-hero': isBrightPresetHero,
+            'is-neon-hero': isNeonPresetHero,
+          }"
+      >
         <div
             v-if="heroBgUrl"
             class="nb-hero-bg-layer"
-            :class="{ 'is-blurred-fallback': !notebook.banner }"
+            :class="{ 'is-blurred-fallback': !notebook.banner && !presetHero }"
             :style="{ backgroundImage: `url('${heroBgUrl}')` }"
         ></div>
         <div v-else class="nb-hero-bg-gradient"></div>
-        <div class="nb-hero-scrim"></div>
+        <div
+            class="nb-hero-scrim"
+            :class="{
+              'is-bright': isBrightPresetHero,
+              'is-neon': isNeonPresetHero,
+            }"
+        ></div>
 
         <!-- 顶部小工具栏 -->
         <div class="nb-hero-toolbar">
           <div class="toolbar-left">
-            <button type="button" class="glass-pill-btn" @click="goBack">
+            <button v-if="isPreviewMode" type="button" class="glass-pill-btn" @click="returnFromPreview">
+              <el-icon><ArrowLeft /></el-icon>
+              <span>返回继续编辑</span>
+            </button>
+            <button v-else type="button" class="glass-pill-btn" @click="goBack">
               <el-icon><ArrowLeft /></el-icon>
               <span>{{ isFromBlackRoom ? '返回小黑屋' : '返回日记' }}</span>
             </button>
           </div>
 
           <div class="toolbar-right">
+            <span v-if="isPreviewMode" class="hero-vis-badge">预览模式 · 未保存草稿不会立即发布</span>
+
             <!-- 作者本人工具：设置可见范围 / 进入编辑页 / 删除 -->
-            <template v-if="isAuthor && !isAdmin">
+            <template v-else-if="isAuthor && !isAdmin">
               <el-dropdown trigger="click" @command="handleChangeVisibility">
                 <button type="button" class="glass-pill-btn" :disabled="updatingVis">
                   <el-icon><View /></el-icon>
@@ -120,7 +138,7 @@
       </article>
 
       <!-- 正文页脚互动工具区与评论预留区（当前由 NOTEBOOK_SOCIAL_PREVIEW_ENABLED 开关默认隐藏，社交模块开放后一键启用） -->
-      <template v-if="showSocialModules">
+      <template v-if="showSocialModules && !isPreviewMode">
         <section class="nb-footer-actions-card">
           <div class="footer-stats-left">
             <span class="stat-chip num-font">
@@ -204,8 +222,10 @@ import {
   NOTEBOOK_SOCIAL_PREVIEW_ENABLED,
   NOTEBOOK_VISIBILITY_OPTIONS,
   estimateReadingStats,
+  getNotebookPresetGradient,
   getVisibilityMeta,
 } from '@/utils/notebookMedia.js'
+import { resolveNotebookBannerSrc } from '@/utils/notebookMediaAssets.js'
 import NotebookRichViewer from '@/components/notebook/NotebookRichViewer.vue'
 import NotebookReportDialog from '@/components/notebook/NotebookReportDialog.vue'
 
@@ -218,7 +238,9 @@ const loading = ref(false)
 const updatingVis = ref(false)
 const notebook = ref(null)
 const reportDialogVisible = ref(false)
+const previewReturnPath = ref('/main/notebook/new')
 
+const isPreviewMode = computed(() => route.name === 'notebookPreview')
 const isAdmin = computed(() => Number(currentUser.value?.perm || 0) >= 10)
 const isFromBlackRoom = computed(() => route.query.from === 'blackroom')
 const isAuthor = computed(() => {
@@ -226,7 +248,11 @@ const isAuthor = computed(() => {
   return Number(notebook.value.userId) === Number(currentUser.value.id)
 })
 
-const heroBgUrl = computed(() => notebook.value?.banner || notebook.value?.cover || '')
+const effectiveBanner = computed(() => notebook.value?.banner || notebook.value?.cover || '')
+const presetHero = computed(() => getNotebookPresetGradient(effectiveBanner.value))
+const isBrightPresetHero = computed(() => Boolean(presetHero.value && !presetHero.value.isNeonDark))
+const isNeonPresetHero = computed(() => Boolean(presetHero.value && presetHero.value.isNeonDark))
+const heroBgUrl = computed(() => resolveNotebookBannerSrc(effectiveBanner.value))
 const visibilityMeta = computed(() => getVisibilityMeta(notebook.value?.visibility))
 const readingStats = computed(() => estimateReadingStats(notebook.value?.content || ''))
 const formattedUpdatedAt = computed(() => {
@@ -235,6 +261,24 @@ const formattedUpdatedAt = computed(() => {
 })
 
 const loadDetail = async () => {
+  if (isPreviewMode.value) {
+    const uid = currentUser.value?.id || 'guest'
+    try {
+      const raw = sessionStorage.getItem(`sr_notebook_preview_draft_u${uid}`)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (parsed?.notebook) {
+          notebook.value = parsed.notebook
+          previewReturnPath.value = parsed.returnPath || '/main/notebook/new'
+          return
+        }
+      }
+    } catch {}
+    ElMessage.info('暂无草稿预览内容，已返回编辑页')
+    router.replace('/main/notebook/new')
+    return
+  }
+
   const id = route.params.id
   if (!id) return
   loading.value = true
@@ -262,7 +306,7 @@ const loadDetail = async () => {
 }
 
 watch(
-  () => route.params.id,
+  () => [route.name, route.params.id],
   () => {
     loadDetail()
   },
@@ -271,6 +315,14 @@ watch(
 
 const goBack = () => {
   router.push(isFromBlackRoom.value ? '/main/black-room' : '/main/notebook')
+}
+
+const returnFromPreview = () => {
+  const uid = currentUser.value?.id || 'guest'
+  try {
+    sessionStorage.setItem(`sr_notebook_preview_returning_u${uid}`, '1')
+  } catch {}
+  router.push(previewReturnPath.value || '/main/notebook/new')
 }
 
 const goEdit = () => {
@@ -441,6 +493,62 @@ html.dark .nb-hero-banner {
     rgba(8, 14, 28, 0.45) 45%,
     rgba(8, 14, 28, 0.88) 100%
   );
+}
+
+.nb-hero-scrim.is-bright {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.02) 0%,
+    rgba(255, 255, 255, 0.16) 58%,
+    rgba(255, 255, 255, 0.46) 100%
+  );
+}
+
+.nb-hero-scrim.is-neon {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 14, 28, 0.08) 0%,
+    rgba(8, 14, 28, 0.16) 55%,
+    rgba(8, 14, 28, 0.42) 100%
+  );
+}
+
+.nb-hero-banner.is-bright-hero {
+  background: #f8fafc;
+}
+
+.nb-hero-banner.is-bright-hero .nb-hero-title {
+  color: #0f172a;
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.72);
+}
+
+.nb-hero-banner.is-bright-hero .nb-hero-meta-row {
+  color: #334155;
+}
+
+.nb-hero-banner.is-bright-hero .author-name {
+  color: #0f172a;
+}
+
+.nb-hero-banner.is-bright-hero .hero-vis-badge {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.74);
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+.nb-hero-banner.is-bright-hero .glass-pill-btn:not(.is-primary):not(.is-danger):not(.is-warning) {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.76);
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+.nb-hero-banner.is-bright-hero .glass-pill-btn:not(.is-primary):not(.is-danger):not(.is-warning):hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.28);
+}
+
+.nb-hero-banner.is-neon-hero .nb-hero-title {
+  text-shadow: 0 2px 14px rgba(8, 14, 28, 0.45);
 }
 
 .nb-hero-toolbar,

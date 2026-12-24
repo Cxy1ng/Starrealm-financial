@@ -2,11 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   NOTEBOOK_SOCIAL_PREVIEW_ENABLED,
+  NOTEBOOK_BRIGHT_GRADIENTS,
   parseMediaInput,
   buildMediaPlatformUrls,
   normalizeMediaCoverUrl,
   formatMediaDuration,
   clampVolumePercent,
+  getNotebookPresetGradient,
+  isNotebookPresetGradient,
+  resolveNotebookImageSrc,
   splitNotebookContentSegments,
   estimateReadingStats,
   clampCropPan,
@@ -103,4 +107,19 @@ test('formatMediaDuration 与 clampVolumePercent 边界正确', () => {
   assert.equal(clampVolumePercent(-12), 0)
   assert.equal(clampVolumePercent(150), 100)
   assert.equal(clampVolumePercent('abc', 75), 75)
+})
+
+test('NOTEBOOK_BRIGHT_GRADIENTS 与 resolveNotebookImageSrc 正常映射多层极光霓虹且透传外链', () => {
+  assert.equal(NOTEBOOK_BRIGHT_GRADIENTS.length, 5)
+  assert.equal(NOTEBOOK_BRIGHT_GRADIENTS[0].token, 'gradient:neon-aurora')
+  for (const preset of NOTEBOOK_BRIGHT_GRADIENTS) {
+    assert.ok(preset.token.startsWith('gradient:'))
+    assert.ok(preset.svgDataUrl.startsWith('data:image/svg+xml;charset=utf-8,'))
+    assert.ok(preset.gradientCss.includes('radial-gradient'))
+    assert.equal(isNotebookPresetGradient(preset.token), true)
+    assert.equal(resolveNotebookImageSrc(preset.token), preset.svgDataUrl)
+    assert.equal(getNotebookPresetGradient(preset.token)?.label, preset.label)
+  }
+  assert.equal(isNotebookPresetGradient('/files/a.png'), false)
+  assert.equal(resolveNotebookImageSrc('/files/a.png'), '/files/a.png')
 })

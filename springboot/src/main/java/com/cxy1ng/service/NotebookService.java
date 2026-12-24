@@ -27,6 +27,13 @@ public class NotebookService {
 
     public static final int MAX_REPUBLISH_COUNT = 2;
     public static final Set<String> VALID_VISIBILITIES = Set.of("PRIVATE", "FRIENDS", "PUBLIC");
+    public static final Set<String> VALID_PRESET_GRADIENTS = Set.of(
+            "gradient:neon-aurora",
+            "gradient:azure-prism",
+            "gradient:coral-sunset",
+            "gradient:jade-aurora",
+            "gradient:violet-bloom"
+    );
 
     @Resource
     private NotebookMapper notebookMapper;
@@ -665,8 +672,15 @@ public class NotebookService {
             throw new CustomException(400, "日记标题不能为空");
         }
         notebook.setTitle(notebook.getTitle().trim());
+        if (notebook.getCover() != null) {
+            String trimmedCover = notebook.getCover().trim();
+            if (!trimmedCover.isEmpty() && !isValidImageUrl(trimmedCover)) {
+                throw new CustomException(400, "日记封面图地址格式不合法");
+            }
+            notebook.setCover(trimmedCover);
+        }
         if (isCreate && StrUtil.isBlank(notebook.getCover())) {
-            throw new CustomException(400, "请先上传日记封面图");
+            throw new CustomException(400, "请先上传日记封面图或选择默认渐变");
         }
         if (notebook.getBanner() != null) {
             String trimmedBanner = notebook.getBanner().trim();
@@ -702,6 +716,9 @@ public class NotebookService {
     }
 
     private boolean isValidImageUrl(String url) {
+        if (VALID_PRESET_GRADIENTS.contains(url)) {
+            return true;
+        }
         String lower = url.toLowerCase(Locale.ROOT);
         return lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("/files/");
     }

@@ -177,4 +177,32 @@ class NotebookSecurityAndMediaTest {
         NotebookMediaResolveService resolveService = new NotebookMediaResolveService();
         assertThrows(CustomException.class, () -> resolveService.resolveNeteaseAudioStream("bad-id"));
     }
+
+    @Test
+    void brightPresetGradientTokensPassValidationAndRejectArbitraryGradient() {
+        NotebookService service = new NotebookService();
+        NotebookMapper nbMapper = Mockito.mock(NotebookMapper.class);
+        ReflectionTestUtils.setField(service, "notebookMapper", nbMapper);
+        ReflectionTestUtils.setField(service, "contentModerationService", new ContentModerationService());
+        Account user = account(1, "Zirconium", 1, "USER");
+
+        try (MockedStatic<TokenUtils> mockedToken = Mockito.mockStatic(TokenUtils.class)) {
+            mockedToken.when(TokenUtils::getCurrentUser).thenReturn(user);
+
+            Notebook valid = new Notebook();
+            valid.setTitle("12月记账小结");
+            valid.setCover("gradient:neon-aurora");
+            valid.setBanner("gradient:azure-prism");
+            valid.setContent("<p>记账复盘正文</p>");
+            assertDoesNotThrow(() -> service.add(valid));
+            verify(nbMapper).insert(valid);
+
+            Notebook invalid = new Notebook();
+            invalid.setTitle("12月记账小结");
+            invalid.setCover("gradient:evil-unknown");
+            invalid.setContent("<p>正文</p>");
+            CustomException ex = assertThrows(CustomException.class, () -> service.add(invalid));
+            assertEquals(400, ex.getCode());
+        }
+    }
 }

@@ -132,6 +132,110 @@ export function clampVolumePercent(val, fallback = 80) {
   return Math.max(0, Math.min(100, Math.round(num)))
 }
 
+
+function buildAuroraMeshSvgDataUrl(preset) {
+  const [b1, b2, b3] = preset.base
+  const [o1, o2, o3] = preset.orbs
+  const uid = preset.key.replace(/[^a-z0-9]/gi, '')
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" preserveAspectRatio="none">` +
+    `<defs>` +
+    `<linearGradient id="bg-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">` +
+    `<stop offset="0%" stop-color="${b1}"/><stop offset="52%" stop-color="${b2}"/><stop offset="100%" stop-color="${b3}"/>` +
+    `</linearGradient>` +
+    `<radialGradient id="o1-${uid}" cx="18%" cy="22%" r="58%">` +
+    `<stop offset="0%" stop-color="${o1}" stop-opacity="0.92"/><stop offset="65%" stop-color="${o1}" stop-opacity="0.22"/><stop offset="100%" stop-color="${o1}" stop-opacity="0"/>` +
+    `</radialGradient>` +
+    `<radialGradient id="o2-${uid}" cx="82%" cy="26%" r="54%">` +
+    `<stop offset="0%" stop-color="${o2}" stop-opacity="0.88"/><stop offset="65%" stop-color="${o2}" stop-opacity="0.2"/><stop offset="100%" stop-color="${o2}" stop-opacity="0"/>` +
+    `</radialGradient>` +
+    `<radialGradient id="o3-${uid}" cx="52%" cy="88%" r="60%">` +
+    `<stop offset="0%" stop-color="${o3}" stop-opacity="0.85"/><stop offset="65%" stop-color="${o3}" stop-opacity="0.18"/><stop offset="100%" stop-color="${o3}" stop-opacity="0"/>` +
+    `</radialGradient>` +
+    `</defs>` +
+    `<rect width="1200" height="800" fill="url(#bg-${uid})"/>` +
+    `<rect width="1200" height="800" fill="url(#o1-${uid})"/>` +
+    `<rect width="1200" height="800" fill="url(#o2-${uid})"/>` +
+    `<rect width="1200" height="800" fill="url(#o3-${uid})"/>` +
+    `</svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+function buildAuroraCss(preset) {
+  const [b1, b2, b3] = preset.base
+  const [o1, o2, o3] = preset.orbs
+  return [
+    `radial-gradient(circle at 18% 22%, ${o1} 0%, transparent 56%)`,
+    `radial-gradient(circle at 82% 24%, ${o2} 0%, transparent 52%)`,
+    `radial-gradient(circle at 52% 88%, ${o3} 0%, transparent 58%)`,
+    `linear-gradient(132deg, ${b1} 0%, ${b2} 52%, ${b3} 100%)`,
+  ].join(', ')
+}
+
+/**
+ * 记账日记默认预设流光极光 / 星界霓虹背景元信息（纯 JS 定义，高清 PNG 由 notebookMediaAssets.js 绑定）
+ */
+export const NOTEBOOK_BRIGHT_GRADIENTS = [
+  {
+    key: 'neon-aurora',
+    label: '星界霓虹',
+    isNeonDark: true,
+    base: ['#0b1332', '#1b1d52', '#121a3a'],
+    orbs: ['rgba(6, 182, 212, 0.72)', 'rgba(192, 38, 211, 0.62)', 'rgba(59, 130, 246, 0.68)'],
+  },
+  {
+    key: 'azure-prism',
+    label: '晴海流光',
+    isNeonDark: false,
+    base: ['#0ea5e9', '#3b82f6', '#6366f1'],
+    orbs: ['rgba(125, 211, 252, 0.85)', 'rgba(34, 211, 238, 0.75)', 'rgba(196, 181, 253, 0.72)'],
+  },
+  {
+    key: 'coral-sunset',
+    label: '暮霞珊瑚',
+    isNeonDark: false,
+    base: ['#fb923c', '#f43f5e', '#ec4899'],
+    orbs: ['rgba(253, 224, 71, 0.78)', 'rgba(251, 113, 133, 0.78)', 'rgba(192, 132, 252, 0.66)'],
+  },
+  {
+    key: 'jade-aurora',
+    label: '翡翠极光',
+    isNeonDark: false,
+    base: ['#10b981', '#06b6d4', '#0284c7'],
+    orbs: ['rgba(167, 243, 208, 0.82)', 'rgba(103, 232, 249, 0.78)', 'rgba(253, 230, 138, 0.65)'],
+  },
+  {
+    key: 'violet-bloom',
+    label: '幻彩星云',
+    isNeonDark: false,
+    base: ['#8b5cf6', '#d946ef', '#3b82f6'],
+    orbs: ['rgba(244, 114, 182, 0.8)', 'rgba(56, 189, 248, 0.78)', 'rgba(221, 214, 254, 0.7)'],
+  },
+].map((item) => ({
+  ...item,
+  token: `gradient:${item.key}`,
+  gradientCss: buildAuroraCss(item),
+  svgDataUrl: buildAuroraMeshSvgDataUrl(item),
+}))
+
+const PRESET_GRADIENT_MAP = new Map(NOTEBOOK_BRIGHT_GRADIENTS.map((item) => [item.token, item]))
+
+export function getNotebookPresetGradient(value) {
+  const key = String(value || '').trim()
+  return PRESET_GRADIENT_MAP.get(key) || null
+}
+
+export function isNotebookPresetGradient(value) {
+  return Boolean(getNotebookPresetGradient(value))
+}
+
+export function resolveNotebookImageSrc(value) {
+  const trimmed = String(value || '').trim()
+  if (!trimmed) return ''
+  const preset = getNotebookPresetGradient(trimmed)
+  return preset ? preset.svgDataUrl : trimmed
+}
+
 /**
  * 构造严格受控的白名单播放器链接与原站跳转地址
  */

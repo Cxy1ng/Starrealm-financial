@@ -60,7 +60,7 @@
           <el-card class="card-content" shadow="hover">
             <div class="card-body">
               <div class="card-cover-wrap" @click="goDetailPage(item.id)">
-                <el-image :src="item.cover" fit="cover" class="card-image" />
+                <el-image :src="resolveNotebookCoverSrc(item.cover)" fit="cover" class="card-image" />
                 <span class="cover-vis-badge" :class="`is-${(item.visibility || 'PRIVATE').toLowerCase()}`">
                   {{ getVisibilityMeta(item.visibility).shortLabel }}
                 </span>
@@ -128,7 +128,7 @@
         <el-table-column prop="userName" label="归属用户" width="120" show-overflow-tooltip />
         <el-table-column label="封面" width="136" align="center">
           <template #default="scope">
-            <el-image :src="scope.row.cover" style="width: 104px; height: 64px; border-radius: 6px" fit="cover" />
+            <el-image :src="resolveNotebookCoverSrc(scope.row.cover)" style="width: 104px; height: 64px; border-radius: 6px" fit="cover" />
           </template>
         </el-table-column>
         <el-table-column prop="title" label="标题" min-width="170" show-overflow-tooltip />
@@ -203,6 +203,7 @@ import {
   getVisibilityMeta,
   splitNotebookContentSegments,
 } from '@/utils/notebookMedia.js'
+import { resolveNotebookCoverSrc } from '@/utils/notebookMediaAssets.js'
 
 const router = useRouter()
 

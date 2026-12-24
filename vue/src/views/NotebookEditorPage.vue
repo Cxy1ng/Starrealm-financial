@@ -17,19 +17,27 @@
 
       <div class="topbar-actions">
         <el-button
-            v-if="isEditMode && form.id"
             plain
-            :disabled="saving"
-            @click="goDetailPreview"
+            :loading="manualSaving"
+            :disabled="loading || saving"
+            @click="handleManualSave"
         >
-          查看展示页
+          手动保存
+        </el-button>
+
+        <el-button
+            plain
+            :disabled="loading || saving || manualSaving"
+            @click="handlePreviewDetail"
+        >
+          展示页预览
         </el-button>
 
         <el-button
             type="primary"
             class="publish-gradient-btn"
             :loading="saving"
-            :disabled="loading"
+            :disabled="loading || manualSaving"
             @click="handleSubmit"
         >
           {{ submitButtonText }}
@@ -78,7 +86,7 @@
               type="text"
               maxlength="120"
               class="nb-headline-input"
-              placeholder="请输入日记标题（必填，如：12月收支复盘与基金定投笔记）"
+              placeholder="请输入日记标题"
               @input="markDirty"
           />
           <div class="title-sub-row">
@@ -107,10 +115,31 @@
           </div>
 
           <div class="cover-preview-frame" @click="openCoverCropper">
-            <img v-if="form.cover" :src="form.cover" alt="日记封面" class="preview-cover-img" />
+            <img v-if="form.cover" :src="resolveNotebookCoverSrc(form.cover)" alt="日记封面" class="preview-cover-img" />
             <div v-else class="preview-empty-box">
               <el-icon :size="24"><Picture /></el-icon>
               <span>点击上传 4:3 封面图</span>
+            </div>
+          </div>
+
+          <div class="preset-strip">
+            <div class="preset-strip-head">
+              <span class="preset-strip-label">预设渐变底图</span>
+              <span v-if="activeCoverPreset" class="preset-active-name">{{ activeCoverPreset.label }}</span>
+            </div>
+            <div class="preset-swatch-grid">
+              <button
+                  v-for="preset in NOTEBOOK_VISUAL_PRESETS"
+                  :key="`cover-${preset.key}`"
+                  type="button"
+                  class="preset-swatch-btn"
+                  :class="{ active: form.cover === preset.token }"
+                  :style="{ backgroundImage: `url('${preset.coverUrl}')`, backgroundSize: 'cover', backgroundPosition: 'center' }"
+                  :title="preset.label"
+                  @click="selectPresetCover(preset.token)"
+              >
+                <span v-if="form.cover === preset.token" class="swatch-check" :class="{ 'is-bright': !preset.isNeonDark }">✓</span>
+              </button>
             </div>
           </div>
         </div>
@@ -138,22 +167,51 @@
             </div>
           </div>
 
-          <div class="banner-preview-frame" @click="openBannerCropper">
-            <img v-if="form.banner" :src="form.banner" alt="展示页背景图" class="preview-banner-img" />
+          <div class="banner-preview-frame" :class="{ 'is-aurora': isBannerPreset }" @click="openBannerCropper">
+            <img v-if="form.banner" :src="resolveNotebookBannerSrc(form.banner)" alt="展示页背景图" class="preview-banner-img" />
             <img
                 v-else-if="form.cover"
-                :src="form.cover"
+                :src="resolveNotebookBannerSrc(form.cover)"
                 alt="默认复用封面模糊背景"
                 class="preview-banner-fallback"
+                :class="{ 'is-preset-cover': isCoverPreset }"
             />
             <div v-else class="preview-empty-box is-banner">
               <el-icon :size="22"><Picture /></el-icon>
               <span>上传 21:9 背景大图</span>
             </div>
 
-            <div v-if="form.banner || form.cover" class="banner-sim-overlay">
+            <div
+                v-if="form.banner || form.cover"
+                class="banner-sim-overlay"
+                :class="{
+                  'is-bright-preset': isBannerPreset && !isBannerNeonDark,
+                  'is-neon-preset': isBannerPreset && isBannerNeonDark,
+                }"
+            >
               <span class="sim-title">{{ form.title || '展示页标题效果预览' }}</span>
-              <span v-if="!form.banner" class="sim-fallback-tag">未传背景图：展示页将模糊复用封面</span>
+              <span v-if="!form.banner" class="sim-fallback-tag">未传背景图：展示页将复用封面视觉</span>
+            </div>
+          </div>
+
+          <div class="preset-strip">
+            <div class="preset-strip-head">
+              <span class="preset-strip-label">预设渐变底图</span>
+              <span v-if="activeBannerPreset" class="preset-active-name">{{ activeBannerPreset.label }}</span>
+            </div>
+            <div class="preset-swatch-grid">
+              <button
+                  v-for="preset in NOTEBOOK_VISUAL_PRESETS"
+                  :key="`banner-${preset.key}`"
+                  type="button"
+                  class="preset-swatch-btn"
+                  :class="{ active: form.banner === preset.token }"
+                  :style="{ backgroundImage: `url('${preset.bannerUrl}')`, backgroundSize: 'cover', backgroundPosition: 'center' }"
+                  :title="preset.label"
+                  @click="selectPresetBanner(preset.token)"
+              >
+                <span v-if="form.banner === preset.token" class="swatch-check" :class="{ 'is-bright': !preset.isNeonDark }">✓</span>
+              </button>
             </div>
           </div>
         </div>
@@ -194,7 +252,7 @@
         :aspect-ratio="4 / 3"
         :output-width="800"
         :output-height="600"
-        :initial-src="form.cover || ''"
+        :initial-src="isNotebookPresetGradient(form.cover) ? '' : (form.cover || '')"
         file-name-prefix="notebook-cover"
         @uploaded="handleCoverUploaded"
     />
@@ -207,7 +265,7 @@
         :aspect-ratio="21 / 9"
         :output-width="1470"
         :output-height="630"
-        :initial-src="form.banner || form.cover || ''"
+        :initial-src="isNotebookPresetGradient(form.banner || form.cover) ? '' : (form.banner || form.cover || '')"
         file-name-prefix="notebook-banner"
         @uploaded="handleBannerUploaded"
     />
@@ -222,7 +280,16 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
 import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
-import { NOTEBOOK_VISIBILITY_OPTIONS } from '@/utils/notebookMedia.js'
+import {
+  NOTEBOOK_VISIBILITY_OPTIONS,
+  getNotebookPresetGradient,
+  isNotebookPresetGradient,
+} from '@/utils/notebookMedia.js'
+import {
+  NOTEBOOK_VISUAL_PRESETS,
+  resolveNotebookBannerSrc,
+  resolveNotebookCoverSrc,
+} from '@/utils/notebookMediaAssets.js'
 import ImageCropperDialog from '@/components/ImageCropperDialog.vue'
 import NotebookEditor from '@/components/notebook/NotebookEditor.vue'
 
@@ -241,10 +308,26 @@ const isHiddenRepublish = computed(() => isEditMode.value && Number(form.isHidde
 
 const loading = ref(false)
 const saving = ref(false)
+const manualSaving = ref(false)
 const dirty = ref(false)
 const skipLeaveGuard = ref(false)
 const draftSavedAt = ref('')
 const pendingDraftData = ref(null)
+
+const previewDraftStorageKey = computed(() => {
+  const uid = currentUser.value?.id || 'guest'
+  return `sr_notebook_preview_draft_u${uid}`
+})
+const previewReturnFlagKey = computed(() => {
+  const uid = currentUser.value?.id || 'guest'
+  return `sr_notebook_preview_returning_u${uid}`
+})
+const activeCoverPreset = computed(() => getNotebookPresetGradient(form.cover))
+const activeBannerPreset = computed(() => getNotebookPresetGradient(form.banner))
+const isCoverPreset = computed(() => Boolean(activeCoverPreset.value))
+const effectiveBannerPreset = computed(() => getNotebookPresetGradient(form.banner || form.cover || ''))
+const isBannerPreset = computed(() => Boolean(effectiveBannerPreset.value))
+const isBannerNeonDark = computed(() => Boolean(effectiveBannerPreset.value?.isNeonDark))
 
 const coverCropVisible = ref(false)
 const bannerCropVisible = ref(false)
@@ -285,8 +368,8 @@ const markDirty = () => {
   draftTimer = setTimeout(saveLocalDraft, 700)
 }
 
-const saveLocalDraft = () => {
-  if (loading.value || !dirty.value) return
+const saveLocalDraft = (force = false) => {
+  if (loading.value || (!force && !dirty.value)) return
   try {
     const timeLabel = dayjs().format('HH:mm:ss')
     localStorage.setItem(
@@ -303,6 +386,29 @@ const saveLocalDraft = () => {
     draftSavedAt.value = timeLabel
   } catch {
     // 忽略本地存储空间受限
+  }
+}
+
+const applyPreviewReturnIfNeeded = () => {
+  try {
+    const returning = sessionStorage.getItem(previewReturnFlagKey.value)
+    if (!returning) return false
+    sessionStorage.removeItem(previewReturnFlagKey.value)
+    const raw = sessionStorage.getItem(previewDraftStorageKey.value)
+    if (!raw) return false
+    const parsed = JSON.parse(raw)
+    if (!parsed?.notebook || parsed.returnPath !== route.fullPath) return false
+    const n = parsed.notebook
+    form.title = parsed.rawTitle !== undefined ? parsed.rawTitle : (n.title || '')
+    form.cover = n.cover || ''
+    form.banner = n.banner || ''
+    form.visibility = n.visibility || 'PRIVATE'
+    form.content = parsed.rawContent !== undefined ? parsed.rawContent : (n.content || '')
+    pendingDraftData.value = null
+    dirty.value = Boolean(parsed.wasDirty)
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -356,7 +462,9 @@ const loadNotebookForEdit = async () => {
     })
     dirty.value = false
     draftSavedAt.value = ''
-    checkLocalDraft()
+    if (!applyPreviewReturnIfNeeded()) {
+      checkLocalDraft()
+    }
     return
   }
 
@@ -378,7 +486,9 @@ const loadNotebookForEdit = async () => {
       })
       dirty.value = false
       draftSavedAt.value = ''
-      checkLocalDraft()
+      if (!applyPreviewReturnIfNeeded()) {
+        checkLocalDraft()
+      }
     } else {
       ElMessage.error(res?.msg || '加载日记信息失败')
       skipLeaveGuard.value = true
@@ -424,6 +534,91 @@ const clearBanner = () => {
   markDirty()
 }
 
+const selectPresetCover = (token) => {
+  form.cover = token
+  markDirty()
+}
+
+const selectPresetBanner = (token) => {
+  form.banner = token
+  markDirty()
+}
+
+const handleManualSave = async () => {
+  if (isEditMode.value && !isHiddenRepublish.value && form.id) {
+    if (!form.title || !form.title.trim()) {
+      ElMessage.warning('请输入日记标题')
+      return
+    }
+    if (!form.cover) {
+      ElMessage.warning('请先选择默认渐变或上传封面图')
+      return
+    }
+    manualSaving.value = true
+    try {
+      const res = await request.put(`/notebooks/${form.id}`, {
+        id: form.id,
+        title: form.title.trim(),
+        cover: form.cover,
+        banner: form.banner || '',
+        visibility: form.visibility || 'PRIVATE',
+        content: form.content || '',
+      })
+      if (res?.code === 200) {
+        discardLocalDraft()
+        dirty.value = false
+        draftSavedAt.value = dayjs().format('HH:mm:ss')
+        ElMessage.success('已保存修改')
+      } else {
+        ElMessage.error(res?.msg || '保存失败')
+      }
+    } catch (err) {
+      ElMessage.error(err?.response?.data?.msg || err?.message || '保存失败')
+    } finally {
+      manualSaving.value = false
+    }
+    return
+  }
+
+  saveLocalDraft(true)
+  ElMessage.success(isHiddenRepublish.value ? '已手动暂存整改草稿（不消耗重发次数）' : '已手动保存本地草稿')
+}
+
+const handlePreviewDetail = () => {
+  if (dirty.value) {
+    saveLocalDraft(true)
+  }
+  try {
+    sessionStorage.setItem(
+      previewDraftStorageKey.value,
+      JSON.stringify({
+        returnPath: route.fullPath,
+        wasDirty: dirty.value,
+        rawTitle: form.title,
+        rawContent: form.content,
+        notebook: {
+          id: form.id || null,
+          title: (form.title || '').trim() || '未命名日记',
+          cover: form.cover || '',
+          banner: form.banner || '',
+          visibility: form.visibility || 'PRIVATE',
+          content: form.content || '<p>正文暂为空</p>',
+          userId: currentUser.value?.id,
+          userName: currentUser.value?.username,
+          userNickname: currentUser.value?.nickname || currentUser.value?.username,
+          userAvatar: currentUser.value?.avatar || '',
+          date: dayjs().format('YYYY-MM-DD'),
+          updatedAt: new Date().toISOString(),
+        },
+      })
+    )
+    skipLeaveGuard.value = true
+    router.push('/main/notebook/preview')
+  } catch {
+    ElMessage.error('无法写入预览数据，请检查浏览器存储权限')
+  }
+}
+
 const handleSubmit = async () => {
   if (!form.title || !form.title.trim()) {
     ElMessage.warning('请输入日记标题')
@@ -454,6 +649,10 @@ const handleSubmit = async () => {
 
     if (res?.code === 200) {
       discardLocalDraft()
+      try {
+        sessionStorage.removeItem(previewDraftStorageKey.value)
+        sessionStorage.removeItem(previewReturnFlagKey.value)
+      } catch {}
       dirty.value = false
       skipLeaveGuard.value = true
       ElMessage.success(isHiddenRepublish.value ? '整改内容已提交并重新发布' : isEditMode.value ? '日记保存成功' : '日记发布成功')
@@ -476,12 +675,6 @@ const handleSubmit = async () => {
 
 const handleBack = () => {
   router.push(isFromBlackRoom.value ? '/main/black-room' : '/main/notebook')
-}
-
-const goDetailPreview = () => {
-  if (form.id) {
-    router.push(`/main/notebook/${form.id}`)
-  }
 }
 
 onBeforeRouteLeave(async () => {
@@ -748,6 +941,15 @@ html.dark .cover-preview-frame {
   transform: scale(1.12);
 }
 
+.preview-banner-fallback.is-preset-cover {
+  filter: none;
+  transform: none;
+}
+
+.banner-preview-frame.is-aurora {
+  background: transparent;
+}
+
 .banner-sim-overlay {
   position: absolute;
   inset: 0;
@@ -759,6 +961,14 @@ html.dark .cover-preview-frame {
   gap: 2px;
 }
 
+.banner-sim-overlay.is-bright-preset {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, 0.38) 100%);
+}
+
+.banner-sim-overlay.is-neon-preset {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.06) 30%, rgba(15, 23, 42, 0.42) 100%);
+}
+
 .sim-title {
   color: #ffffff;
   font-size: 13px;
@@ -766,11 +976,93 @@ html.dark .cover-preview-frame {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-shadow: 0 1px 6px rgba(15, 23, 42, 0.32);
+}
+
+.banner-sim-overlay.is-bright-preset .sim-title {
+  color: #0f172a;
+  text-shadow: 0 1px 6px rgba(255, 255, 255, 0.72);
 }
 
 .sim-fallback-tag {
-  color: rgba(226, 232, 240, 0.86);
+  color: rgba(241, 245, 249, 0.9);
   font-size: 11px;
+}
+
+.banner-sim-overlay.is-bright-preset .sim-fallback-tag {
+  color: #334155;
+}
+
+.preset-strip {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.preset-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.preset-strip-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+
+.preset-active-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+}
+
+.preset-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.preset-swatch-btn {
+  position: relative;
+  height: 28px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(15, 23, 42, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+html.dark .preset-swatch-btn {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.preset-swatch-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--el-color-primary);
+}
+
+.preset-swatch-btn.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--el-color-primary), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+.swatch-check {
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  text-shadow: 0 1px 4px rgba(15, 23, 42, 0.55);
+}
+
+.swatch-check.is-bright {
+  color: #0f172a;
+  text-shadow: 0 1px 4px rgba(255, 255, 255, 0.85);
 }
 
 .preview-empty-box {

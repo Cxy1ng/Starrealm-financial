@@ -49,6 +49,7 @@ const router = createRouter({
         { path: 'siteConfig', name: 'siteConfig', meta:{ title: '星界 - 网站公共配置'}, component: () => import('../views/SiteConfig.vue')},
         { path: 'notebook', name: 'notebook', meta:{ title: '星界 - 记账日记'}, component: () => import('../views/Notebook.vue')},
         { path: 'notebook/new', name: 'notebookNew', meta:{ title: '星界 - 撰写记账日记'}, component: () => import('../views/NotebookEditorPage.vue')},
+        { path: 'notebook/preview', name: 'notebookPreview', meta:{ title: '星界 - 日记展示预览'}, component: () => import('../views/NotebookDetail.vue')},
         { path: 'notebook/:id/edit', name: 'notebookEdit', meta:{ title: '星界 - 编辑记账日记'}, component: () => import('../views/NotebookEditorPage.vue')},
         { path: 'notebook/:id', name: 'notebookDetail', meta:{ title: '星界 - 日记详情'}, component: () => import('../views/NotebookDetail.vue')},
         { path: 'plan', name: 'plan', meta:{ title: '星界 - 存钱计划'}, component: () => import('../views/Plan.vue')},
