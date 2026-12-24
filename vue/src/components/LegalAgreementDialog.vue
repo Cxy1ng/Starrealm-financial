@@ -6,6 +6,7 @@
       width="min(calc(680px * var(--app-font-scale, 1)), 92vw)"
       top="6vh"
       class="legal-doc-dialog"
+      append-to-body
       destroy-on-close
   >
     <div class="legal-tab-bar">
