@@ -16,18 +16,18 @@
   - 侧边栏提供常见货币换算（需管理员在「网站公共配置」填入 `finexly_api_key`）。
 - **存钱计划与记账日记**
   - 支持创建阶段性存钱目标与明细存入记录，进度条随充能阶梯动态变化。
-  - 内置富文本记账日记；单篇删除日记或用户主动注销账户时，同步清理正文内上传的图片附件。
+  - **记账日记与内容治理**：升级为基于 Tiptap 的独立编辑页与杂志感 Hero 展示页，支持 4:3 封面与 21:9 背景图 Canvas 裁剪、三档可见范围、白名单网易云音乐/B站/YouTube 媒体卡片及内容自动初审；支持「小黑屋（最多 2 次整改重发）」与「陶片放逐」30 天冷静期无损回滚，超期物理清理孤儿附件。
 - **DeepSeek 账单分析**
-  - 用户在个人中心配置自己的 DeepSeek API Key 后开启；密钥在后端以 AES 加密落盘，详情接口仅返回是否已配置的状态，不回传密钥内容。
+  - 用户在个人中心配置自己的 DeepSeek API Key 或兼容端点后开启；密钥在后端以 AES 加密落盘，详情接口仅返回是否已配置的状态，不回传密钥内容。
   - 支持流式对话、会话历史保存，以及 24 小时敏感词与违规次数监测（触发后按 4 档时长阶梯限制调用）。
-- **角色权限与界面设置**
-  - 划分普通用户、管理员、超级管理员三级权限；初始密码账号未修改密码前受后端拦截器限制，仅放行改密与登出相关接口。
-  - 支持「7 天内自动登录」（168 小时 JWT 与 Cookie 同步）与普通会话模式；内置极客蓝、青翠绿、紫罗兰、蛋黄琥珀 4 套主题色、深浅色切换及全屏开屏与登录/登出双向转场。
+- **角色权限与安全体系**
+  - 划分普通用户、管理员、超级管理员三级权限；初始密码账号未修改密码前受后端拦截器限制，仅放行改密与登出相关接口；支持个人中心近期登录设备/IP 追踪与一键撤销信任。
+  - 支持「7 天内自动登录」（168 小时 JWT 与 Cookie 同步）与普通会话模式；内置极客蓝、青翠绿、紫罗兰、蛋黄琥珀 4 套主题色、深浅色切换、站内通知中心及全屏开屏转场。
 
 ## 技术栈
 
 - **后端 (`springboot/`)**：Java 21、Spring Boot 3.3.5、MyBatis 3.0.3、PageHelper 1.4.7、MySQL 8、Spring WebFlux、Hutool 5.8.35、Apache POI 5.3.0、`java-jwt` 4.3.0
-- **前端 (`vue/`)**：Vue 3.5、Vite 6.2、Vue Router 4.5、Element Plus 2.14、ECharts 5.6、`@vueuse/core`、`@vueuse/motion`、`markdown-it`、`@wangeditor/editor`
+- **前端 (`vue/`)**：Vue 3.5、Vite 6.2、Vue Router 4.5、Element Plus 2.14、ECharts 5.6、`@tiptap/vue-3` (3.35)、`@vueuse/core`、`@vueuse/motion`、`markdown-it`
 
 ## 目录结构
 
@@ -83,7 +83,7 @@ npm install
 npm run dev
 ```
 
-启动后访问 `http://localhost:5173`。默认对接 `8080` 端口上的本地后端（除 [vue/src/utils/request.js](./vue/src/utils/request.js) 外，文件上传、Excel 导出及 DeepSeek 流式请求在部分页面视图中直接指向 `localhost:8080` 或 `127.0.0.1:8080`，如修改后端端口需同步调整对应视图代码）。
+启动后访问 `http://localhost:5173`。默认对接 `http://localhost:8080` 上的本地后端；所有 API、文件上传、导出及流式请求均已通过环境变量 `VITE_API_BASE_URL` 与 [vue/src/utils/apiBase.js](./vue/src/utils/apiBase.js) 统一收口管理，如需更改后端地址仅需调整配置。
 
 初始化脚本内置了以下可登录账号（预设资源路径若缺少本地 `files/` 上传目录可能裂图，重新上传即可）：
 
@@ -98,7 +98,7 @@ npm run dev
 **前端测试与构建**（`vue/` 目录）：
 
 ```bash
-node --test
+node --test tests/*.test.mjs
 npm run build
 ```
 
