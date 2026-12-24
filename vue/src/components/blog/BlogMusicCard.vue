@@ -224,7 +224,7 @@ import {
   clampVolumePercent,
   formatMediaDuration,
   normalizeMediaCoverUrl,
-} from '@/utils/notebookMedia.js'
+} from '@/utils/blogMedia.js'
 
 const VOLUME_STORAGE_KEY = 'star_realm_music_volume'
 
@@ -352,7 +352,7 @@ const ensureStreamAndPlay = async () => {
   loadingAudio.value = true
   autoplayPending.value = true
   try {
-    const res = await request.get('/notebooks/media/netease/audio', {
+    const res = await request.get('/blogs/media/netease/audio', {
       params: { songId: sid },
     })
     const data = res?.data

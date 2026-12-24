@@ -22,7 +22,7 @@
         >
           <el-option label="账单流水" value="BILL" />
           <el-option label="存钱计划" value="PLAN" />
-          <el-option label="理财日记" value="NOTEBOOK" />
+          <el-option label="理财博客" value="BLOG" />
           <el-option label="普通用户" value="USER" />
           <el-option label="管理员" value="ADMIN" />
         </el-select>
@@ -267,7 +267,7 @@ const formatSenderRole = (role) => {
 
 const getModuleTagType = (module) => {
   if (module === 'USER' || module === 'ADMIN') return 'danger'
-  if (module === 'PLAN' || module === 'NOTEBOOK') return 'warning'
+  if (module === 'PLAN' || module === 'BLOG') return 'warning'
   return 'primary'
 }
 

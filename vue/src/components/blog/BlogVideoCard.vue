@@ -50,7 +50,7 @@
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
           referrerpolicy="no-referrer-when-downgrade"
-          title="日记内嵌视频播放器"
+          title="博客内嵌视频播放器"
       ></iframe>
 
       <div v-else class="nb-video-poster">
@@ -83,7 +83,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { buildMediaPlatformUrls, normalizeMediaCoverUrl } from '@/utils/notebookMedia.js'
+import { buildMediaPlatformUrls, normalizeMediaCoverUrl } from '@/utils/blogMedia.js'
 
 const props = defineProps({
   mode: { type: String, default: 'view' },

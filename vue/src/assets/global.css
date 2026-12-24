@@ -839,7 +839,7 @@ html.dark .el-card {
   box-shadow: var(--mica-shadow-dark) !important;
 }
 
-/* 嵌套在大 Card 内部的小 Card（如存钱计划小卡片、理财日记小卡片）采用次级主题色底，层次分明且完全跟随主题 */
+/* 嵌套在大 Card 内部的小 Card（如存钱计划小卡片、理财博客小卡片）采用次级主题色底，层次分明且完全跟随主题 */
 .el-card .el-card {
   background-color: var(--table-row-alt-bg, #eef4fc) !important;
   border: 1px solid var(--table-border-color, #d3e1f4) !important;

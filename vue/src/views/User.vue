@@ -43,7 +43,7 @@
           <template #default="scope">
             <el-tooltip
                 v-if="scope.row.accountBanned === 1 || scope.row.banned === 1"
-                :content="'账号封禁原因：' + (scope.row.accountBanReason || scope.row.banReason || '存钱日记/计划/简介内容违规') + (scope.row.accountBanTime ? ' (' + scope.row.accountBanTime + ')' : '')"
+                :content="'账号封禁原因：' + (scope.row.accountBanReason || scope.row.banReason || '理财博客/计划/简介内容违规') + (scope.row.accountBanTime ? ' (' + scope.row.accountBanTime + ')' : '')"
                 placement="top"
             >
               <el-tag type="danger" effect="dark" size="small">账号已封禁</el-tag>
@@ -214,11 +214,11 @@
       </template>
     </el-dialog>
 
-    <!-- 账号封禁弹窗：仅针对存钱日记、存钱计划、个人简介等社区内容违规 -->
-    <el-dialog v-model="data.banVisible" title="封禁违规账号（存钱日记 / 存钱计划 / 个人简介违规）" width="min(calc(500px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
+    <!-- 账号封禁弹窗：仅针对理财博客、存钱计划、个人简介等社区内容违规 -->
+    <el-dialog v-model="data.banVisible" title="封禁违规账号（理财博客 / 存钱计划 / 个人简介违规）" width="min(calc(500px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
       <el-form :model="data.banForm" label-position="top" style="padding: 4px 10px 0;">
         <el-alert
-            title="注意：全账号封禁仅适用于「存钱日记」、「存钱计划」或「个人简介」出现违规违禁内容。封禁后该用户将被强制下线且无法登录。若仅需限制 AI 对话功能，请使用【AI审核】。"
+            title="注意：全账号封禁仅适用于「理财博客」、「存钱计划」或「个人简介」出现违规违禁内容。封禁后该用户将被强制下线且无法登录。若仅需限制 AI 对话功能，请使用【AI审核】。"
             type="warning"
             :closable="false"
             show-icon
@@ -227,7 +227,7 @@
         <el-form-item label="目标账号">
           <el-input :model-value="data.banForm.username + (data.banForm.nickname ? ' (' + data.banForm.nickname + ')' : '')" disabled />
         </el-form-item>
-        <el-form-item label="快捷违规原因（日记 / 计划 / 简介违规）">
+        <el-form-item label="快捷违规原因（博客 / 计划 / 简介违规）">
           <div style="display: flex; flex-wrap: wrap; gap: 6px;">
             <el-tag
                 v-for="preset in banReasonPresets"
@@ -419,12 +419,12 @@ import {ElMessage, ElMessageBox} from 'element-plus'
 import { validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
 import { getStoredLoginUser } from "@/utils/auth.js";
 
-// 账号封禁原因预设：严格对应存钱日记、存钱计划、个人简介等社区内容违规
+// 账号封禁原因预设：严格对应理财博客、存钱计划、个人简介等社区内容违规
 const banReasonPresets = [
-  '存钱日记（理财日记）包含违禁、低俗或违法违规内容，违反《星界用户服务协议》',
+  '理财博客包含违禁、低俗或违法违规内容，违反《星界用户服务协议》',
   '存钱计划标题或详情存在违规导流、欺诈或不良信息',
   '个人简介或昵称包含违禁敏感词汇、冒充官方或恶意营销信息',
-  '多次在存钱日记/存钱计划/个人简介中发布违规内容，屡教不改'
+  '多次在理财博客/存钱计划/个人简介中发布违规内容，屡教不改'
 ]
 
 const data = reactive({

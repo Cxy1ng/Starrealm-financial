@@ -1,23 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  NOTEBOOK_SOCIAL_PREVIEW_ENABLED,
-  NOTEBOOK_BRIGHT_GRADIENTS,
+  BLOG_SOCIAL_PREVIEW_ENABLED,
+  BLOG_BRIGHT_GRADIENTS,
   parseMediaInput,
   buildMediaPlatformUrls,
   normalizeMediaCoverUrl,
   formatMediaDuration,
   clampVolumePercent,
-  getNotebookPresetGradient,
-  isNotebookPresetGradient,
-  resolveNotebookImageSrc,
-  splitNotebookContentSegments,
+  getBlogPresetGradient,
+  isBlogPresetGradient,
+  resolveBlogImageSrc,
+  splitBlogContentSegments,
   estimateReadingStats,
   clampCropPan,
-} from '../src/utils/notebookMedia.js'
+} from '../src/utils/blogMedia.js'
 
 test('默认关闭社交预览开关并保留三态可见范围元数据', () => {
-  assert.equal(NOTEBOOK_SOCIAL_PREVIEW_ENABLED, false)
+  assert.equal(BLOG_SOCIAL_PREVIEW_ENABLED, false)
 })
 
 test('parseMediaInput 准确提取网易云/B站/YouTube 链接与拒绝任意外链', () => {
@@ -50,14 +50,14 @@ test('buildMediaPlatformUrls 生成受控官方播放器及原站地址', () => 
   assert.equal(buildMediaPlatformUrls({ platform: 'other', mediaId: '12345' }), null)
 })
 
-test('splitNotebookContentSegments 拆分卡片并过滤高危 XSS/本地音视频标签', () => {
+test('splitBlogContentSegments 拆分卡片并过滤高危 XSS/本地音视频标签', () => {
   const raw =
     '<p onclick="alert(1)">前导段落</p><video src="/files/a.mp4"></video>' +
     '<div data-type="music-card" data-platform="netease" data-song-id="186016" data-title="夜曲" data-artist="周杰伦"></div>' +
     '<div data-type="video-card" data-platform="bilibili" data-video-id="BV1xx411c7mD" data-page="2" data-title="复盘"></div>' +
     '<script>evil()</script><p>结语</p>'
 
-  const segs = splitNotebookContentSegments(raw)
+  const segs = splitBlogContentSegments(raw)
   assert.equal(segs.length, 4)
   assert.equal(segs[0].type, 'html')
   assert.equal(segs[0].html, '<p>前导段落</p>')
@@ -109,17 +109,17 @@ test('formatMediaDuration 与 clampVolumePercent 边界正确', () => {
   assert.equal(clampVolumePercent('abc', 75), 75)
 })
 
-test('NOTEBOOK_BRIGHT_GRADIENTS 与 resolveNotebookImageSrc 正常映射多层极光霓虹且透传外链', () => {
-  assert.equal(NOTEBOOK_BRIGHT_GRADIENTS.length, 5)
-  assert.equal(NOTEBOOK_BRIGHT_GRADIENTS[0].token, 'gradient:neon-aurora')
-  for (const preset of NOTEBOOK_BRIGHT_GRADIENTS) {
+test('BLOG_BRIGHT_GRADIENTS 与 resolveBlogImageSrc 正常映射多层极光霓虹且透传外链', () => {
+  assert.equal(BLOG_BRIGHT_GRADIENTS.length, 5)
+  assert.equal(BLOG_BRIGHT_GRADIENTS[0].token, 'gradient:neon-aurora')
+  for (const preset of BLOG_BRIGHT_GRADIENTS) {
     assert.ok(preset.token.startsWith('gradient:'))
     assert.ok(preset.svgDataUrl.startsWith('data:image/svg+xml;charset=utf-8,'))
     assert.ok(preset.gradientCss.includes('radial-gradient'))
-    assert.equal(isNotebookPresetGradient(preset.token), true)
-    assert.equal(resolveNotebookImageSrc(preset.token), preset.svgDataUrl)
-    assert.equal(getNotebookPresetGradient(preset.token)?.label, preset.label)
+    assert.equal(isBlogPresetGradient(preset.token), true)
+    assert.equal(resolveBlogImageSrc(preset.token), preset.svgDataUrl)
+    assert.equal(getBlogPresetGradient(preset.token)?.label, preset.label)
   }
-  assert.equal(isNotebookPresetGradient('/files/a.png'), false)
-  assert.equal(resolveNotebookImageSrc('/files/a.png'), '/files/a.png')
+  assert.equal(isBlogPresetGradient('/files/a.png'), false)
+  assert.equal(resolveBlogImageSrc('/files/a.png'), '/files/a.png')
 })

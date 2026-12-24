@@ -22,7 +22,7 @@
           <el-option label="账单流水" value="BILL" />
           <el-option label="存钱计划" value="PLAN" />
           <el-option label="存钱明细" value="PLAN_DETAIL" />
-          <el-option label="理财日记" value="NOTEBOOK" />
+          <el-option label="理财博客" value="BLOG" />
           <el-option v-if="isAdmin" label="普通用户" value="USER" />
           <el-option v-if="isAdmin" label="管理员" value="ADMIN" />
         </el-select>

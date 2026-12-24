@@ -8,7 +8,7 @@
           v-html="seg.html"
           @click="handleFragmentClick"
       ></div>
-      <NotebookMusicCard
+      <BlogMusicCard
           v-else-if="seg.type === 'music-card'"
           mode="view"
           :song-id="seg.attrs.songId"
@@ -16,7 +16,7 @@
           :artist="seg.attrs.artist"
           :cover="seg.attrs.cover"
       />
-      <NotebookVideoCard
+      <BlogVideoCard
           v-else-if="seg.type === 'video-card'"
           mode="view"
           :platform="seg.attrs.platform"
@@ -38,15 +38,15 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { splitNotebookContentSegments } from '@/utils/notebookMedia.js'
-import NotebookMusicCard from './NotebookMusicCard.vue'
-import NotebookVideoCard from './NotebookVideoCard.vue'
+import { splitBlogContentSegments } from '@/utils/blogMedia.js'
+import BlogMusicCard from './BlogMusicCard.vue'
+import BlogVideoCard from './BlogVideoCard.vue'
 
 const props = defineProps({
   content: { type: String, default: '' },
 })
 
-const segments = computed(() => splitNotebookContentSegments(props.content))
+const segments = computed(() => splitBlogContentSegments(props.content))
 
 const viewerVisible = ref(false)
 const viewerUrls = ref([])

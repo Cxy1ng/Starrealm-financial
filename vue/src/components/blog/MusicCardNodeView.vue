@@ -1,6 +1,6 @@
 <template>
   <node-view-wrapper>
-    <NotebookMusicCard
+    <BlogMusicCard
         mode="edit"
         :selected="selected"
         :song-id="node.attrs.songId"
@@ -15,7 +15,7 @@
 
 <script setup>
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
-import NotebookMusicCard from './NotebookMusicCard.vue'
+import BlogMusicCard from './BlogMusicCard.vue'
 
 const props = defineProps(nodeViewProps)
 

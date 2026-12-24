@@ -56,8 +56,8 @@
             <el-menu-item index="/main/plan">
               {{ data.user.perm >= 10 ? '存钱计划审核' : '存钱计划' }}
             </el-menu-item>
-            <el-menu-item index="/main/notebook">
-              {{ data.user.perm >= 10 ? '理财日记审核' : '理财日记' }}
+            <el-menu-item index="/main/blog">
+              {{ data.user.perm >= 10 ? '理财博客审核' : '理财博客' }}
             </el-menu-item>
           </el-sub-menu>
 
@@ -375,7 +375,7 @@ let notifTimer = null;
 const isPageScrollLocked = computed(() => Boolean(route.meta?.lockPageScroll));
 
 const activeMenuPath = computed(() => {
-  if (route.path.startsWith("/main/notebook")) return "/main/notebook";
+  if (route.path.startsWith("/main/blog")) return "/main/blog";
   if (route.path.startsWith("/main/planDetail")) return "/main/plan";
   return route.path;
 });

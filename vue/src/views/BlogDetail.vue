@@ -1,6 +1,6 @@
 <template>
   <div v-loading="loading" class="nb-detail-page">
-    <template v-if="notebook">
+    <template v-if="blog">
       <!-- 顶部 Hero 大背景头图区：带标题、作者信息与快捷小工具按钮 -->
       <section
           class="nb-hero-banner"
@@ -12,7 +12,7 @@
         <div
             v-if="heroBgUrl"
             class="nb-hero-bg-layer"
-            :class="{ 'is-blurred-fallback': !notebook.banner && !presetHero }"
+            :class="{ 'is-blurred-fallback': !blog.banner && !presetHero }"
             :style="{ backgroundImage: `url('${heroBgUrl}')` }"
         ></div>
         <div v-else class="nb-hero-bg-gradient"></div>
@@ -33,7 +33,7 @@
             </button>
             <button v-else type="button" class="glass-pill-btn" @click="goBack">
               <el-icon><ArrowLeft /></el-icon>
-              <span>{{ isFromBlackRoom ? '返回小黑屋' : '返回日记' }}</span>
+              <span>{{ isFromBlackRoom ? '返回小黑屋' : '返回博客' }}</span>
             </button>
           </div>
 
@@ -51,10 +51,10 @@
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item
-                        v-for="opt in NOTEBOOK_VISIBILITY_OPTIONS"
+                        v-for="opt in BLOG_VISIBILITY_OPTIONS"
                         :key="opt.value"
                         :command="opt.value"
-                        :disabled="opt.value === (notebook.visibility || 'PRIVATE')"
+                        :disabled="opt.value === (blog.visibility || 'PRIVATE')"
                     >
                       <span>{{ opt.label }}</span>
                     </el-dropdown-item>
@@ -64,7 +64,7 @@
 
               <button type="button" class="glass-pill-btn is-primary" @click="goEdit">
                 <el-icon><Edit /></el-icon>
-                <span>{{ Number(notebook.isHidden) === 1 ? '整改编辑' : '编辑日记' }}</span>
+                <span>{{ Number(blog.isHidden) === 1 ? '整改编辑' : '编辑博客' }}</span>
               </button>
 
               <button type="button" class="glass-pill-btn is-danger" @click="handleDelete">
@@ -73,14 +73,14 @@
               </button>
             </template>
 
-            <!-- 管理员治理工具（严禁管理员编辑他人日记，仅可隐藏或删除） -->
+            <!-- 管理员治理工具（严禁管理员编辑他人博客，仅可隐藏或删除） -->
             <template v-else-if="isAdmin">
               <button
-                  v-if="Number(notebook.isHidden || 0) === 0"
+                  v-if="Number(blog.isHidden || 0) === 0"
                   type="button"
                   class="glass-pill-btn is-warning"
-                  :disabled="!canAdminHideItem(notebook)"
-                  :title="canAdminHideItem(notebook) ? '移入小黑屋等待用户修改' : '已达 2 次整改上限，不可再隐藏'"
+                  :disabled="!canAdminHideItem(blog)"
+                  :title="canAdminHideItem(blog) ? '移入小黑屋等待用户修改' : '已达 2 次整改上限，不可再隐藏'"
                   @click="handleAdminHide"
               >
                 <el-icon><Lock /></el-icon>
@@ -99,16 +99,16 @@
         <div class="nb-hero-footer">
           <div class="hero-badges-row">
             <span class="hero-vis-badge">{{ visibilityMeta.label }}</span>
-            <span v-if="Number(notebook.isHidden) === 1" class="hero-hidden-badge">小黑屋整改中</span>
+            <span v-if="Number(blog.isHidden) === 1" class="hero-hidden-badge">小黑屋整改中</span>
           </div>
-          <h1 class="nb-hero-title">{{ notebook.title }}</h1>
+          <h1 class="nb-hero-title">{{ blog.title }}</h1>
           <div class="nb-hero-meta-row">
             <div class="author-chip">
-              <el-avatar :size="30" :src="notebook.userAvatar || avatarFallback" />
-              <span class="author-name">{{ notebook.userNickname || notebook.userName || '匿名用户' }}</span>
+              <el-avatar :size="30" :src="blog.userAvatar || avatarFallback" />
+              <span class="author-name">{{ blog.userNickname || blog.userName || '匿名用户' }}</span>
             </div>
             <span class="meta-sep">·</span>
-            <span class="num-font">发布于 {{ notebook.date }}</span>
+            <span class="num-font">发布于 {{ blog.date }}</span>
             <template v-if="formattedUpdatedAt">
               <span class="meta-sep">·</span>
               <span class="num-font">更新于 {{ formattedUpdatedAt }}</span>
@@ -121,45 +121,45 @@
 
       <!-- 小黑屋整改警示条 -->
       <el-alert
-          v-if="Number(notebook.isHidden) === 1"
+          v-if="Number(blog.isHidden) === 1"
           type="warning"
           show-icon
           :closable="false"
           class="nb-detail-alert"
       >
         <template #title>
-          该日记已被移入小黑屋（原因：{{ notebook.hideReason || '待整改' }}），当前重发进度 {{ notebook.republishCount || 0 }} / 2 次
+          该博客已被移入小黑屋（原因：{{ blog.hideReason || '待整改' }}），当前重发进度 {{ blog.republishCount || 0 }} / 2 次
         </template>
       </el-alert>
 
       <!-- 正文阅读区 -->
       <article class="nb-article-card">
-        <NotebookRichViewer :content="notebook.content" />
+        <BlogRichViewer :content="blog.content" />
       </article>
 
-      <!-- 正文页脚互动工具区与评论预留区（当前由 NOTEBOOK_SOCIAL_PREVIEW_ENABLED 开关默认隐藏，社交模块开放后一键启用） -->
+      <!-- 正文页脚互动工具区与评论预留区（当前由 BLOG_SOCIAL_PREVIEW_ENABLED 开关默认隐藏，社交模块开放后一键启用） -->
       <template v-if="showSocialModules && !isPreviewMode">
         <section class="nb-footer-actions-card">
           <div class="footer-stats-left">
             <span class="stat-chip num-font">
               <el-icon><View /></el-icon>
-              <span>浏览 {{ notebook.viewCount || 0 }}</span>
+              <span>浏览 {{ blog.viewCount || 0 }}</span>
             </span>
             <button
                 type="button"
                 class="interact-pill-btn"
-                :class="{ active: notebook.currentReaction === 'LIKE' }"
+                :class="{ active: blog.currentReaction === 'LIKE' }"
                 @click="handleToggleReaction('LIKE')"
             >
-              <span>👍 赞 {{ notebook.likeCount || 0 }}</span>
+              <span>👍 赞 {{ blog.likeCount || 0 }}</span>
             </button>
             <button
                 type="button"
                 class="interact-pill-btn is-dislike"
-                :class="{ active: notebook.currentReaction === 'DISLIKE' }"
+                :class="{ active: blog.currentReaction === 'DISLIKE' }"
                 @click="handleToggleReaction('DISLIKE')"
             >
-              <span>👎 踩 {{ notebook.dislikeCount || 0 }}</span>
+              <span>👎 踩 {{ blog.dislikeCount || 0 }}</span>
             </button>
           </div>
 
@@ -167,21 +167,21 @@
             <button
                 type="button"
                 class="interact-pill-btn is-fav"
-                :class="{ active: Boolean(notebook.favorited) }"
+                :class="{ active: Boolean(blog.favorited) }"
                 @click="handleToggleFavorite"
             >
               <el-icon><Star /></el-icon>
-              <span>{{ notebook.favorited ? '已收藏' : '收藏' }} {{ notebook.favoriteCount || 0 }}</span>
+              <span>{{ blog.favorited ? '已收藏' : '收藏' }} {{ blog.favoriteCount || 0 }}</span>
             </button>
             <button
                 v-if="!isAuthor && !isAdmin"
                 type="button"
                 class="interact-pill-btn is-report"
-                :disabled="Boolean(notebook.reported)"
+                :disabled="Boolean(blog.reported)"
                 @click="reportDialogVisible = true"
             >
               <el-icon><Warning /></el-icon>
-              <span>{{ notebook.reported ? '已举报' : '举报' }}</span>
+              <span>{{ blog.reported ? '已举报' : '举报' }}</span>
             </button>
           </div>
         </section>
@@ -198,10 +198,10 @@
         </section>
       </template>
 
-      <NotebookReportDialog
+      <BlogReportDialog
           v-model="reportDialogVisible"
-          :notebook-id="notebook.id"
-          :notebook-title="notebook.title"
+          :blog-id="blog.id"
+          :blog-title="blog.title"
           @submitted="handleReportSubmitted"
       />
     </template>
@@ -219,63 +219,63 @@ import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import { canAdminHideItem, promptGovernanceReason } from '@/utils/governance.js'
 import {
-  NOTEBOOK_SOCIAL_PREVIEW_ENABLED,
-  NOTEBOOK_VISIBILITY_OPTIONS,
+  BLOG_SOCIAL_PREVIEW_ENABLED,
+  BLOG_VISIBILITY_OPTIONS,
   estimateReadingStats,
-  getNotebookPresetGradient,
+  getBlogPresetGradient,
   getVisibilityMeta,
-} from '@/utils/notebookMedia.js'
-import { resolveNotebookBannerSrc } from '@/utils/notebookMediaAssets.js'
-import NotebookRichViewer from '@/components/notebook/NotebookRichViewer.vue'
-import NotebookReportDialog from '@/components/notebook/NotebookReportDialog.vue'
+} from '@/utils/blogMedia.js'
+import { resolveBlogBannerSrc } from '@/utils/blogMediaAssets.js'
+import BlogRichViewer from '@/components/blog/BlogRichViewer.vue'
+import BlogReportDialog from '@/components/blog/BlogReportDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
 const currentUser = ref(getStoredLoginUser())
 
-const showSocialModules = NOTEBOOK_SOCIAL_PREVIEW_ENABLED
+const showSocialModules = BLOG_SOCIAL_PREVIEW_ENABLED
 const loading = ref(false)
 const updatingVis = ref(false)
-const notebook = ref(null)
+const blog = ref(null)
 const reportDialogVisible = ref(false)
-const previewReturnPath = ref('/main/notebook/new')
+const previewReturnPath = ref('/main/blog/new')
 
-const isPreviewMode = computed(() => route.name === 'notebookPreview')
+const isPreviewMode = computed(() => route.name === 'blogPreview')
 const isAdmin = computed(() => Number(currentUser.value?.perm || 0) >= 10)
 const isFromBlackRoom = computed(() => route.query.from === 'blackroom')
 const isAuthor = computed(() => {
-  if (!notebook.value || !currentUser.value || isAdmin.value) return false
-  return Number(notebook.value.userId) === Number(currentUser.value.id)
+  if (!blog.value || !currentUser.value || isAdmin.value) return false
+  return Number(blog.value.userId) === Number(currentUser.value.id)
 })
 
-const effectiveBanner = computed(() => notebook.value?.banner || notebook.value?.cover || '')
-const presetHero = computed(() => getNotebookPresetGradient(effectiveBanner.value))
+const effectiveBanner = computed(() => blog.value?.banner || blog.value?.cover || '')
+const presetHero = computed(() => getBlogPresetGradient(effectiveBanner.value))
 const isBrightPresetHero = computed(() => Boolean(presetHero.value && !presetHero.value.isNeonDark))
 const isNeonPresetHero = computed(() => Boolean(presetHero.value && presetHero.value.isNeonDark))
-const heroBgUrl = computed(() => resolveNotebookBannerSrc(effectiveBanner.value))
-const visibilityMeta = computed(() => getVisibilityMeta(notebook.value?.visibility))
-const readingStats = computed(() => estimateReadingStats(notebook.value?.content || ''))
+const heroBgUrl = computed(() => resolveBlogBannerSrc(effectiveBanner.value))
+const visibilityMeta = computed(() => getVisibilityMeta(blog.value?.visibility))
+const readingStats = computed(() => estimateReadingStats(blog.value?.content || ''))
 const formattedUpdatedAt = computed(() => {
-  if (!notebook.value?.updatedAt) return ''
-  return dayjs(notebook.value.updatedAt).format('YYYY-MM-DD HH:mm')
+  if (!blog.value?.updatedAt) return ''
+  return dayjs(blog.value.updatedAt).format('YYYY-MM-DD HH:mm')
 })
 
 const loadDetail = async () => {
   if (isPreviewMode.value) {
     const uid = currentUser.value?.id || 'guest'
     try {
-      const raw = sessionStorage.getItem(`sr_notebook_preview_draft_u${uid}`)
+      const raw = sessionStorage.getItem(`sr_blog_preview_draft_u${uid}`)
       if (raw) {
         const parsed = JSON.parse(raw)
-        if (parsed?.notebook) {
-          notebook.value = parsed.notebook
-          previewReturnPath.value = parsed.returnPath || '/main/notebook/new'
+        if (parsed?.blog) {
+          blog.value = parsed.blog
+          previewReturnPath.value = parsed.returnPath || '/main/blog/new'
           return
         }
       }
     } catch {}
     ElMessage.info('暂无草稿预览内容，已返回编辑页')
-    router.replace('/main/notebook/new')
+    router.replace('/main/blog/new')
     return
   }
 
@@ -283,23 +283,23 @@ const loadDetail = async () => {
   if (!id) return
   loading.value = true
   try {
-    const res = await request.get(`/notebooks/${id}`)
+    const res = await request.get(`/blogs/${id}`)
     if (res?.code === 200 && res.data) {
-      notebook.value = res.data
+      blog.value = res.data
       if (showSocialModules) {
-        request.post(`/notebooks/${id}/view`).then((vr) => {
-          if (vr?.code === 200 && vr.data?.viewCount !== undefined && notebook.value) {
-            notebook.value.viewCount = vr.data.viewCount
+        request.post(`/blogs/${id}/view`).then((vr) => {
+          if (vr?.code === 200 && vr.data?.viewCount !== undefined && blog.value) {
+            blog.value.viewCount = vr.data.viewCount
           }
         }).catch(() => {})
       }
     } else {
-      ElMessage.error(res?.msg || '日记不存在或无权限访问')
-      router.replace('/main/notebook')
+      ElMessage.error(res?.msg || '博客不存在或无权限访问')
+      router.replace('/main/blog')
     }
   } catch (err) {
-    ElMessage.error(err?.response?.data?.msg || '日记加载失败或无访问权限')
-    router.replace('/main/notebook')
+    ElMessage.error(err?.response?.data?.msg || '博客加载失败或无访问权限')
+    router.replace('/main/blog')
   } finally {
     loading.value = false
   }
@@ -314,31 +314,31 @@ watch(
 )
 
 const goBack = () => {
-  router.push(isFromBlackRoom.value ? '/main/black-room' : '/main/notebook')
+  router.push(isFromBlackRoom.value ? '/main/black-room' : '/main/blog')
 }
 
 const returnFromPreview = () => {
   const uid = currentUser.value?.id || 'guest'
   try {
-    sessionStorage.setItem(`sr_notebook_preview_returning_u${uid}`, '1')
+    sessionStorage.setItem(`sr_blog_preview_returning_u${uid}`, '1')
   } catch {}
-  router.push(previewReturnPath.value || '/main/notebook/new')
+  router.push(previewReturnPath.value || '/main/blog/new')
 }
 
 const goEdit = () => {
-  if (!notebook.value?.id) return
-  const query = isFromBlackRoom.value || Number(notebook.value.isHidden) === 1 ? { from: 'blackroom' } : {}
-  router.push({ path: `/main/notebook/${notebook.value.id}/edit`, query })
+  if (!blog.value?.id) return
+  const query = isFromBlackRoom.value || Number(blog.value.isHidden) === 1 ? { from: 'blackroom' } : {}
+  router.push({ path: `/main/blog/${blog.value.id}/edit`, query })
 }
 
 const handleChangeVisibility = async (nextVis) => {
-  if (!notebook.value?.id) return
+  if (!blog.value?.id) return
   updatingVis.value = true
   try {
-    const res = await request.put(`/notebooks/${notebook.value.id}/visibility`, { visibility: nextVis })
+    const res = await request.put(`/blogs/${blog.value.id}/visibility`, { visibility: nextVis })
     if (res?.code === 200) {
-      notebook.value.visibility = res.data?.visibility || nextVis
-      ElMessage.success(`已调整为「${getVisibilityMeta(notebook.value.visibility).label}」`)
+      blog.value.visibility = res.data?.visibility || nextVis
+      ElMessage.success(`已调整为「${getVisibilityMeta(blog.value.visibility).label}」`)
     } else {
       ElMessage.error(res?.msg || '修改可见范围失败')
     }
@@ -350,18 +350,18 @@ const handleChangeVisibility = async (nextVis) => {
 }
 
 const handleAdminHide = async () => {
-  if (!notebook.value) return
-  if (!canAdminHideItem(notebook.value)) {
-    ElMessage.warning('该日记已达到最多 2 次整改重发上限，不可再隐藏')
+  if (!blog.value) return
+  if (!canAdminHideItem(blog.value)) {
+    ElMessage.warning('该博客已达到最多 2 次整改重发上限，不可再隐藏')
     return
   }
   const reason = await promptGovernanceReason({
-    title: '隐藏理财日记至小黑屋',
-    message: `隐藏「${notebook.value.title}」后将通知作者整改重发（最多 2 次），请填写隐藏原因：`,
+    title: '隐藏理财博客至小黑屋',
+    message: `隐藏「${blog.value.title}」后将通知作者整改重发（最多 2 次），请填写隐藏原因：`,
     confirmText: '确认隐藏',
   })
   if (!reason) return
-  const res = await request.put(`/notebooks/${notebook.value.id}/hide`, { reason })
+  const res = await request.put(`/blogs/${blog.value.id}/hide`, { reason })
   if (res?.code === 200) {
     ElMessage.success('已移入小黑屋并通知作者')
     loadDetail()
@@ -371,17 +371,17 @@ const handleAdminHide = async () => {
 }
 
 const handleDelete = async () => {
-  if (!notebook.value?.id) return
+  if (!blog.value?.id) return
   if (isAdmin.value) {
     const reason = await promptGovernanceReason({
-      title: '管理员删除理财日记确认',
-      message: '删除该理财日记将通知对应用户并保留 30 天冷静期，请填写删除理由：',
+      title: '管理员删除理财博客确认',
+      message: '删除该理财博客将通知对应用户并保留 30 天冷静期，请填写删除理由：',
       confirmText: '确认删除',
     })
     if (!reason) return
-    const res = await request.delete(`/notebooks/${notebook.value.id}`, { params: { reason } })
+    const res = await request.delete(`/blogs/${blog.value.id}`, { params: { reason } })
     if (res?.code === 200) {
-      ElMessage.success('已删除日记')
+      ElMessage.success('已删除博客')
       goBack()
     } else {
       ElMessage.error(res?.msg || '删除失败')
@@ -390,12 +390,12 @@ const handleDelete = async () => {
   }
 
   try {
-    await ElMessageBox.confirm('确定删除这篇理财日记吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
+    await ElMessageBox.confirm('确定删除这篇理财博客吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
       confirmButtonText: '确认',
       cancelButtonText: '取消',
       type: 'warning',
     })
-    const res = await request.delete(`/notebooks/${notebook.value.id}`)
+    const res = await request.delete(`/blogs/${blog.value.id}`)
     if (res?.code === 200) {
       ElMessage.success('删除成功')
       goBack()
@@ -406,33 +406,33 @@ const handleDelete = async () => {
 }
 
 const handleToggleReaction = async (type) => {
-  if (!notebook.value?.id) return
-  const res = await request.post(`/notebooks/${notebook.value.id}/reaction`, { type })
+  if (!blog.value?.id) return
+  const res = await request.post(`/blogs/${blog.value.id}/reaction`, { type })
   if (res?.code === 200 && res.data) {
-    notebook.value.currentReaction = res.data.currentReaction
-    notebook.value.likeCount = res.data.likeCount
-    notebook.value.dislikeCount = res.data.dislikeCount
+    blog.value.currentReaction = res.data.currentReaction
+    blog.value.likeCount = res.data.likeCount
+    blog.value.dislikeCount = res.data.dislikeCount
   } else {
     ElMessage.error(res?.msg || '操作失败')
   }
 }
 
 const handleToggleFavorite = async () => {
-  if (!notebook.value?.id) return
-  const res = await request.post(`/notebooks/${notebook.value.id}/favorite`)
+  if (!blog.value?.id) return
+  const res = await request.post(`/blogs/${blog.value.id}/favorite`)
   if (res?.code === 200 && res.data) {
-    notebook.value.favorited = res.data.favorited
-    notebook.value.favoriteCount = res.data.favoriteCount
+    blog.value.favorited = res.data.favorited
+    blog.value.favoriteCount = res.data.favoriteCount
   } else {
     ElMessage.error(res?.msg || '操作失败')
   }
 }
 
 const handleReportSubmitted = (data) => {
-  if (!notebook.value) return
-  notebook.value.reported = true
+  if (!blog.value) return
+  blog.value.reported = true
   if (data?.reportCount !== undefined) {
-    notebook.value.reportCount = data.reportCount
+    blog.value.reportCount = data.reportCount
   }
 }
 </script>

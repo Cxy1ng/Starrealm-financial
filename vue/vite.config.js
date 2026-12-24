@@ -54,7 +54,7 @@ export default defineConfig({
         './src/views/User.vue',
         './src/views/Admin.vue',
         './src/views/Bill.vue',
-        './src/views/Notebook.vue',
+        './src/views/Blog.vue',
         './src/views/AIAnalysis.vue',
         './src/views/Personal.vue'
       ]

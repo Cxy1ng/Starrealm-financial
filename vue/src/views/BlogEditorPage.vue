@@ -5,7 +5,7 @@
       <div class="topbar-left">
         <el-button plain @click="handleBack">
           <el-icon style="margin-right: 4px"><ArrowLeft /></el-icon>
-          {{ isFromBlackRoom ? '返回小黑屋' : '返回日记列表' }}
+          {{ isFromBlackRoom ? '返回小黑屋' : '返回博客列表' }}
         </el-button>
         <span class="page-mode-pill" :class="{ 'is-republish': isHiddenRepublish }">
           {{ pageTitleLabel }}
@@ -54,7 +54,7 @@
         class="blackroom-banner"
     >
       <template #title>
-        该日记当前处于「小黑屋」整改状态（隐藏原因：{{ form.hideReason || '内容待整改' }}）· 剩余可重新发布次数：{{ Math.max(0, 2 - (form.republishCount || 0)) }} / 2 次
+        该博客当前处于「小黑屋」整改状态（隐藏原因：{{ form.hideReason || '内容待整改' }}）· 剩余可重新发布次数：{{ Math.max(0, 2 - (form.republishCount || 0)) }} / 2 次
       </template>
     </el-alert>
 
@@ -68,7 +68,7 @@
     >
       <template #title>
         <div class="draft-banner-row">
-          <span>检测到上次未发布的本地草稿「{{ pendingDraftData.title || '无标题日记' }}」（{{ pendingDraftData.savedAt }}）</span>
+          <span>检测到上次未发布的本地草稿「{{ pendingDraftData.title || '无标题博客' }}」（{{ pendingDraftData.savedAt }}）</span>
           <div class="draft-banner-btns">
             <el-button size="small" type="primary" @click="restoreLocalDraft">恢复草稿</el-button>
             <el-button size="small" link @click="discardLocalDraft">丢弃</el-button>
@@ -86,7 +86,7 @@
               type="text"
               maxlength="120"
               class="nb-headline-input"
-              placeholder="请输入日记标题"
+              placeholder="请输入博客标题"
               @input="markDirty"
           />
           <div class="title-sub-row">
@@ -95,7 +95,7 @@
           </div>
         </div>
 
-        <NotebookEditor
+        <BlogEditor
             v-model="form.content"
             @dirty="markDirty"
         />
@@ -106,7 +106,7 @@
         <div class="side-panel-card">
           <div class="side-card-head">
             <div>
-              <h4 class="side-card-title">日记封面图 <span class="req-star">*</span></h4>
+              <h4 class="side-card-title">博客封面图 <span class="req-star">*</span></h4>
               <span class="side-card-sub">列表卡片封面 · 比例 4:3</span>
             </div>
             <el-button size="small" type="primary" plain @click="openCoverCropper">
@@ -115,7 +115,7 @@
           </div>
 
           <div class="cover-preview-frame" @click="openCoverCropper">
-            <img v-if="form.cover" :src="resolveNotebookCoverSrc(form.cover)" alt="日记封面" class="preview-cover-img" />
+            <img v-if="form.cover" :src="resolveBlogCoverSrc(form.cover)" alt="博客封面" class="preview-cover-img" />
             <div v-else class="preview-empty-box">
               <el-icon :size="24"><Picture /></el-icon>
               <span>点击上传 4:3 封面图</span>
@@ -129,7 +129,7 @@
             </div>
             <div class="preset-swatch-grid">
               <button
-                  v-for="preset in NOTEBOOK_VISUAL_PRESETS"
+                  v-for="preset in BLOG_VISUAL_PRESETS"
                   :key="`cover-${preset.key}`"
                   type="button"
                   class="preset-swatch-btn"
@@ -168,10 +168,10 @@
           </div>
 
           <div class="banner-preview-frame" :class="{ 'is-aurora': isBannerPreset }" @click="openBannerCropper">
-            <img v-if="form.banner" :src="resolveNotebookBannerSrc(form.banner)" alt="展示页背景图" class="preview-banner-img" />
+            <img v-if="form.banner" :src="resolveBlogBannerSrc(form.banner)" alt="展示页背景图" class="preview-banner-img" />
             <img
                 v-else-if="form.cover"
-                :src="resolveNotebookBannerSrc(form.cover)"
+                :src="resolveBlogBannerSrc(form.cover)"
                 alt="默认复用封面模糊背景"
                 class="preview-banner-fallback"
                 :class="{ 'is-preset-cover': isCoverPreset }"
@@ -201,7 +201,7 @@
             </div>
             <div class="preset-swatch-grid">
               <button
-                  v-for="preset in NOTEBOOK_VISUAL_PRESETS"
+                  v-for="preset in BLOG_VISUAL_PRESETS"
                   :key="`banner-${preset.key}`"
                   type="button"
                   class="preset-swatch-btn"
@@ -221,7 +221,7 @@
           <h4 class="side-card-title" style="margin-bottom: 10px">可见范围</h4>
           <div class="vis-radio-list">
             <label
-                v-for="opt in NOTEBOOK_VISIBILITY_OPTIONS"
+                v-for="opt in BLOG_VISIBILITY_OPTIONS"
                 :key="opt.value"
                 class="vis-radio-card"
                 :class="{ active: form.visibility === opt.value }"
@@ -247,13 +247,13 @@
     <!-- 封面图裁剪器 (4:3 -> 800x600) -->
     <ImageCropperDialog
         v-model="coverCropVisible"
-        title="裁剪日记封面图 (4:3)"
+        title="裁剪博客封面图 (4:3)"
         ratio-text="4:3"
         :aspect-ratio="4 / 3"
         :output-width="800"
         :output-height="600"
-        :initial-src="isNotebookPresetGradient(form.cover) ? '' : (form.cover || '')"
-        file-name-prefix="notebook-cover"
+        :initial-src="isBlogPresetGradient(form.cover) ? '' : (form.cover || '')"
+        file-name-prefix="blog-cover"
         @uploaded="handleCoverUploaded"
     />
 
@@ -265,8 +265,8 @@
         :aspect-ratio="21 / 9"
         :output-width="1470"
         :output-height="630"
-        :initial-src="isNotebookPresetGradient(form.banner || form.cover) ? '' : (form.banner || form.cover || '')"
-        file-name-prefix="notebook-banner"
+        :initial-src="isBlogPresetGradient(form.banner || form.cover) ? '' : (form.banner || form.cover || '')"
+        file-name-prefix="blog-banner"
         @uploaded="handleBannerUploaded"
     />
   </div>
@@ -281,25 +281,25 @@ import dayjs from 'dayjs'
 import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import {
-  NOTEBOOK_VISIBILITY_OPTIONS,
-  getNotebookPresetGradient,
-  isNotebookPresetGradient,
-} from '@/utils/notebookMedia.js'
+  BLOG_VISIBILITY_OPTIONS,
+  getBlogPresetGradient,
+  isBlogPresetGradient,
+} from '@/utils/blogMedia.js'
 import {
-  NOTEBOOK_VISUAL_PRESETS,
-  resolveNotebookBannerSrc,
-  resolveNotebookCoverSrc,
-} from '@/utils/notebookMediaAssets.js'
+  BLOG_VISUAL_PRESETS,
+  resolveBlogBannerSrc,
+  resolveBlogCoverSrc,
+} from '@/utils/blogMediaAssets.js'
 import ImageCropperDialog from '@/components/ImageCropperDialog.vue'
-import NotebookEditor from '@/components/notebook/NotebookEditor.vue'
+import BlogEditor from '@/components/blog/BlogEditor.vue'
 
 const route = useRoute()
 const router = useRouter()
 const currentUser = ref(getStoredLoginUser())
 
 if (Number(currentUser.value?.perm || 0) >= 10 || currentUser.value?.role !== 'USER') {
-  ElMessage.warning('管理员账户仅支持审核与查看日记，无法新建或编辑个人日记')
-  router.replace('/main/notebook')
+  ElMessage.warning('管理员账户仅支持审核与查看博客，无法新建或编辑个人博客')
+  router.replace('/main/blog')
 }
 
 const isEditMode = computed(() => Boolean(route.params.id))
@@ -316,16 +316,16 @@ const pendingDraftData = ref(null)
 
 const previewDraftStorageKey = computed(() => {
   const uid = currentUser.value?.id || 'guest'
-  return `sr_notebook_preview_draft_u${uid}`
+  return `sr_blog_preview_draft_u${uid}`
 })
 const previewReturnFlagKey = computed(() => {
   const uid = currentUser.value?.id || 'guest'
-  return `sr_notebook_preview_returning_u${uid}`
+  return `sr_blog_preview_returning_u${uid}`
 })
-const activeCoverPreset = computed(() => getNotebookPresetGradient(form.cover))
-const activeBannerPreset = computed(() => getNotebookPresetGradient(form.banner))
+const activeCoverPreset = computed(() => getBlogPresetGradient(form.cover))
+const activeBannerPreset = computed(() => getBlogPresetGradient(form.banner))
 const isCoverPreset = computed(() => Boolean(activeCoverPreset.value))
-const effectiveBannerPreset = computed(() => getNotebookPresetGradient(form.banner || form.cover || ''))
+const effectiveBannerPreset = computed(() => getBlogPresetGradient(form.banner || form.cover || ''))
 const isBannerPreset = computed(() => Boolean(effectiveBannerPreset.value))
 const isBannerNeonDark = computed(() => Boolean(effectiveBannerPreset.value?.isNeonDark))
 
@@ -347,18 +347,18 @@ const form = reactive({
 const draftStorageKey = computed(() => {
   const uid = currentUser.value?.id || 'guest'
   return isEditMode.value
-    ? `sr_notebook_draft_edit_${route.params.id}_u${uid}`
-    : `sr_notebook_draft_new_u${uid}`
+    ? `sr_blog_draft_edit_${route.params.id}_u${uid}`
+    : `sr_blog_draft_new_u${uid}`
 })
 
 const pageTitleLabel = computed(() => {
   if (isHiddenRepublish.value) return '小黑屋整改重发'
-  return isEditMode.value ? '编辑理财日记' : '撰写新日记'
+  return isEditMode.value ? '编辑理财博客' : '撰写新博客'
 })
 
 const submitButtonText = computed(() => {
   if (isHiddenRepublish.value) return '保存并重新发布'
-  return isEditMode.value ? '保存修改' : '发布日记'
+  return isEditMode.value ? '保存修改' : '发布博客'
 })
 
 let draftTimer = null
@@ -397,13 +397,13 @@ const applyPreviewReturnIfNeeded = () => {
     const raw = sessionStorage.getItem(previewDraftStorageKey.value)
     if (!raw) return false
     const parsed = JSON.parse(raw)
-    if (!parsed?.notebook || parsed.returnPath !== route.fullPath) return false
-    const n = parsed.notebook
-    form.title = parsed.rawTitle !== undefined ? parsed.rawTitle : (n.title || '')
-    form.cover = n.cover || ''
-    form.banner = n.banner || ''
-    form.visibility = n.visibility || 'PRIVATE'
-    form.content = parsed.rawContent !== undefined ? parsed.rawContent : (n.content || '')
+    if (!parsed?.blog || parsed.returnPath !== route.fullPath) return false
+    const b = parsed.blog
+    form.title = parsed.rawTitle !== undefined ? parsed.rawTitle : (b.title || '')
+    form.cover = b.cover || ''
+    form.banner = b.banner || ''
+    form.visibility = b.visibility || 'PRIVATE'
+    form.content = parsed.rawContent !== undefined ? parsed.rawContent : (b.content || '')
     pendingDraftData.value = null
     dirty.value = Boolean(parsed.wasDirty)
     return true
@@ -446,7 +446,7 @@ const discardLocalDraft = () => {
   } catch {}
 }
 
-const loadNotebookForEdit = async () => {
+const loadBlogForEdit = async () => {
   const id = route.params.id
   if (!id) {
     Object.assign(form, {
@@ -470,7 +470,7 @@ const loadNotebookForEdit = async () => {
 
   loading.value = true
   try {
-    const res = await request.get(`/notebooks/${id}`)
+    const res = await request.get(`/blogs/${id}`)
     if (res?.code === 200 && res.data) {
       const d = res.data
       Object.assign(form, {
@@ -490,14 +490,14 @@ const loadNotebookForEdit = async () => {
         checkLocalDraft()
       }
     } else {
-      ElMessage.error(res?.msg || '加载日记信息失败')
+      ElMessage.error(res?.msg || '加载博客信息失败')
       skipLeaveGuard.value = true
-      router.replace('/main/notebook')
+      router.replace('/main/blog')
     }
   } catch (err) {
-    ElMessage.error(err?.response?.data?.msg || '无法加载该日记或无访问权限')
+    ElMessage.error(err?.response?.data?.msg || '无法加载该博客或无访问权限')
     skipLeaveGuard.value = true
-    router.replace('/main/notebook')
+    router.replace('/main/blog')
   } finally {
     loading.value = false
   }
@@ -506,7 +506,7 @@ const loadNotebookForEdit = async () => {
 watch(
   () => route.params.id,
   () => {
-    loadNotebookForEdit()
+    loadBlogForEdit()
   },
   { immediate: true }
 )
@@ -547,7 +547,7 @@ const selectPresetBanner = (token) => {
 const handleManualSave = async () => {
   if (isEditMode.value && !isHiddenRepublish.value && form.id) {
     if (!form.title || !form.title.trim()) {
-      ElMessage.warning('请输入日记标题')
+      ElMessage.warning('请输入博客标题')
       return
     }
     if (!form.cover) {
@@ -556,7 +556,7 @@ const handleManualSave = async () => {
     }
     manualSaving.value = true
     try {
-      const res = await request.put(`/notebooks/${form.id}`, {
+      const res = await request.put(`/blogs/${form.id}`, {
         id: form.id,
         title: form.title.trim(),
         cover: form.cover,
@@ -596,9 +596,9 @@ const handlePreviewDetail = () => {
         wasDirty: dirty.value,
         rawTitle: form.title,
         rawContent: form.content,
-        notebook: {
+        blog: {
           id: form.id || null,
-          title: (form.title || '').trim() || '未命名日记',
+          title: (form.title || '').trim() || '未命名博客',
           cover: form.cover || '',
           banner: form.banner || '',
           visibility: form.visibility || 'PRIVATE',
@@ -613,7 +613,7 @@ const handlePreviewDetail = () => {
       })
     )
     skipLeaveGuard.value = true
-    router.push('/main/notebook/preview')
+    router.push('/main/blog/preview')
   } catch {
     ElMessage.error('无法写入预览数据，请检查浏览器存储权限')
   }
@@ -621,11 +621,11 @@ const handlePreviewDetail = () => {
 
 const handleSubmit = async () => {
   if (!form.title || !form.title.trim()) {
-    ElMessage.warning('请输入日记标题')
+    ElMessage.warning('请输入博客标题')
     return
   }
   if (!form.cover) {
-    ElMessage.warning('请先上传并裁剪日记封面图')
+    ElMessage.warning('请先上传并裁剪博客封面图')
     return
   }
   saving.value = true
@@ -640,11 +640,11 @@ const handleSubmit = async () => {
     }
     let res
     if (isHiddenRepublish.value) {
-      res = await request.put(`/notebooks/${form.id}/republish`, payload)
+      res = await request.put(`/blogs/${form.id}/republish`, payload)
     } else if (isEditMode.value) {
-      res = await request.put(`/notebooks/${form.id}`, payload)
+      res = await request.put(`/blogs/${form.id}`, payload)
     } else {
-      res = await request.post('/notebooks', payload)
+      res = await request.post('/blogs', payload)
     }
 
     if (res?.code === 200) {
@@ -655,13 +655,13 @@ const handleSubmit = async () => {
       } catch {}
       dirty.value = false
       skipLeaveGuard.value = true
-      ElMessage.success(isHiddenRepublish.value ? '整改内容已提交并重新发布' : isEditMode.value ? '日记保存成功' : '日记发布成功')
+      ElMessage.success(isHiddenRepublish.value ? '整改内容已提交并重新发布' : isEditMode.value ? '博客保存成功' : '博客发布成功')
       if (isFromBlackRoom.value) {
         router.push('/main/black-room')
       } else if (isEditMode.value && form.id) {
-        router.push(`/main/notebook/${form.id}`)
+        router.push(`/main/blog/${form.id}`)
       } else {
-        router.push('/main/notebook')
+        router.push('/main/blog')
       }
     } else {
       ElMessage.error(res?.msg || '保存失败')
@@ -674,7 +674,7 @@ const handleSubmit = async () => {
 }
 
 const handleBack = () => {
-  router.push(isFromBlackRoom.value ? '/main/black-room' : '/main/notebook')
+  router.push(isFromBlackRoom.value ? '/main/black-room' : '/main/blog')
 }
 
 onBeforeRouteLeave(async () => {
@@ -683,7 +683,7 @@ onBeforeRouteLeave(async () => {
   }
   try {
     await ElMessageBox.confirm(
-      '当前日记尚有未提交的修改（已暂存本地草稿），确认直接离开编辑页吗？',
+      '当前博客尚有未提交的修改（已暂存本地草稿），确认直接离开编辑页吗？',
       '未保存提醒',
       { confirmButtonText: '确认离开', cancelButtonText: '继续编辑', type: 'warning' }
     )

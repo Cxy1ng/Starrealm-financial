@@ -5,7 +5,7 @@
         <el-input
             v-model="data.title"
             class="search-input"
-            placeholder="输入日记标题以查询"
+            placeholder="输入博客标题以查询"
             clearable
             :prefix-icon="Search"
             @keydown.enter.prevent="handleSearch"
@@ -18,7 +18,7 @@
             @change="handleSearch"
         >
           <el-option
-              v-for="opt in NOTEBOOK_VISIBILITY_OPTIONS"
+              v-for="opt in BLOG_VISIBILITY_OPTIONS"
               :key="opt.value"
               :label="opt.label"
               :value="opt.value"
@@ -32,7 +32,7 @@
             v-if="data.user.role === 'USER'"
             @click="goCreatePage"
         >
-          新建日记
+          新建博客
         </el-button>
         <el-button
             type="danger"
@@ -45,7 +45,7 @@
       </div>
     </el-card>
 
-    <!-- 普通用户日记列表（点击进入独立展示页 / 独立编辑页） -->
+    <!-- 普通用户博客列表（点击进入独立展示页 / 独立编辑页） -->
     <el-card style="margin-top: 10px" v-if="data.user.role === 'USER'">
       <el-row :gutter="16" v-if="data.tableData.length">
         <el-col
@@ -60,7 +60,7 @@
           <el-card class="card-content" shadow="hover">
             <div class="card-body">
               <div class="card-cover-wrap" @click="goDetailPage(item.id)">
-                <el-image :src="resolveNotebookCoverSrc(item.cover)" fit="cover" class="card-image" />
+                <el-image :src="resolveBlogCoverSrc(item.cover)" fit="cover" class="card-image" />
                 <span class="cover-vis-badge" :class="`is-${(item.visibility || 'PRIVATE').toLowerCase()}`">
                   {{ getVisibilityMeta(item.visibility).shortLabel }}
                 </span>
@@ -99,10 +99,10 @@
 
       <el-card v-else class="empty-placeholder-card" shadow="never">
         <div class="empty-card-inner">
-          <div class="empty-card-title">暂无理财日记</div>
-          <div class="empty-card-sub">当前还没有任何理财日记，点击上方「新建日记」记录您的第一篇理财心得吧</div>
+          <div class="empty-card-title">暂无理财博客</div>
+          <div class="empty-card-sub">当前还没有任何理财博客，点击上方「新建博客」记录您的第一篇理财心得吧</div>
           <el-button type="primary" size="small" style="margin-top: 8px" @click="goCreatePage">
-            新建理财日记
+            新建理财博客
           </el-button>
         </div>
       </el-card>
@@ -119,8 +119,8 @@
       >
         <template #empty>
           <div class="empty-table-placeholder">
-            <div class="empty-card-title">表格是空的 · 暂无理财日记数据</div>
-            <div class="empty-card-sub">当前没有任何用户的理财日记记录</div>
+            <div class="empty-card-title">表格是空的 · 暂无理财博客数据</div>
+            <div class="empty-card-sub">当前没有任何用户的理财博客记录</div>
           </div>
         </template>
         <el-table-column type="selection" width="55" align="center" sortable />
@@ -128,7 +128,7 @@
         <el-table-column prop="userName" label="归属用户" width="120" show-overflow-tooltip />
         <el-table-column label="封面" width="136" align="center">
           <template #default="scope">
-            <el-image :src="resolveNotebookCoverSrc(scope.row.cover)" style="width: 104px; height: 64px; border-radius: 6px" fit="cover" />
+            <el-image :src="resolveBlogCoverSrc(scope.row.cover)" style="width: 104px; height: 64px; border-radius: 6px" fit="cover" />
           </template>
         </el-table-column>
         <el-table-column prop="title" label="标题" min-width="170" show-overflow-tooltip />
@@ -199,11 +199,11 @@ import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import { canAdminHideItem, promptGovernanceReason } from '@/utils/governance.js'
 import {
-  NOTEBOOK_VISIBILITY_OPTIONS,
+  BLOG_VISIBILITY_OPTIONS,
   getVisibilityMeta,
-  splitNotebookContentSegments,
-} from '@/utils/notebookMedia.js'
-import { resolveNotebookCoverSrc } from '@/utils/notebookMediaAssets.js'
+  splitBlogContentSegments,
+} from '@/utils/blogMedia.js'
+import { resolveBlogCoverSrc } from '@/utils/blogMediaAssets.js'
 
 const router = useRouter()
 
@@ -219,7 +219,7 @@ const data = reactive({
 })
 
 const getExcerpt = (html) => {
-  const segs = splitNotebookContentSegments(html)
+  const segs = splitBlogContentSegments(html)
   const parts = []
   for (const s of segs) {
     if (s.type === 'html') {
@@ -237,7 +237,7 @@ const getExcerpt = (html) => {
 
 const load = () => {
   request
-    .get('/notebooks', {
+    .get('/blogs', {
       params: {
         pageNum: data.pageNum,
         pageSize: data.pageSize,
@@ -269,31 +269,31 @@ const reset = () => {
 }
 
 const goCreatePage = () => {
-  router.push('/main/notebook/new')
+  router.push('/main/blog/new')
 }
 
 const goDetailPage = (id) => {
   if (!id) return
-  router.push(`/main/notebook/${id}`)
+  router.push(`/main/blog/${id}`)
 }
 
 const goEditPage = (id) => {
   if (!id) return
-  router.push(`/main/notebook/${id}/edit`)
+  router.push(`/main/blog/${id}/edit`)
 }
 
 const handleHide = async (row) => {
   if (!canAdminHideItem(row)) {
-    ElMessage.warning('该日记已达到最多 2 次整改重发上限，不可再隐藏，请直接删除')
+    ElMessage.warning('该博客已达到最多 2 次整改重发上限，不可再隐藏，请直接删除')
     return
   }
   const reason = await promptGovernanceReason({
-    title: '隐藏理财日记至小黑屋',
+    title: '隐藏理财博客至小黑屋',
     message: `隐藏「${row.title}」后将通知用户整改重发（最多 2 次），请填写隐藏原因：`,
     confirmText: '确认隐藏',
   })
   if (!reason) return
-  request.put(`/notebooks/${row.id}/hide`, { reason }).then((res) => {
+  request.put(`/blogs/${row.id}/hide`, { reason }).then((res) => {
     if (res.code === 200) {
       ElMessage.success('已移入小黑屋并通知用户')
       load()
@@ -306,12 +306,12 @@ const handleHide = async (row) => {
 const handleDelete = async (id) => {
   if (data.user.perm >= 10) {
     const reason = await promptGovernanceReason({
-      title: '管理员删除理财日记确认',
-      message: '删除该理财日记将通知对应用户并保留 30 天冷静期，请填写删除理由：',
+      title: '管理员删除理财博客确认',
+      message: '删除该理财博客将通知对应用户并保留 30 天冷静期，请填写删除理由：',
       confirmText: '确认删除',
     })
     if (!reason) return
-    request.delete('/notebooks/' + id, { params: { reason } }).then((res) => {
+    request.delete('/blogs/' + id, { params: { reason } }).then((res) => {
       if (res.code === 200) {
         ElMessage.success('操作成功')
         load()
@@ -321,13 +321,13 @@ const handleDelete = async (id) => {
     })
     return
   }
-  ElMessageBox.confirm('确定删除这篇理财日记吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
+  ElMessageBox.confirm('确定删除这篇理财博客吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
     confirmButtonText: '确认',
     cancelButtonText: '取消',
     type: 'warning',
   })
     .then(() => {
-      request.delete('/notebooks/' + id).then((res) => {
+      request.delete('/blogs/' + id).then((res) => {
         if (res.code === 200) {
           ElMessage.success('操作成功')
           load()
@@ -345,17 +345,17 @@ const handleSelectionChange = (rows) => {
 
 const delBatch = async () => {
   if (data.ids.length === 0) {
-    ElMessage.warning('请至少选择一条日记记录')
+    ElMessage.warning('请至少选择一条博客记录')
     return
   }
   if (data.user.perm >= 10) {
     const reason = await promptGovernanceReason({
-      title: '管理员批量删除理财日记确认',
-      message: `确认删除选中的 ${data.ids.length} 篇日记吗？将向相关用户发送通知并填写审计理由：`,
+      title: '管理员批量删除理财博客确认',
+      message: `确认删除选中的 ${data.ids.length} 篇博客吗？将向相关用户发送通知并填写审计理由：`,
       confirmText: '确认删除',
     })
     if (!reason) return
-    request.delete('/notebooks/batch', { data: { ids: data.ids, reason } }).then((res) => {
+    request.delete('/blogs/batch', { data: { ids: data.ids, reason } }).then((res) => {
       if (res.code === 200) {
         ElMessage.success('操作成功')
         load()
@@ -365,13 +365,13 @@ const delBatch = async () => {
     })
     return
   }
-  ElMessageBox.confirm('确定删除选中的理财日记吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
+  ElMessageBox.confirm('确定删除选中的理财博客吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
     confirmButtonText: '确认',
     cancelButtonText: '取消',
     type: 'warning',
   })
     .then(() => {
-      request.delete('/notebooks/batch', { data: data.ids }).then((res) => {
+      request.delete('/blogs/batch', { data: data.ids }).then((res) => {
         if (res.code === 200) {
           ElMessage.success('操作成功')
           load()

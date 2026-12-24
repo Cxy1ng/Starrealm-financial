@@ -3,7 +3,7 @@ export const USER_SHORT_REVOKE_MS = 5 * 60 * 1000
 
 /**
  * 计算「小黑屋」条目剩余可由用户修改重发的次数（上限 2 次）
- * @param {Object} item 计划或日记对象
+ * @param {Object} item 计划或博客对象
  * @returns {number}
  */
 export function getRemainingRepublishes(item) {
@@ -13,7 +13,7 @@ export function getRemainingRepublishes(item) {
 
 /**
  * 判断管理员当前是否还允许对该条目执行「隐藏至小黑屋」操作（重发满 2 次后只能直接删除）
- * @param {Object} item 计划或日记对象
+ * @param {Object} item 计划或博客对象
  * @returns {boolean}
  */
 export function canAdminHideItem(item) {
@@ -26,7 +26,7 @@ const MODULE_LABELS = {
   BILL: '账单流水',
   PLAN: '存钱计划',
   PLAN_DETAIL: '存钱明细',
-  NOTEBOOK: '理财日记',
+  BLOG: '理财博客',
   USER: '普通用户',
   ADMIN: '管理员',
   SYSTEM: '系统',
@@ -99,7 +99,7 @@ export function canClientShowRollback(log, currentUser, nowMs = Date.now()) {
   if (Number(log.operatorId) !== Number(currentUser.id) || Number(log.targetUserId) !== Number(currentUser.id)) {
     return false
   }
-  if (!['BILL', 'PLAN', 'PLAN_DETAIL', 'NOTEBOOK'].includes(log.module)) {
+  if (!['BILL', 'PLAN', 'PLAN_DETAIL', 'BLOG'].includes(log.module)) {
     return false
   }
   const userDeadline = log.userRollbackDeadline ? new Date(log.userRollbackDeadline).getTime() : 0

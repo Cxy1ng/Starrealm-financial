@@ -1,14 +1,14 @@
 /**
- * 记账日记富文本媒体卡片解析、安全片段拆分与社交预埋配置
+ * 理财博客富文本媒体卡片解析、安全片段拆分与社交预埋配置
  */
 
 /**
  * 社交功能预览总开关（赞/踩/收藏/浏览统计/举报弹窗/评论区占位）
  * 按需求先建库实现后端与前端完整交互，待社交模块开放后改为 true 即可一键展示
  */
-export const NOTEBOOK_SOCIAL_PREVIEW_ENABLED = false
+export const BLOG_SOCIAL_PREVIEW_ENABLED = false
 
-export const NOTEBOOK_VISIBILITY_OPTIONS = [
+export const BLOG_VISIBILITY_OPTIONS = [
   {
     value: 'PRIVATE',
     label: '仅自己可见',
@@ -32,7 +32,7 @@ export const NOTEBOOK_VISIBILITY_OPTIONS = [
   },
 ]
 
-export const NOTEBOOK_REPORT_REASON_OPTIONS = [
+export const BLOG_REPORT_REASON_OPTIONS = [
   '垃圾广告或恶意引流',
   '虚假理财或投资误导',
   '涉黄赌毒等违法违规内容',
@@ -44,8 +44,8 @@ export const NOTEBOOK_REPORT_REASON_OPTIONS = [
 export function getVisibilityMeta(visibility) {
   const key = String(visibility || 'PRIVATE').toUpperCase()
   return (
-    NOTEBOOK_VISIBILITY_OPTIONS.find((item) => item.value === key) ||
-    NOTEBOOK_VISIBILITY_OPTIONS[0]
+    BLOG_VISIBILITY_OPTIONS.find((item) => item.value === key) ||
+    BLOG_VISIBILITY_OPTIONS[0]
   )
 }
 
@@ -173,9 +173,9 @@ function buildAuroraCss(preset) {
 }
 
 /**
- * 记账日记默认预设流光极光 / 星界霓虹背景元信息（纯 JS 定义，高清 PNG 由 notebookMediaAssets.js 绑定）
+ * 理财博客默认预设流光极光 / 星界霓虹背景元信息（纯 JS 定义，高清 PNG 由 blogMediaAssets.js 绑定）
  */
-export const NOTEBOOK_BRIGHT_GRADIENTS = [
+export const BLOG_BRIGHT_GRADIENTS = [
   {
     key: 'neon-aurora',
     label: '星界霓虹',
@@ -218,21 +218,21 @@ export const NOTEBOOK_BRIGHT_GRADIENTS = [
   svgDataUrl: buildAuroraMeshSvgDataUrl(item),
 }))
 
-const PRESET_GRADIENT_MAP = new Map(NOTEBOOK_BRIGHT_GRADIENTS.map((item) => [item.token, item]))
+const PRESET_GRADIENT_MAP = new Map(BLOG_BRIGHT_GRADIENTS.map((item) => [item.token, item]))
 
-export function getNotebookPresetGradient(value) {
+export function getBlogPresetGradient(value) {
   const key = String(value || '').trim()
   return PRESET_GRADIENT_MAP.get(key) || null
 }
 
-export function isNotebookPresetGradient(value) {
-  return Boolean(getNotebookPresetGradient(value))
+export function isBlogPresetGradient(value) {
+  return Boolean(getBlogPresetGradient(value))
 }
 
-export function resolveNotebookImageSrc(value) {
+export function resolveBlogImageSrc(value) {
   const trimmed = String(value || '').trim()
   if (!trimmed) return ''
-  const preset = getNotebookPresetGradient(trimmed)
+  const preset = getBlogPresetGradient(trimmed)
   return preset ? preset.svgDataUrl : trimmed
 }
 
@@ -300,7 +300,7 @@ function stripUnsafeInlineHtml(html) {
 /**
  * 将正文 HTML 拆分为安全 HTML 段与受控音乐/视频 Vue 卡片段
  */
-export function splitNotebookContentSegments(rawHtml) {
+export function splitBlogContentSegments(rawHtml) {
   if (!rawHtml || typeof rawHtml !== 'string') return []
   const cardRegex = /<div\b([^>]*\bdata-type\s*=\s*(['"])(music-card|video-card)\2[^>]*)>[\s\S]*?<\/div>/gi
   const segments = []
@@ -370,7 +370,7 @@ export function splitNotebookContentSegments(rawHtml) {
  * 统计纯文字字数、内嵌媒体卡片数与预计阅读分钟数
  */
 export function estimateReadingStats(rawHtml) {
-  const segments = splitNotebookContentSegments(rawHtml)
+  const segments = splitBlogContentSegments(rawHtml)
   let plain = ''
   let mediaCount = 0
   for (const seg of segments) {

@@ -144,7 +144,7 @@
       <div class="admin-quick-card" @click="router.push('/main/plan')">
         <div class="quick-icon-box success"><el-icon><Memo /></el-icon></div>
         <div class="quick-meta">
-          <div class="quick-title">计划与日记审核</div>
+          <div class="quick-title">计划与博客审核</div>
           <div class="quick-desc">核查存钱目标或转入小黑屋</div>
         </div>
       </div>
@@ -152,7 +152,7 @@
         <div class="quick-icon-box warning"><el-icon><Lock /></el-icon></div>
         <div class="quick-meta">
           <div class="quick-title">小黑屋</div>
-          <div class="quick-desc">管理待整改隐藏计划与理财日记</div>
+          <div class="quick-desc">管理待整改隐藏计划与理财博客</div>
         </div>
       </div>
       <div class="admin-quick-card" @click="router.push('/main/exile-logs')">

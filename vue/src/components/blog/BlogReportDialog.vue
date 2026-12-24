@@ -1,7 +1,7 @@
 <template>
   <el-dialog
       :model-value="modelValue"
-      title="举报理财日记"
+      title="举报理财博客"
       width="min(calc(500px * var(--app-font-scale, 1)), 92vw)"
       :close-on-click-modal="false"
       append-to-body
@@ -9,10 +9,10 @@
       @update:model-value="$emit('update:modelValue', $event)"
   >
     <div class="report-dialog-body">
-      <div class="report-target-tip">请选择您举报《{{ notebookTitle || '该日记' }}》的具体原因（可多选）：</div>
+      <div class="report-target-tip">请选择您举报《{{ blogTitle || '该博客' }}》的具体原因（可多选）：</div>
       <el-checkbox-group v-model="selectedTags" class="report-tag-group">
         <el-checkbox
-            v-for="opt in NOTEBOOK_REPORT_REASON_OPTIONS"
+            v-for="opt in BLOG_REPORT_REASON_OPTIONS"
             :key="opt"
             :value="opt"
             :label="opt"
@@ -47,12 +47,12 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request.js'
-import { NOTEBOOK_REPORT_REASON_OPTIONS } from '@/utils/notebookMedia.js'
+import { BLOG_REPORT_REASON_OPTIONS } from '@/utils/blogMedia.js'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  notebookId: { type: [Number, String], required: true },
-  notebookTitle: { type: String, default: '' },
+  blogId: { type: [Number, String], required: true },
+  blogTitle: { type: String, default: '' },
 })
 
 const emit = defineEmits(['update:modelValue', 'submitted'])
@@ -80,7 +80,7 @@ const handleSubmit = async () => {
   }
   submitting.value = true
   try {
-    const res = await request.post(`/notebooks/${props.notebookId}/report`, {
+    const res = await request.post(`/blogs/${props.blogId}/report`, {
       reasonTags: selectedTags.value,
       reasonDetail: reasonDetail.value.trim(),
     })

@@ -8,7 +8,7 @@ import emeraldAuroraCover from '@/assets/aurora-presets/emerald-aurora-cover.png
 import emeraldAuroraBanner from '@/assets/aurora-presets/emerald-aurora-banner.png'
 import pastelNebulaCover from '@/assets/aurora-presets/pastel-nebula-cover.png'
 import pastelNebulaBanner from '@/assets/aurora-presets/pastel-nebula-banner.png'
-import { NOTEBOOK_BRIGHT_GRADIENTS } from '@/utils/notebookMedia.js'
+import { BLOG_BRIGHT_GRADIENTS } from '@/utils/blogMedia.js'
 
 const PRESET_PNG_PAIRS = {
   'gradient:neon-aurora': { cover: auroraNeonCover, banner: auroraNeonBanner },
@@ -18,7 +18,7 @@ const PRESET_PNG_PAIRS = {
   'gradient:violet-bloom': { cover: pastelNebulaCover, banner: pastelNebulaBanner },
 }
 
-export const NOTEBOOK_VISUAL_PRESETS = NOTEBOOK_BRIGHT_GRADIENTS.map((item) => ({
+export const BLOG_VISUAL_PRESETS = BLOG_BRIGHT_GRADIENTS.map((item) => ({
   ...item,
   coverUrl: PRESET_PNG_PAIRS[item.token]?.cover || item.svgDataUrl,
   bannerUrl: PRESET_PNG_PAIRS[item.token]?.banner || item.svgDataUrl,
@@ -27,7 +27,7 @@ export const NOTEBOOK_VISUAL_PRESETS = NOTEBOOK_BRIGHT_GRADIENTS.map((item) => (
 /**
  * 解析 4:3 封面图地址（预设令牌优先返回 Neon 精修 4:3 高清图）
  */
-export function resolveNotebookCoverSrc(value) {
+export function resolveBlogCoverSrc(value) {
   const trimmed = String(value || '').trim()
   if (!trimmed) return ''
   return PRESET_PNG_PAIRS[trimmed]?.cover || trimmed
@@ -36,7 +36,7 @@ export function resolveNotebookCoverSrc(value) {
 /**
  * 解析 21:9 展示页横幅背景图地址（预设令牌优先返回 Neon 精修 21:9 宽幅高清图）
  */
-export function resolveNotebookBannerSrc(value) {
+export function resolveBlogBannerSrc(value) {
   const trimmed = String(value || '').trim()
   if (!trimmed) return ''
   return PRESET_PNG_PAIRS[trimmed]?.banner || trimmed

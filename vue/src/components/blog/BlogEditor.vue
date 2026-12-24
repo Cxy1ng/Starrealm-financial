@@ -376,7 +376,7 @@ import Placeholder from '@tiptap/extension-placeholder'
 import CharacterCount from '@tiptap/extension-character-count'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request.js'
-import { buildMediaPlatformUrls, normalizeMediaCoverUrl, parseMediaInput } from '@/utils/notebookMedia.js'
+import { buildMediaPlatformUrls, normalizeMediaCoverUrl, parseMediaInput } from '@/utils/blogMedia.js'
 import MusicCardExtension from './MusicCardExtension.js'
 import VideoCardExtension from './VideoCardExtension.js'
 
@@ -673,7 +673,7 @@ const handleResolveMedia = async (silent = false) => {
   lastAutoResolvedKey = key
   mediaDialog.resolving = true
   try {
-    const res = await request.get('/notebooks/media/resolve', {
+    const res = await request.get('/blogs/media/resolve', {
       params: { url: mediaDialog.rawUrl.trim() },
     })
     if (res?.code === 200 && res.data) {

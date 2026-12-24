@@ -1,6 +1,6 @@
 <template>
   <node-view-wrapper>
-    <NotebookVideoCard
+    <BlogVideoCard
         mode="edit"
         :selected="selected"
         :platform="node.attrs.platform"
@@ -16,7 +16,7 @@
 
 <script setup>
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
-import NotebookVideoCard from './NotebookVideoCard.vue'
+import BlogVideoCard from './BlogVideoCard.vue'
 
 const props = defineProps(nodeViewProps)
 

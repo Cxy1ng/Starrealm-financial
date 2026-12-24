@@ -88,7 +88,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Picture, Upload } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request.js'
-import { clampCropPan } from '@/utils/notebookMedia.js'
+import { clampCropPan } from '@/utils/blogMedia.js'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -98,7 +98,7 @@ const props = defineProps({
   outputWidth: { type: Number, default: 800 },
   outputHeight: { type: Number, default: 600 },
   initialSrc: { type: String, default: '' },
-  fileNamePrefix: { type: String, default: 'notebook-image' },
+  fileNamePrefix: { type: String, default: 'blog-image' },
 })
 
 const emit = defineEmits(['update:modelValue', 'uploaded'])
