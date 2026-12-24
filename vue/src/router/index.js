@@ -53,7 +53,7 @@ const router = createRouter({
         { path: 'black-room', name: 'blackRoom', meta:{ title: '星界 - 小黑屋'}, component: () => import('../views/BlackRoom.vue')},
         { path: 'exile-logs', name: 'exileLogs', meta:{ title: '星界 - 陶片放逐'}, component: () => import('../views/ExileLogs.vue')},
         { path: 'notifications', name: 'notifications', meta:{ title: '星界 - 消息通知'}, component: () => import('../views/Notifications.vue')},
-        { path: 'AIAnalysis', name: 'AIAnalysis', meta:{ title: '星界 - 智能账单分析'}, component: () => import('../views/AIAnalysis.vue')},
+        { path: 'AIAnalysis', name: 'AIAnalysis', meta:{ title: '星界 - 智能账单分析', lockPageScroll: true}, component: () => import('../views/AIAnalysis.vue')},
         { path: 'bill', name: 'bill', meta:{ title: '星界 - 账单管理'}, component: () => import('../views/Bill.vue')},
     ]},
     { path: '/login',name: 'login', meta:{ title: '星界 - 登录'}, component: () => import('../views/Login.vue')},

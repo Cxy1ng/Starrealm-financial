@@ -1766,7 +1766,10 @@ onBeforeUnmount(() => {
 <style scoped>
 .ai-analysis-stage {
   position: relative;
-  height: calc(100vh - 104px);
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1779,6 +1782,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
   transition: filter 0.36s cubic-bezier(0.22, 1, 0.36, 1),
               transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
               opacity 0.36s ease;
@@ -1989,7 +1993,9 @@ html.dark .model-build {
 /* 中央滚动视口（底部预留给悬浮输入框的空间） */
 .stage-viewport {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 4px 4px 175px 4px;
 }
 

@@ -307,7 +307,7 @@
 
       <!-- 内容区：带丝滑路由过渡动画与抽屉式汇率面板 -->
       <el-container class="antd-content-body">
-        <el-main class="antd-page-view">
+        <el-main ref="pageViewRef" class="antd-page-view" :class="{ 'is-scroll-locked': isPageScrollLocked }">
           <RouterView v-slot="{ Component, route: viewRoute }">
             <Transition name="page-slide-blur" mode="out-in">
               <div :key="viewRoute.fullPath" class="page-transition-shell">
@@ -332,7 +332,7 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive, onMounted, onBeforeUnmount, nextTick } from "vue";
+import { ref, computed, reactive, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   ArrowUp,
@@ -369,7 +369,25 @@ const userMenuVisible = ref(false);
 const notifPopoverVisible = ref(false);
 const unreadNotifCount = ref(0);
 const recentNotifs = ref([]);
+const pageViewRef = ref(null);
 let notifTimer = null;
+
+const isPageScrollLocked = computed(() => Boolean(route.meta?.lockPageScroll));
+
+/**
+ * 路由切换后归零主内容容器滚动偏移，避免从长页面进入全高锁定舞台时残留旧 scrollTop。
+ */
+watch(
+  () => route.fullPath,
+  () => {
+    nextTick(() => {
+      const el = pageViewRef.value?.$el || pageViewRef.value;
+      if (el) {
+        el.scrollTop = 0;
+      }
+    });
+  }
+);
 
 const { presets, activeThemeKey, applyThemePalette } = useThemePalette();
 const { logoutWithSplash } = useAuthTransition();
@@ -973,6 +991,7 @@ html.dark .clock-date {
   position: relative;
   z-index: 10;
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1303,14 +1322,30 @@ html.dark .user-role-badge.is-user {
 
 .antd-page-view {
   flex: 1;
+  min-height: 0;
   height: 100%;
   padding: 20px 24px 48px 24px;
   overflow-y: auto;
   box-sizing: border-box;
 }
 
+.antd-page-view.is-scroll-locked {
+  overflow: hidden;
+  padding: 16px 24px;
+  display: flex;
+  flex-direction: column;
+}
+
 .page-transition-shell {
   min-height: 100%;
+}
+
+.antd-page-view.is-scroll-locked .page-transition-shell {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 :deep(.assistant-drawer .el-drawer__header) {
