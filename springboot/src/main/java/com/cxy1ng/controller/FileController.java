@@ -17,13 +17,17 @@ import java.io.OutputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/files")
 public class FileController {
 
     private static final String filePath = System.getProperty("user.dir") + "/files/";
+    private static final Set<String> ALLOWED_IMAGE_EXTS = Set.of("jpg", "jpeg", "png", "gif", "webp");
+    private static final long MAX_EDITOR_IMAGE_BYTES = 10L * 1024 * 1024;
 
     @Value("${server.port:8080}")
     private String port;
@@ -33,21 +37,26 @@ public class FileController {
 
     @PostMapping("/upload")
     public Result upload(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new CustomException(400, "上传文件不能为空");
+        }
+        String fileName = sanitizeFileName(file.getOriginalFilename());
+        String ext = extractExt(fileName);
+        if (!ALLOWED_IMAGE_EXTS.contains(ext)) {
+            throw new CustomException(400, "仅支持上传 JPG、PNG、GIF、WEBP 格式图片");
+        }
         String flag;
         synchronized (FileController.class) {
             flag = System.currentTimeMillis() + "";
             ThreadUtil.sleep(1L);
         }
-        String fileName = file.getOriginalFilename();
         try {
             if (!FileUtil.isDirectory(filePath)) {
                 FileUtil.mkdir(filePath);
             }
             FileUtil.writeBytes(file.getBytes(), filePath + flag + "-" + fileName);
-            System.out.println(fileName + "--上传成功");
-
         } catch (Exception e) {
-            System.err.println(fileName + "--文件上传失败");
+            throw new CustomException(500, "文件保存失败");
         }
         String http = "http://" + ip + ":" + port + "/files/";
         return Result.success(http + flag + "-" + fileName);
@@ -57,9 +66,15 @@ public class FileController {
     public void avatarPath(@PathVariable String flag, HttpServletResponse response) {
         OutputStream os;
         try {
-            if (StrUtil.isNotEmpty(flag)) {
-                response.addHeader("Content-Disposition", "attachment;filename=" + URLEncoder.encode(flag, StandardCharsets.UTF_8));
-                response.setContentType("application/octet-stream");
+            if (StrUtil.isNotEmpty(flag) && !flag.contains("..") && !flag.contains("/") && !flag.contains("\\")) {
+                String contentType = resolveImageContentType(flag);
+                if (contentType != null) {
+                    response.setContentType(contentType);
+                    response.addHeader("Content-Disposition", "inline;filename=" + URLEncoder.encode(flag, StandardCharsets.UTF_8));
+                } else {
+                    response.addHeader("Content-Disposition", "attachment;filename=" + URLEncoder.encode(flag, StandardCharsets.UTF_8));
+                    response.setContentType("application/octet-stream");
+                }
                 byte[] bytes = FileUtil.readBytes(filePath + flag);
                 os = response.getOutputStream();
                 os.write(bytes);
@@ -73,33 +88,80 @@ public class FileController {
 
     @PostMapping("/editor/upload")
     public Map<String, Object> editorUpload(MultipartFile file) {
+        Map<String, Object> resmap = new HashMap<>();
+        if (file == null || file.isEmpty()) {
+            resmap.put("errno", 1);
+            resmap.put("message", "请选择要上传的图片文件");
+            return resmap;
+        }
+        if (file.getSize() > MAX_EDITOR_IMAGE_BYTES) {
+            resmap.put("errno", 1);
+            resmap.put("message", "正文图片大小不能超过 10MB");
+            return resmap;
+        }
+        String fileName = sanitizeFileName(file.getOriginalFilename());
+        String ext = extractExt(fileName);
+        if (!ALLOWED_IMAGE_EXTS.contains(ext)) {
+            resmap.put("errno", 1);
+            resmap.put("message", "正文仅支持上传 JPG/PNG/GIF/WEBP 图片，音视频请插入网易云/B站/YouTube 卡片");
+            return resmap;
+        }
         String flag;
         synchronized (FileController.class) {
             flag = System.currentTimeMillis() + "";
             ThreadUtil.sleep(1L);
         }
-        String fileName = file.getOriginalFilename();
         try {
             if (!FileUtil.isDirectory(filePath)) {
                 FileUtil.mkdir(filePath);
             }
             FileUtil.writeBytes(file.getBytes(), filePath + flag + "-" + fileName);
-            System.out.println(fileName + "--上传成功");
-
         } catch (Exception e) {
-            System.err.println(fileName + "--文件上传失败");
+            resmap.put("errno", 1);
+            resmap.put("message", "文件上传失败");
+            return resmap;
         }
         String url = "http://" + ip + ":" + port + "/files/" + flag + "-" + fileName;
-        Map<String, Object> resmap = new HashMap<>();
         resmap.put("errno", 0);
-        resmap.put("data",CollUtil.newArrayList(Dict.create().set("url", url)));
+        resmap.put("data", CollUtil.newArrayList(Dict.create().set("url", url)));
         return resmap;
     }
 
     @DeleteMapping("/{flag}")
     public void delFile(@PathVariable String flag) {
+        if (StrUtil.isBlank(flag) || flag.contains("..") || flag.contains("/") || flag.contains("\\")) {
+            return;
+        }
         FileUtil.del(filePath + flag);
-        System.out.println("删除文件" + flag + "成功");
+    }
+
+    private String sanitizeFileName(String original) {
+        String name = StrUtil.blankToDefault(original, "image.png").replace("\\", "/");
+        int slash = name.lastIndexOf('/');
+        if (slash >= 0) {
+            name = name.substring(slash + 1);
+        }
+        name = name.replaceAll("[\\r\\n\\t\"'<>|?*:]", "_").trim();
+        return StrUtil.isBlank(name) ? "image.png" : name;
+    }
+
+    private String extractExt(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        if (dot < 0 || dot == fileName.length() - 1) {
+            return "";
+        }
+        return fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
+    }
+
+    private String resolveImageContentType(String flag) {
+        String ext = extractExt(flag);
+        return switch (ext) {
+            case "jpg", "jpeg" -> "image/jpeg";
+            case "png" -> "image/png";
+            case "gif" -> "image/gif";
+            case "webp" -> "image/webp";
+            default -> null;
+        };
     }
 
 }

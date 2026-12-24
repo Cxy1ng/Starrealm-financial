@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cxy1ng.mapper.NotebookInteractionMapper">
+
+    <select id="selectReactionType" resultType="java.lang.String">
+        select reaction_type
+        from notebook_reaction
+        where notebook_id = #{notebookId} and user_id = #{userId}
+        limit 1
+    </select>
+
+    <insert id="upsertReaction">
+        insert into notebook_reaction (notebook_id, user_id, reaction_type, create_time, update_time)
+        values (#{notebookId}, #{userId}, #{reactionType}, NOW(), NOW())
+        on duplicate key update
+            reaction_type = VALUES(reaction_type),
+            update_time = NOW()
+    </insert>
+
+    <delete id="deleteReaction">
+        delete from notebook_reaction
+        where notebook_id = #{notebookId} and user_id = #{userId}
+    </delete>
+
+    <select id="countFavorite" resultType="int">
+        select count(*)
+        from notebook_favorite
+        where notebook_id = #{notebookId} and user_id = #{userId}
+    </select>
+
+    <insert id="insertFavorite">
+        insert ignore into notebook_favorite (notebook_id, user_id, create_time)
+        values (#{notebookId}, #{userId}, NOW())
+    </insert>
+
+    <delete id="deleteFavorite">
+        delete from notebook_favorite
+        where notebook_id = #{notebookId} and user_id = #{userId}
+    </delete>
+
+    <select id="countReportByUser" resultType="int">
+        select count(*)
+        from notebook_report
+        where notebook_id = #{notebookId} and reporter_id = #{reporterId}
+    </select>
+
+    <insert id="insertReport" parameterType="com.cxy1ng.entity.NotebookReport" useGeneratedKeys="true" keyProperty="id">
+        insert into notebook_report (notebook_id, reporter_id, reason_tags, reason_detail, status, create_time)
+        values (#{notebookId}, #{reporterId}, #{reasonTags}, #{reasonDetail}, COALESCE(#{status}, 'PENDING'), NOW())
+    </insert>
+
+    <select id="selectReportsByNotebookId" resultType="com.cxy1ng.entity.NotebookReport">
+        select id, notebook_id, reporter_id, reason_tags, reason_detail, status, create_time
+        from notebook_report
+        where notebook_id = #{notebookId}
+        order by id desc
+    </select>
+
+    <update id="syncNotebookCounters">
+        update notebook
+        set like_count = (select count(*) from notebook_reaction where notebook_id = #{notebookId} and reaction_type = 'LIKE'),
+            dislike_count = (select count(*) from notebook_reaction where notebook_id = #{notebookId} and reaction_type = 'DISLIKE'),
+            favorite_count = (select count(*) from notebook_favorite where notebook_id = #{notebookId}),
+            report_count = (select count(*) from notebook_report where notebook_id = #{notebookId})
+        where id = #{notebookId}
+    </update>
+
+    <delete id="deleteReactionsByNotebookId">
+        delete from notebook_reaction where notebook_id = #{notebookId}
+    </delete>
+
+    <delete id="deleteFavoritesByNotebookId">
+        delete from notebook_favorite where notebook_id = #{notebookId}
+    </delete>
+
+    <delete id="deleteReportsByNotebookId">
+        delete from notebook_report where notebook_id = #{notebookId}
+    </delete>
+
+</mapper>

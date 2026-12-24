@@ -150,9 +150,17 @@ CREATE TABLE `notebook` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT 'ID',
   `title` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '标题',
   `cover` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '封面',
+  `banner` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '展示页顶部背景大图',
+  `visibility` varchar(20) NOT NULL DEFAULT 'PRIVATE' COMMENT '可见范围(PRIVATE/FRIENDS/PUBLIC)',
   `content` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '内容',
   `user_id` int DEFAULT NULL COMMENT '用户ID',
   `date` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '发布日期',
+  `view_count` int NOT NULL DEFAULT '0' COMMENT '浏览量',
+  `like_count` int NOT NULL DEFAULT '0' COMMENT '点赞数',
+  `dislike_count` int NOT NULL DEFAULT '0' COMMENT '点踩数',
+  `favorite_count` int NOT NULL DEFAULT '0' COMMENT '收藏数',
+  `report_count` int NOT NULL DEFAULT '0' COMMENT '被举报次数',
+  `updated_at` datetime DEFAULT NULL COMMENT '最后更新时间',
   `is_hidden` tinyint NOT NULL DEFAULT '0' COMMENT '是否被管理员隐藏至小黑屋(0-正常 1-隐藏)',
   `hide_reason` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '隐藏驳回原因',
   `hidden_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '隐藏操作管理员',
@@ -430,6 +438,65 @@ CREATE TABLE `login_session` (
   KEY `idx_login_session_account` (`account_type`, `account_id`, `login_time`),
   KEY `idx_login_session_expire` (`expire_time`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='登录设备与会话信任管理表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `notebook_reaction`
+--
+
+DROP TABLE IF EXISTS `notebook_reaction`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `notebook_reaction` (
+  `id` int NOT NULL AUTO_INCREMENT COMMENT '赞踩记录ID',
+  `notebook_id` int NOT NULL COMMENT '日记ID',
+  `user_id` int NOT NULL COMMENT '操作用户ID',
+  `reaction_type` varchar(16) NOT NULL COMMENT '表态类型(LIKE/DISLIKE)',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_nb_reaction` (`notebook_id`, `user_id`),
+  KEY `idx_nb_reaction_type` (`notebook_id`, `reaction_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账日记赞踩记录表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `notebook_favorite`
+--
+
+DROP TABLE IF EXISTS `notebook_favorite`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `notebook_favorite` (
+  `id` int NOT NULL AUTO_INCREMENT COMMENT '收藏记录ID',
+  `notebook_id` int NOT NULL COMMENT '日记ID',
+  `user_id` int NOT NULL COMMENT '收藏用户ID',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '收藏时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_nb_favorite` (`notebook_id`, `user_id`),
+  KEY `idx_nb_fav_user` (`user_id`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账日记收藏表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `notebook_report`
+--
+
+DROP TABLE IF EXISTS `notebook_report`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `notebook_report` (
+  `id` int NOT NULL AUTO_INCREMENT COMMENT '举报记录ID',
+  `notebook_id` int NOT NULL COMMENT '被举报日记ID',
+  `reporter_id` int NOT NULL COMMENT '举报用户ID',
+  `reason_tags` varchar(500) NOT NULL COMMENT '举报标签JSON或逗号分隔列表',
+  `reason_detail` varchar(500) DEFAULT NULL COMMENT '补充举报说明',
+  `status` varchar(20) NOT NULL DEFAULT 'PENDING' COMMENT '处理状态(PENDING/RESOLVED)',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '举报时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_nb_report_user` (`notebook_id`, `reporter_id`),
+  KEY `idx_nb_report_status` (`notebook_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账日记举报工单表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

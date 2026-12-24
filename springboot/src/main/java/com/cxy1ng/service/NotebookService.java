@@ -7,9 +7,12 @@ import com.cxy1ng.common.enums.ResultCodeEnum;
 import com.cxy1ng.entity.Account;
 import com.cxy1ng.entity.Admin;
 import com.cxy1ng.entity.Notebook;
+import com.cxy1ng.entity.NotebookReport;
 import com.cxy1ng.exception.CustomException;
 import com.cxy1ng.mapper.AdminMapper;
+import com.cxy1ng.mapper.NotebookInteractionMapper;
 import com.cxy1ng.mapper.NotebookMapper;
+import com.cxy1ng.utils.NotebookContentSanitizer;
 import com.cxy1ng.utils.TokenUtils;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
@@ -23,12 +26,16 @@ import java.util.*;
 public class NotebookService {
 
     public static final int MAX_REPUBLISH_COUNT = 2;
+    public static final Set<String> VALID_VISIBILITIES = Set.of("PRIVATE", "FRIENDS", "PUBLIC");
 
     @Resource
     private NotebookMapper notebookMapper;
 
     @Resource
     private AdminMapper adminMapper;
+
+    @Resource
+    private NotebookInteractionMapper notebookInteractionMapper;
 
     @Resource
     private AuditLogService auditLogService;
@@ -46,12 +53,10 @@ public class NotebookService {
         if (!PermEnum.USER.equals(role)) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "管理员无法新建个人理财日记");
         }
-        if (contentModerationService != null) {
-            contentModerationService.assertCleanPlain("日记标题", notebook.getTitle());
-            contentModerationService.assertCleanHtml("日记正文", notebook.getContent());
-        }
+        prepareAndValidateWrite(notebook, true);
         notebook.setUserId(currentUser.getId());
         notebook.setDate(DateUtil.today());
+        notebook.setUpdatedAt(new Date());
         notebookMapper.insert(notebook);
 
         if (auditLogService != null) {
@@ -213,6 +218,9 @@ public class NotebookService {
         if (!PermEnum.USER.equals(role)) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "管理员无权编辑用户理财日记，可执行隐藏至小黑屋或删除操作");
         }
+        if (notebook == null || notebook.getId() == null) {
+            throw new CustomException(400, "理财日记 ID 不能为空");
+        }
         Notebook existing = notebookMapper.selectById(notebook.getId());
         if (existing == null) {
             throw new CustomException(404, "理财日记不存在或已被删除");
@@ -220,11 +228,9 @@ public class NotebookService {
         if (!Objects.equals(existing.getUserId(), currentUser.getId())) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
         }
-        if (contentModerationService != null) {
-            contentModerationService.assertCleanPlain("日记标题", notebook.getTitle());
-            contentModerationService.assertCleanHtml("日记正文", notebook.getContent());
-        }
+        prepareAndValidateWrite(notebook, false);
         notebook.setUserId(existing.getUserId());
+        notebook.setUpdatedAt(new Date());
         String beforeSnap = AuditLogService.snapshotNotebook(existing);
         notebookMapper.updateById(notebook);
 
@@ -384,13 +390,11 @@ public class NotebookService {
         if (rep >= MAX_REPUBLISH_COUNT) {
             throw new CustomException(400, "已达到最多 2 次修改重发上限，无法继续重发");
         }
-        if (contentModerationService != null) {
-            contentModerationService.assertCleanPlain("日记标题", notebook.getTitle());
-            contentModerationService.assertCleanHtml("日记正文", notebook.getContent());
-        }
+        prepareAndValidateWrite(notebook, false);
         String hiddenBy = existing.getHiddenBy();
         String beforeSnap = AuditLogService.snapshotNotebook(existing);
         notebook.setUserId(existing.getUserId());
+        notebook.setUpdatedAt(new Date());
         notebookMapper.updateById(notebook);
         notebookMapper.restoreHiddenById(existing.getId(), true);
         Notebook after = notebookMapper.selectById(existing.getId());
@@ -433,14 +437,312 @@ public class NotebookService {
 
     public Notebook selectById(Integer id) {
         Account currentUser = TokenUtils.getCurrentUser();
-        Notebook nb = notebookMapper.selectById(id);
-        if (nb != null && currentUser != null && currentUser.getId() != null) {
-            PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
-            if (PermEnum.USER.equals(role) && !Objects.equals(nb.getUserId(), currentUser.getId())) {
-                throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
-            }
+        Notebook nb = notebookMapper.selectDetailById(id);
+        if (nb == null) {
+            nb = notebookMapper.selectById(id);
+        }
+        if (nb == null) {
+            throw new CustomException(404, "理财日记不存在或已被删除");
+        }
+        assertReadable(nb, currentUser);
+        if (notebookInteractionMapper != null && currentUser != null && currentUser.getId() != null
+                && PermEnum.USER.equals(PermEnum.getRoleByPerm(currentUser.getPerm()))) {
+            nb.setCurrentReaction(notebookInteractionMapper.selectReactionType(id, currentUser.getId()));
+            nb.setFavorited(notebookInteractionMapper.countFavorite(id, currentUser.getId()) > 0);
+            nb.setReported(notebookInteractionMapper.countReportByUser(id, currentUser.getId()) > 0);
         }
         return nb;
+    }
+
+    /**
+     * 作者本人快速更新日记可见范围（PRIVATE / FRIENDS / PUBLIC）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public String updateVisibility(Integer id, String visibility) {
+        Account currentUser = TokenUtils.getCurrentUser();
+        PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
+        if (!PermEnum.USER.equals(role)) {
+            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "管理员无权调整用户日记可见范围");
+        }
+        Notebook existing = notebookMapper.selectById(id);
+        if (existing == null) {
+            throw new CustomException(404, "理财日记不存在或已被删除");
+        }
+        if (!Objects.equals(existing.getUserId(), currentUser.getId())) {
+            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
+        }
+        String normalized = normalizeVisibility(visibility, false);
+        if (!"PRIVATE".equals(normalized) && contentModerationService != null) {
+            contentModerationService.assertCleanPlain("日记标题", existing.getTitle());
+            contentModerationService.assertCleanPlain("日记正文",
+                    NotebookContentSanitizer.extractModerationText(existing.getContent()));
+        }
+        String beforeSnap = AuditLogService.snapshotNotebook(existing);
+        notebookMapper.updateVisibility(id, normalized, new Date());
+        if (auditLogService != null) {
+            Notebook after = notebookMapper.selectById(id);
+            auditLogService.record(
+                    currentUser,
+                    "USER",
+                    existing.getUserId(),
+                    null,
+                    "NOTEBOOK",
+                    "UPDATE",
+                    id,
+                    null,
+                    "调整日记可见范围 #" + id + " -> " + normalized,
+                    null,
+                    beforeSnap,
+                    AuditLogService.snapshotNotebook(after),
+                    true
+            );
+        }
+        return normalized;
+    }
+
+    /**
+     * 登记详情页浏览量（作者本人浏览不计入访客增量）
+     */
+    public Integer recordView(Integer id) {
+        Account currentUser = TokenUtils.getCurrentUser();
+        Notebook existing = notebookMapper.selectById(id);
+        if (existing == null) {
+            throw new CustomException(404, "理财日记不存在或已被删除");
+        }
+        assertReadable(existing, currentUser);
+        if (!isAuthorAccount(existing, currentUser)) {
+            notebookMapper.incrementViewCount(id);
+            Notebook refreshed = notebookMapper.selectById(id);
+            return refreshed != null && refreshed.getViewCount() != null ? refreshed.getViewCount() : 0;
+        }
+        return existing.getViewCount() != null ? existing.getViewCount() : 0;
+    }
+
+    /**
+     * 切换日记点赞/点踩状态（同一状态再点即取消，互斥切换）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> toggleReaction(Integer id, String type) {
+        Account currentUser = TokenUtils.getCurrentUser();
+        assertRegularUser(currentUser, "管理员账户不参与赞踩表态");
+        Notebook existing = notebookMapper.selectById(id);
+        if (existing == null) {
+            throw new CustomException(404, "理财日记不存在或已被删除");
+        }
+        assertReadable(existing, currentUser);
+        String targetType = type == null ? "" : type.trim().toUpperCase(Locale.ROOT);
+        if (!"LIKE".equals(targetType) && !"DISLIKE".equals(targetType)) {
+            throw new CustomException(400, "不支持的表态类型");
+        }
+        String current = notebookInteractionMapper.selectReactionType(id, currentUser.getId());
+        String finalReaction;
+        if (targetType.equals(current)) {
+            notebookInteractionMapper.deleteReaction(id, currentUser.getId());
+            finalReaction = null;
+        } else {
+            notebookInteractionMapper.upsertReaction(id, currentUser.getId(), targetType);
+            finalReaction = targetType;
+        }
+        notebookInteractionMapper.syncNotebookCounters(id);
+        Notebook refreshed = notebookMapper.selectById(id);
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("currentReaction", finalReaction);
+        res.put("likeCount", refreshed != null && refreshed.getLikeCount() != null ? refreshed.getLikeCount() : 0);
+        res.put("dislikeCount", refreshed != null && refreshed.getDislikeCount() != null ? refreshed.getDislikeCount() : 0);
+        return res;
+    }
+
+    /**
+     * 切换日记收藏状态
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> toggleFavorite(Integer id) {
+        Account currentUser = TokenUtils.getCurrentUser();
+        assertRegularUser(currentUser, "管理员账户不参与收藏操作");
+        Notebook existing = notebookMapper.selectById(id);
+        if (existing == null) {
+            throw new CustomException(404, "理财日记不存在或已被删除");
+        }
+        assertReadable(existing, currentUser);
+        boolean already = notebookInteractionMapper.countFavorite(id, currentUser.getId()) > 0;
+        boolean nextState;
+        if (already) {
+            notebookInteractionMapper.deleteFavorite(id, currentUser.getId());
+            nextState = false;
+        } else {
+            notebookInteractionMapper.insertFavorite(id, currentUser.getId());
+            nextState = true;
+        }
+        notebookInteractionMapper.syncNotebookCounters(id);
+        Notebook refreshed = notebookMapper.selectById(id);
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("favorited", nextState);
+        res.put("favoriteCount", refreshed != null && refreshed.getFavoriteCount() != null ? refreshed.getFavoriteCount() : 0);
+        return res;
+    }
+
+    /**
+     * 提交日记举报工单并通知平台管理员
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> submitReport(Integer id, List<String> reasonTags, String reasonDetail) {
+        Account currentUser = TokenUtils.getCurrentUser();
+        assertRegularUser(currentUser, "管理员请直接执行隐藏或删除治理操作");
+        Notebook existing = notebookMapper.selectById(id);
+        if (existing == null) {
+            throw new CustomException(404, "理财日记不存在或已被删除");
+        }
+        assertReadable(existing, currentUser);
+        if (isAuthorAccount(existing, currentUser)) {
+            throw new CustomException(400, "无法举报自己发布的理财日记");
+        }
+        if (notebookInteractionMapper.countReportByUser(id, currentUser.getId()) > 0) {
+            throw new CustomException(400, "您已提交过针对该日记的举报，请勿重复提交");
+        }
+        List<String> cleanTags = new ArrayList<>();
+        if (reasonTags != null) {
+            for (String tag : reasonTags) {
+                String trimmed = StrUtil.trimToNull(tag);
+                if (trimmed != null && !cleanTags.contains(trimmed)) {
+                    cleanTags.add(trimmed.length() > 40 ? trimmed.substring(0, 40) : trimmed);
+                }
+            }
+        }
+        String trimmedDetail = StrUtil.trimToNull(reasonDetail);
+        if (cleanTags.isEmpty() && trimmedDetail == null) {
+            throw new CustomException(400, "请至少选择一项举报理由或填写补充说明");
+        }
+        if (trimmedDetail != null && trimmedDetail.length() > 300) {
+            trimmedDetail = trimmedDetail.substring(0, 300);
+        }
+        if (contentModerationService != null && trimmedDetail != null) {
+            contentModerationService.assertCleanPlain("举报说明", trimmedDetail);
+        }
+        String tagsJoined = cleanTags.isEmpty() ? "其他原因" : String.join("、", cleanTags);
+        NotebookReport report = new NotebookReport();
+        report.setNotebookId(id);
+        report.setReporterId(currentUser.getId());
+        report.setReasonTags(tagsJoined);
+        report.setReasonDetail(trimmedDetail);
+        report.setStatus("PENDING");
+        notebookInteractionMapper.insertReport(report);
+        notebookInteractionMapper.syncNotebookCounters(id);
+
+        if (notificationService != null && adminMapper != null) {
+            List<Admin> admins = adminMapper.selectAll(new Admin());
+            if (admins != null) {
+                String summaryReason = trimmedDetail != null ? tagsJoined + "：" + trimmedDetail : tagsJoined;
+                for (Admin admin : admins) {
+                    if (admin.getId() != null) {
+                        notificationService.notifyAdmin(
+                                admin.getId(),
+                                currentUser,
+                                "NOTEBOOK",
+                                "REPORT",
+                                id,
+                                "收到新的理财日记举报工单",
+                                "日记「" + StrUtil.blankToDefault(existing.getTitle(), "#" + id)
+                                        + "」被用户 " + currentUser.getUsername() + " 举报，请前往审核处理。",
+                                summaryReason
+                        );
+                    }
+                }
+            }
+        }
+
+        Notebook refreshed = notebookMapper.selectById(id);
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("reported", true);
+        res.put("reportCount", refreshed != null && refreshed.getReportCount() != null ? refreshed.getReportCount() : 1);
+        return res;
+    }
+
+    private void prepareAndValidateWrite(Notebook notebook, boolean isCreate) {
+        if (notebook == null) {
+            throw new CustomException(400, "提交数据不能为空");
+        }
+        if (StrUtil.isBlank(notebook.getTitle())) {
+            throw new CustomException(400, "日记标题不能为空");
+        }
+        notebook.setTitle(notebook.getTitle().trim());
+        if (isCreate && StrUtil.isBlank(notebook.getCover())) {
+            throw new CustomException(400, "请先上传日记封面图");
+        }
+        if (notebook.getBanner() != null) {
+            String trimmedBanner = notebook.getBanner().trim();
+            if (!trimmedBanner.isEmpty() && !isValidImageUrl(trimmedBanner)) {
+                throw new CustomException(400, "展示页背景图地址格式不合法");
+            }
+            notebook.setBanner(trimmedBanner);
+        }
+        if (isCreate || notebook.getVisibility() != null) {
+            notebook.setVisibility(normalizeVisibility(notebook.getVisibility(), isCreate));
+        }
+        String sanitizedContent = NotebookContentSanitizer.sanitizeContentHtml(notebook.getContent());
+        notebook.setContent(sanitizedContent);
+        if (contentModerationService != null) {
+            contentModerationService.assertCleanPlain("日记标题", notebook.getTitle());
+            contentModerationService.assertCleanPlain(
+                    "日记正文",
+                    NotebookContentSanitizer.extractModerationText(sanitizedContent)
+            );
+        }
+    }
+
+    private String normalizeVisibility(String visibility, boolean defaultPrivate) {
+        if (StrUtil.isBlank(visibility)) {
+            if (defaultPrivate) return "PRIVATE";
+            throw new CustomException(400, "请选择可见范围");
+        }
+        String upper = visibility.trim().toUpperCase(Locale.ROOT);
+        if (!VALID_VISIBILITIES.contains(upper)) {
+            throw new CustomException(400, "可见范围仅支持 PRIVATE / FRIENDS / PUBLIC");
+        }
+        return upper;
+    }
+
+    private boolean isValidImageUrl(String url) {
+        String lower = url.toLowerCase(Locale.ROOT);
+        return lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("/files/");
+    }
+
+    private boolean isAuthorAccount(Notebook nb, Account currentUser) {
+        if (nb == null || currentUser == null || currentUser.getId() == null) {
+            return false;
+        }
+        PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
+        return PermEnum.USER.equals(role) && Objects.equals(nb.getUserId(), currentUser.getId());
+    }
+
+    private void assertRegularUser(Account currentUser, String adminMsg) {
+        if (currentUser == null || currentUser.getId() == null) {
+            throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
+        }
+        if (!PermEnum.USER.equals(PermEnum.getRoleByPerm(currentUser.getPerm()))) {
+            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, adminMsg);
+        }
+    }
+
+    private void assertReadable(Notebook nb, Account currentUser) {
+        if (currentUser == null || currentUser.getId() == null) {
+            throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
+        }
+        PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
+        boolean isAdmin = !PermEnum.USER.equals(role);
+        boolean isAuthor = isAuthorAccount(nb, currentUser);
+        if (Integer.valueOf(1).equals(nb.getIsHidden())) {
+            if (!isAuthor && !isAdmin) {
+                throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "该日记正在整改审核中，暂不可访问");
+            }
+            return;
+        }
+        if (isAuthor || isAdmin) {
+            return;
+        }
+        String vis = StrUtil.blankToDefault(nb.getVisibility(), "PRIVATE").toUpperCase(Locale.ROOT);
+        if ("PRIVATE".equals(vis)) {
+            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "该日记设为仅作者自己可见");
+        }
     }
 
     public List<Notebook> selectAll(Notebook notebook) {

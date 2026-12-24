@@ -16,7 +16,15 @@ public interface NotebookMapper {
 
     Notebook selectById(Integer id);
 
+    Notebook selectDetailById(@Param("id") Integer id);
+
     List<Notebook> selectAll(Notebook notebook);
+
+    int updateVisibility(@Param("id") Integer id,
+                         @Param("visibility") String visibility,
+                         @Param("updatedAt") Date updatedAt);
+
+    int incrementViewCount(@Param("id") Integer id);
 
     Notebook selectByIdIncludeDeleted(@Param("id") Integer id);
 

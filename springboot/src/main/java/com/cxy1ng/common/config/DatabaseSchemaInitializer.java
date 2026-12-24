@@ -114,6 +114,47 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
                   KEY `idx_login_session_expire` (`expire_time`, `status`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='登录设备与会话信任管理表'
                 """);
+
+        executeSql(conn, """
+                CREATE TABLE IF NOT EXISTS `notebook_reaction` (
+                  `id` int NOT NULL AUTO_INCREMENT COMMENT '赞踩记录ID',
+                  `notebook_id` int NOT NULL COMMENT '日记ID',
+                  `user_id` int NOT NULL COMMENT '操作用户ID',
+                  `reaction_type` varchar(16) NOT NULL COMMENT '表态类型(LIKE/DISLIKE)',
+                  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+                  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+                  PRIMARY KEY (`id`),
+                  UNIQUE KEY `uk_nb_reaction` (`notebook_id`, `user_id`),
+                  KEY `idx_nb_reaction_type` (`notebook_id`, `reaction_type`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账日记赞踩记录表'
+                """);
+
+        executeSql(conn, """
+                CREATE TABLE IF NOT EXISTS `notebook_favorite` (
+                  `id` int NOT NULL AUTO_INCREMENT COMMENT '收藏记录ID',
+                  `notebook_id` int NOT NULL COMMENT '日记ID',
+                  `user_id` int NOT NULL COMMENT '收藏用户ID',
+                  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '收藏时间',
+                  PRIMARY KEY (`id`),
+                  UNIQUE KEY `uk_nb_favorite` (`notebook_id`, `user_id`),
+                  KEY `idx_nb_fav_user` (`user_id`, `create_time`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账日记收藏表'
+                """);
+
+        executeSql(conn, """
+                CREATE TABLE IF NOT EXISTS `notebook_report` (
+                  `id` int NOT NULL AUTO_INCREMENT COMMENT '举报记录ID',
+                  `notebook_id` int NOT NULL COMMENT '被举报日记ID',
+                  `reporter_id` int NOT NULL COMMENT '举报用户ID',
+                  `reason_tags` varchar(500) NOT NULL COMMENT '举报标签列表',
+                  `reason_detail` varchar(500) DEFAULT NULL COMMENT '补充举报说明',
+                  `status` varchar(20) NOT NULL DEFAULT 'PENDING' COMMENT '处理状态(PENDING/RESOLVED)',
+                  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '举报时间',
+                  PRIMARY KEY (`id`),
+                  UNIQUE KEY `uk_nb_report_user` (`notebook_id`, `reporter_id`),
+                  KEY `idx_nb_report_status` (`notebook_id`, `status`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账日记举报工单表'
+                """);
     }
 
     private void ensureGovernanceColumns(Connection conn) throws Exception {
@@ -132,6 +173,14 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
 
         ensureColumn(conn, "plan_detail", "deleted_at", "DATETIME NULL DEFAULT NULL COMMENT '软删除时间'");
 
+        ensureColumn(conn, "notebook", "banner", "VARCHAR(255) NULL DEFAULT NULL COMMENT '展示页顶部背景大图'");
+        ensureColumn(conn, "notebook", "visibility", "VARCHAR(20) NOT NULL DEFAULT 'PRIVATE' COMMENT '可见范围(PRIVATE/FRIENDS/PUBLIC)'");
+        ensureColumn(conn, "notebook", "view_count", "INT NOT NULL DEFAULT 0 COMMENT '浏览量'");
+        ensureColumn(conn, "notebook", "like_count", "INT NOT NULL DEFAULT 0 COMMENT '点赞数'");
+        ensureColumn(conn, "notebook", "dislike_count", "INT NOT NULL DEFAULT 0 COMMENT '点踩数'");
+        ensureColumn(conn, "notebook", "favorite_count", "INT NOT NULL DEFAULT 0 COMMENT '收藏数'");
+        ensureColumn(conn, "notebook", "report_count", "INT NOT NULL DEFAULT 0 COMMENT '被举报次数'");
+        ensureColumn(conn, "notebook", "updated_at", "DATETIME NULL DEFAULT NULL COMMENT '最后更新时间'");
         ensureColumn(conn, "notebook", "is_hidden", "TINYINT NOT NULL DEFAULT 0 COMMENT '是否被管理员隐藏至小黑屋(0-正常 1-隐藏)'");
         ensureColumn(conn, "notebook", "hide_reason", "VARCHAR(500) NULL DEFAULT NULL COMMENT '隐藏驳回原因'");
         ensureColumn(conn, "notebook", "hidden_by", "VARCHAR(100) NULL DEFAULT NULL COMMENT '隐藏操作管理员'");

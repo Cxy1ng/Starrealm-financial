@@ -5,12 +5,12 @@
 <mapper namespace="com.cxy1ng.mapper.NotebookMapper">
 
     <sql id="Base_Column_List">
-        id,title,cover,content,user_id,date,is_hidden,hide_reason,hidden_by,hidden_time,republish_count,deleted_at,deleted_by,delete_reason
+        id,title,cover,banner,visibility,content,user_id,date,view_count,like_count,dislike_count,favorite_count,report_count,updated_at,is_hidden,hide_reason,hidden_by,hidden_time,republish_count,deleted_at,deleted_by,delete_reason
     </sql>
 
     <select id="selectAll" resultType="com.cxy1ng.entity.Notebook">
         select
-        notebook.*, user.username as userName
+        notebook.*, user.username as userName, user.nickname as userNickname, user.avatar as userAvatar, user.perm as authorPerm
         from notebook
         left join user
         on notebook.user_id = user.id
@@ -19,9 +19,19 @@
             <if test="title != null and title.trim() != ''"> and notebook.title like concat('%', #{title}, '%')</if>
             <if test="userId != null"> and notebook.user_id = #{userId}</if>
             <if test="userName != null and userName.trim() != ''"> and user.username like concat('%', #{userName}, '%')</if>
+            <if test="visibility != null and visibility.trim() != ''"> and COALESCE(notebook.visibility, 'PRIVATE') = #{visibility}</if>
             <if test="isHidden != null"> and COALESCE(notebook.is_hidden, 0) = #{isHidden}</if>
         </where>
         order by id desc
+    </select>
+
+    <select id="selectDetailById" resultType="com.cxy1ng.entity.Notebook">
+        select
+        notebook.*, user.username as userName, user.nickname as userNickname, user.avatar as userAvatar, user.perm as authorPerm
+        from notebook
+        left join user
+        on notebook.user_id = user.id
+        where notebook.id = #{id} and notebook.deleted_at is null
     </select>
 
     <select id="selectById" resultType="com.cxy1ng.entity.Notebook">
@@ -101,23 +111,42 @@
         where  id = #{id}
     </delete>
 
+    <update id="updateVisibility">
+        update notebook
+        set visibility = #{visibility},
+            updated_at = #{updatedAt}
+        where id = #{id} and deleted_at is null
+    </update>
+
+    <update id="incrementViewCount">
+        update notebook
+        set view_count = COALESCE(view_count, 0) + 1
+        where id = #{id} and deleted_at is null
+    </update>
+
     <insert id="insert" parameterType="com.cxy1ng.entity.Notebook" useGeneratedKeys="true" keyProperty="id">
         insert into notebook
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="id != null">id,</if>
             <if test="title != null">title,</if>
             <if test="cover != null">cover,</if>
+            <if test="banner != null">banner,</if>
+            <if test="visibility != null">visibility,</if>
             <if test="content != null">content,</if>
             <if test="userId != null">user_id,</if>
             <if test="date != null">date,</if>
+            <if test="updatedAt != null">updated_at,</if>
         </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
             <if test="id != null">#{id},</if>
             <if test="title != null">#{title},</if>
             <if test="cover != null">#{cover},</if>
+            <if test="banner != null">NULLIF(#{banner}, ''),</if>
+            <if test="visibility != null">#{visibility},</if>
             <if test="content != null">#{content},</if>
             <if test="userId != null">#{userId},</if>
             <if test="date != null">#{date},</if>
+            <if test="updatedAt != null">#{updatedAt},</if>
         </trim>
     </insert>
 
@@ -130,6 +159,12 @@
             <if test="cover != null">
                 cover = #{cover},
             </if>
+            <if test="banner != null">
+                banner = NULLIF(#{banner}, ''),
+            </if>
+            <if test="visibility != null">
+                visibility = #{visibility},
+            </if>
             <if test="content != null">
                 content = #{content},
             </if>
@@ -138,6 +173,9 @@
             </if>
             <if test="date != null">
                 date = #{date},
+            </if>
+            <if test="updatedAt != null">
+                updated_at = #{updatedAt},
             </if>
         </set>
         where id = #{id}

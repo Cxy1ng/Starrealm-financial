@@ -37,6 +37,8 @@ public class DataPurgeScheduler {
     @Resource
     private NotebookMapper notebookMapper;
     @Resource
+    private NotebookInteractionMapper notebookInteractionMapper;
+    @Resource
     private AuditLogMapper auditLogMapper;
     @Resource
     private AuditLogService auditLogService;
@@ -100,12 +102,18 @@ public class DataPurgeScheduler {
             }
         }
 
-        // 4. 超过 30 天冷静期的日记（此时才释放本地富文本插图与封面，保障冷静期内回滚不破图）
+        // 4. 超过 30 天冷静期的日记（此时才释放本地富文本插图、封面与背景图，保障冷静期内回滚不破图）
         List<Notebook> expiredNotebooks = notebookMapper.selectExpiredDeleted(thirtyDaysAgo);
         if (expiredNotebooks != null) {
             for (Notebook nb : expiredNotebooks) {
                 UserService.cleanupHtmlImages(nb.getContent());
                 deleteAvatarFile(nb.getCover());
+                deleteAvatarFile(nb.getBanner());
+                if (notebookInteractionMapper != null) {
+                    notebookInteractionMapper.deleteReactionsByNotebookId(nb.getId());
+                    notebookInteractionMapper.deleteFavoritesByNotebookId(nb.getId());
+                    notebookInteractionMapper.deleteReportsByNotebookId(nb.getId());
+                }
                 notebookMapper.physicalDeleteById(nb.getId());
             }
         }
@@ -156,6 +164,12 @@ public class DataPurgeScheduler {
             for (Notebook nb : nbList) {
                 UserService.cleanupHtmlImages(nb.getContent());
                 deleteAvatarFile(nb.getCover());
+                deleteAvatarFile(nb.getBanner());
+                if (notebookInteractionMapper != null) {
+                    notebookInteractionMapper.deleteReactionsByNotebookId(nb.getId());
+                    notebookInteractionMapper.deleteFavoritesByNotebookId(nb.getId());
+                    notebookInteractionMapper.deleteReportsByNotebookId(nb.getId());
+                }
                 notebookMapper.physicalDeleteById(nb.getId());
             }
         }

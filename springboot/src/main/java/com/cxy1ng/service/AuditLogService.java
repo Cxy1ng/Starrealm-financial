@@ -436,8 +436,13 @@ public class AuditLogService {
             nb.setId(entry.getTargetId());
             nb.setTitle(snap.getStr("title"));
             nb.setCover(snap.getStr("cover"));
+            if (snap.containsKey("banner")) {
+                nb.setBanner(StrUtil.nullToEmpty(snap.getStr("banner")));
+            }
+            nb.setVisibility(snap.getStr("visibility"));
             nb.setContent(snap.getStr("content"));
             nb.setDate(snap.getStr("date"));
+            nb.setUpdatedAt(snap.getLong("updatedAtMs") != null ? new Date(snap.getLong("updatedAtMs")) : now);
             notebookMapper.updateById(nb);
         } else if ("CREATE".equals(action)) {
             for (Integer id : collectTargetIds(entry)) {
@@ -543,8 +548,11 @@ public class AuditLogService {
                 .set("id", nb.getId())
                 .set("title", nb.getTitle())
                 .set("cover", nb.getCover())
+                .set("banner", nb.getBanner())
+                .set("visibility", nb.getVisibility())
                 .set("content", nb.getContent())
                 .set("date", nb.getDate())
+                .set("updatedAtMs", nb.getUpdatedAt() != null ? nb.getUpdatedAt().getTime() : null)
                 .set("userId", nb.getUserId())
                 .set("isHidden", nb.getIsHidden())
                 .set("hideReason", nb.getHideReason())
