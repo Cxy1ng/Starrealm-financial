@@ -10,12 +10,42 @@
             :prefix-icon="Search"
             @keydown.enter.prevent="handleSearch"
         />
+        <el-select
+            v-model="data.visibility"
+            clearable
+            placeholder="全部可见范围"
+            style="width: calc(150px * var(--app-font-scale, 1))"
+            @change="handleSearch"
+        >
+          <el-option
+              v-for="opt in NOTEBOOK_VISIBILITY_OPTIONS"
+              :key="opt.value"
+              :label="opt.label"
+              :value="opt.value"
+          />
+        </el-select>
         <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
         <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
-        <el-button type="success" :icon="Plus" @click="handleAdd" v-if="data.user.role === 'USER'">新建日记</el-button>
-        <el-button type="danger" :icon="Delete" @click="delBatch" v-if="data.user.perm >= 10">批量删除</el-button>
+        <el-button
+            type="success"
+            :icon="Plus"
+            v-if="data.user.role === 'USER'"
+            @click="goCreatePage"
+        >
+          新建日记
+        </el-button>
+        <el-button
+            type="danger"
+            :icon="Delete"
+            v-if="data.user.perm >= 10"
+            @click="delBatch"
+        >
+          批量删除
+        </el-button>
       </div>
     </el-card>
+
+    <!-- 普通用户日记列表（点击进入独立展示页 / 独立编辑页） -->
     <el-card style="margin-top: 10px" v-if="data.user.role === 'USER'">
       <el-row :gutter="16" v-if="data.tableData.length">
         <el-col
@@ -29,16 +59,24 @@
         >
           <el-card class="card-content" shadow="hover">
             <div class="card-body">
-              <el-image :src="item.cover" fit="cover" class="card-image" />
+              <div class="card-cover-wrap" @click="goDetailPage(item.id)">
+                <el-image :src="item.cover" fit="cover" class="card-image" />
+                <span class="cover-vis-badge" :class="`is-${(item.visibility || 'PRIVATE').toLowerCase()}`">
+                  {{ getVisibilityMeta(item.visibility).shortLabel }}
+                </span>
+              </div>
               <div class="card-main">
-                <div class="card-title line1" :title="item.title">{{ item.title }}</div>
+                <div class="card-title line1" :title="item.title" @click="goDetailPage(item.id)">
+                  {{ item.title }}
+                </div>
+                <div class="card-excerpt line2">{{ getExcerpt(item.content) }}</div>
                 <div class="card-info">
-                  <span class="card-meta-item"><el-icon><User /></el-icon> {{ item.userName }}</span>
+                  <span class="card-meta-item"><el-icon><User /></el-icon> {{ item.userNickname || item.userName }}</span>
                   <span class="card-meta-item num-font"><el-icon><Calendar /></el-icon> {{ item.date }}</span>
                 </div>
                 <div class="card-actions">
-                  <el-button @click="showContent(item.content)" :icon="Document" link>查看</el-button>
-                  <el-button @click="handleEdit(item)" :icon="Edit" type="primary" link>编辑</el-button>
+                  <el-button @click="goDetailPage(item.id)" :icon="Document" link>阅读详情</el-button>
+                  <el-button @click="goEditPage(item.id)" :icon="Edit" type="primary" link>编辑</el-button>
                   <el-button @click="handleDelete(item.id)" :icon="Delete" type="danger" link>删除</el-button>
                 </div>
               </div>
@@ -46,6 +84,7 @@
           </el-card>
         </el-col>
       </el-row>
+
       <div v-if="data.tableData.length && data.total > 0" style="margin-top: 4px">
         <el-pagination
             @current-change="load"
@@ -57,17 +96,19 @@
             :total="data.total"
         />
       </div>
+
       <el-card v-else class="empty-placeholder-card" shadow="never">
         <div class="empty-card-inner">
           <div class="empty-card-title">暂无理财日记</div>
           <div class="empty-card-sub">当前还没有任何理财日记，点击上方「新建日记」记录您的第一篇理财心得吧</div>
-          <el-button type="primary" size="small" style="margin-top: 8px" @click="handleAdd">
+          <el-button type="primary" size="small" style="margin-top: 8px" @click="goCreatePage">
             新建理财日记
           </el-button>
         </div>
       </el-card>
     </el-card>
 
+    <!-- 管理员审核管理表格（严禁管理员编辑，点击查看跳转独立展示页） -->
     <el-card style="margin-top: 10px" v-else-if="data.user.perm >= 10">
       <el-table
           :data="data.tableData"
@@ -82,18 +123,25 @@
             <div class="empty-card-sub">当前没有任何用户的理财日记记录</div>
           </div>
         </template>
-        <el-table-column type="selection" width="55" align="center" sortable/>
-        <el-table-column prop="id" label="ID" width="80" align="center" sortable/>
-        <el-table-column prop="userName" label="归属用户" width="120" show-overflow-tooltip/>
-        <el-table-column label="封面" width="145" align="center">
+        <el-table-column type="selection" width="55" align="center" sortable />
+        <el-table-column prop="id" label="ID" width="76" align="center" sortable />
+        <el-table-column prop="userName" label="归属用户" width="120" show-overflow-tooltip />
+        <el-table-column label="封面" width="136" align="center">
           <template #default="scope">
-            <el-image :src="scope.row.cover" style="max-width: 120px; height: 60px" fit="cover"/>
+            <el-image :src="scope.row.cover" style="width: 104px; height: 64px; border-radius: 6px" fit="cover" />
           </template>
         </el-table-column>
-        <el-table-column prop="title" label="标题" min-width="150" show-overflow-tooltip/>
-        <el-table-column label="内容" width="120" align="center">
+        <el-table-column prop="title" label="标题" min-width="170" show-overflow-tooltip />
+        <el-table-column label="可见范围" width="108" align="center">
           <template #default="scope">
-            <el-button size="small" @click="showContent(scope.row.content)">查看内容</el-button>
+            <el-tag size="small" :type="getVisibilityMeta(scope.row.visibility).tagType" effect="plain">
+              {{ getVisibilityMeta(scope.row.visibility).shortLabel }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="内容详情" width="118" align="center">
+          <template #default="scope">
+            <el-button size="small" @click="goDetailPage(scope.row.id)">查看详情</el-button>
           </template>
         </el-table-column>
         <el-table-column label="整改重发" width="95" align="center">
@@ -139,52 +187,24 @@
         />
       </div>
     </el-card>
-
-    <el-dialog v-model="data.formVisible" title="日记信息" width="min(calc(760px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
-      <el-form :model="data.form" :rules="data.rules" ref="formRef" label-width="auto" style="padding: 8px 16px 0 8px">
-        <el-form-item label="日记标题" prop="title">
-          <el-input v-model="data.form.title" />
-        </el-form-item>
-        <el-form-item label="日记封面" prop="cover">
-          <el-upload
-              :action="uploadActionUrl"
-              list-type="picture"
-              :headers="{ token: data.user.token }"
-              :on-success="handleCoverSuccess"
-          >
-            <el-button type="primary">上传封面</el-button>
-          </el-upload>
-        </el-form-item>
-        <el-form-item label="内容">
-          <Toolbar style="border-bottom: 1px solid var(--w-e-toolbar-border-color)" :editor="editorRef" :default-config="toolbarConfig" mode="default" />
-          <Editor style="height: 300px; width: 100%; overflow-y: hidden;" v-model="data.form.content" :default-config="editorConfig" :mode="mode" @onCreated="handleEditorCreated" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="data.formVisible = false">取消</el-button>
-          <el-button type="primary" @click="save">保存</el-button>
-        </span>
-      </template>
-    </el-dialog>
-    <el-dialog v-model="data.contentVisible" title="日记内容" width="min(calc(760px * var(--app-font-scale, 1)), 92vw)" append-to-body destroy-on-close>
-      <div v-html="data.content" style="max-height: 400px; overflow-y: auto; padding: 0 20px;"></div>
-    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref, shallowRef, onBeforeUnmount } from 'vue'
-import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
-import '@wangeditor/editor/dist/css/style.css'
-import {ElMessage, ElMessageBox} from "element-plus";
-import request from "@/utils/request.js";
-import { buildApiUrl } from "@/utils/apiBase.js";
+import { reactive } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Delete, Edit, Plus, Search, Document, Refresh, User, Calendar } from '@element-plus/icons-vue'
+import request from '@/utils/request.js'
+import { getStoredLoginUser } from '@/utils/auth.js'
+import { canAdminHideItem, promptGovernanceReason } from '@/utils/governance.js'
+import {
+  NOTEBOOK_VISIBILITY_OPTIONS,
+  getVisibilityMeta,
+  splitNotebookContentSegments,
+} from '@/utils/notebookMedia.js'
 
-const uploadActionUrl = buildApiUrl('/files/upload');
-import {Delete, Edit, Plus, Search, Document, Refresh, User, Calendar} from "@element-plus/icons-vue";
-import { getStoredLoginUser } from "@/utils/auth.js";
-import { canAdminHideItem, promptGovernanceReason } from "@/utils/governance.js";
+const router = useRouter()
 
 const data = reactive({
   user: getStoredLoginUser(),
@@ -192,72 +212,46 @@ const data = reactive({
   pageNum: 1,
   pageSize: 10,
   total: 0,
-  formVisible: false,
-  contentVisible: false,
-  form: {},
+  title: '',
+  visibility: '',
   ids: [],
-  content: null,
-  rules: {
-    title: [
-      { required: true, message: '请输入标题', trigger: 'blur' }
-    ],
-    cover: [
-      { required: true, message: '请上传封面图', trigger: 'blur' }
-    ]
+})
+
+const getExcerpt = (html) => {
+  const segs = splitNotebookContentSegments(html)
+  const parts = []
+  for (const s of segs) {
+    if (s.type === 'html') {
+      const text = s.html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim()
+      if (text) parts.push(text)
+    } else if (s.type === 'music-card') {
+      parts.push(`[音乐: ${s.attrs.title}]`)
+    } else if (s.type === 'video-card') {
+      parts.push(`[视频: ${s.attrs.title}]`)
+    }
   }
-})
-
-const formRef = ref()
-const editorRef = shallowRef()
-const mode = 'default'
-const toolbarConfig = {}
-const editorConfig = {
-  enableHtml: true,
-  MENU_CONF: {}
+  const merged = parts.join(' ').trim()
+  return merged || '暂无文字摘要，点击进入展示页查看详情'
 }
-
-editorConfig.MENU_CONF['uploadImage'] = {
-  headers: {
-    token: data.user.token,
-  },
-  server: buildApiUrl('/files/editor/upload'),
-  fieldName: 'file',
-  maxFileSize: 10 * 1024 * 1024,
-}
-
-editorConfig.MENU_CONF['uploadVideo'] = {
-  headers: {
-    token: data.user.token,
-  },
-  server: buildApiUrl('/files/editor/upload'),
-  fieldName: 'file',
-  maxFileSize: 20 * 1024 * 1024,
-}
-const handleEditorCreated = (editor) => {
-  editorRef.value = editor
-}
-
-onBeforeUnmount(() => {
-  const editor = editorRef.value
-  if (editor == null) return
-  editor.destroy()
-})
 
 const load = () => {
-  request.get('/notebooks', {
-    params: {
-      pageNum: data.pageNum,
-      pageSize: data.pageSize,
-      title: data.title
-    }
-  }).then(res => {
-    if (res.code === 200) {
-      data.tableData = res.data.list
-      data.total = res.data.total
-    } else {
-      ElMessage.error(res.msg)
-    }
-  })
+  request
+    .get('/notebooks', {
+      params: {
+        pageNum: data.pageNum,
+        pageSize: data.pageSize,
+        title: data.title || undefined,
+        visibility: data.visibility || undefined,
+      },
+    })
+    .then((res) => {
+      if (res.code === 200) {
+        data.tableData = res.data.list || []
+        data.total = res.data.total || 0
+      } else {
+        ElMessage.error(res.msg)
+      }
+    })
 }
 load()
 
@@ -267,26 +261,24 @@ const handleSearch = () => {
 }
 
 const reset = () => {
-  data.title = null
+  data.title = ''
+  data.visibility = ''
   data.pageNum = 1
   load()
 }
 
-const handleAdd = () => {
-  data.form = {}
-  data.formVisible = true
+const goCreatePage = () => {
+  router.push('/main/notebook/new')
 }
 
-const handleCoverSuccess = (res) => {
-  data.form.cover = res.data
+const goDetailPage = (id) => {
+  if (!id) return
+  router.push(`/main/notebook/${id}`)
 }
 
-const save = () => {
-  formRef.value.validate((valid) => {
-    if (valid) {
-      data.form.id ? update() : add()
-    }
-  })
+const goEditPage = (id) => {
+  if (!id) return
+  router.push(`/main/notebook/${id}/edit`)
 }
 
 const handleHide = async (row) => {
@@ -300,7 +292,7 @@ const handleHide = async (row) => {
     confirmText: '确认隐藏',
   })
   if (!reason) return
-  request.put(`/notebooks/${row.id}/hide`, { reason }).then(res => {
+  request.put(`/notebooks/${row.id}/hide`, { reason }).then((res) => {
     if (res.code === 200) {
       ElMessage.success('已移入小黑屋并通知用户')
       load()
@@ -318,7 +310,7 @@ const handleDelete = async (id) => {
       confirmText: '确认删除',
     })
     if (!reason) return
-    request.delete('/notebooks/' + id, { params: { reason } }).then(res => {
+    request.delete('/notebooks/' + id, { params: { reason } }).then((res) => {
       if (res.code === 200) {
         ElMessage.success('操作成功')
         load()
@@ -328,50 +320,26 @@ const handleDelete = async (id) => {
     })
     return
   }
-  ElMessageBox.confirm('确定删除这篇理财日记吗？5 分钟内可在「陶片放逐」撤回。','删除确认',{
+  ElMessageBox.confirm('确定删除这篇理财日记吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
     confirmButtonText: '确认',
     cancelButtonText: '取消',
     type: 'warning',
-  }).then(() => {
-    request.delete('/notebooks/' + id).then(res => {
-      if (res.code === 200) {
-        ElMessage.success('操作成功')
-        load()
-      } else {
-        ElMessage.error(res.msg)
-      }
+  })
+    .then(() => {
+      request.delete('/notebooks/' + id).then((res) => {
+        if (res.code === 200) {
+          ElMessage.success('操作成功')
+          load()
+        } else {
+          ElMessage.error(res.msg)
+        }
+      })
     })
-  }).catch(() => {})
+    .catch(() => {})
 }
 
 const handleSelectionChange = (rows) => {
-  data.ids = rows.map(row => row.id)
-}
-
-
-
-const add = () => {
-  request.post('/notebooks', data.form).then(res => {
-    if (res.code === 200) {
-      ElMessage.success('操作成功')
-      data.formVisible = false
-      load()
-    } else {
-      ElMessage.error(res.msg)
-    }
-  })
-}
-
-const update = () => {
-  request.put('/notebooks/' + data.form.id, data.form).then(res => {
-    if (res.code === 200) {
-      ElMessage.success('操作成功')
-      data.formVisible = false
-      load()
-    } else {
-      ElMessage.error(res.msg)
-    }
-  })
+  data.ids = rows.map((row) => row.id)
 }
 
 const delBatch = async () => {
@@ -386,7 +354,7 @@ const delBatch = async () => {
       confirmText: '确认删除',
     })
     if (!reason) return
-    request.delete('/notebooks/batch', { data: { ids: data.ids, reason } }).then(res => {
+    request.delete('/notebooks/batch', { data: { ids: data.ids, reason } }).then((res) => {
       if (res.code === 200) {
         ElMessage.success('操作成功')
         load()
@@ -396,32 +364,25 @@ const delBatch = async () => {
     })
     return
   }
-  ElMessageBox.confirm('确定删除选中的理财日记吗？5 分钟内可在「陶片放逐」撤回。','删除确认',{
+  ElMessageBox.confirm('确定删除选中的理财日记吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
     confirmButtonText: '确认',
     cancelButtonText: '取消',
     type: 'warning',
-  }).then(() => {
-    request.delete('/notebooks/batch', { data: data.ids }).then(res => {
-      if (res.code === 200) {
-        ElMessage.success('操作成功')
-        load()
-      } else {
-        ElMessage.error(res.msg)
-      }
+  })
+    .then(() => {
+      request.delete('/notebooks/batch', { data: data.ids }).then((res) => {
+        if (res.code === 200) {
+          ElMessage.success('操作成功')
+          load()
+        } else {
+          ElMessage.error(res.msg)
+        }
+      })
     })
-  }).catch(() => {})
-}
-
-const handleEdit = (row) => {
-  data.form = JSON.parse(JSON.stringify(row))
-  data.content = data.form.content
-  data.formVisible = true
-}
-const showContent = (content) => {
-  data.content = content
-  data.contentVisible = true
+    .catch(() => {})
 }
 </script>
+
 <style scoped>
 .card-content {
   display: flex;
@@ -430,16 +391,45 @@ const showContent = (content) => {
 
 .card-body {
   display: flex;
-  gap: 12px;
-  align-items: center;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.card-cover-wrap {
+  position: relative;
+  width: 152px;
+  aspect-ratio: 4 / 3;
+  flex-shrink: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
 }
 
 .card-image {
-  width: 120px;
-  height: 120px;
-  flex-shrink: 0;
-  border-radius: 4px;
-  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cover-vis-badge {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.cover-vis-badge.is-public {
+  background: rgba(16, 185, 129, 0.85);
+}
+
+.cover-vis-badge.is-friends {
+  background: rgba(245, 158, 11, 0.88);
 }
 
 .card-main {
@@ -447,12 +437,28 @@ const showContent = (content) => {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 6px;
 }
 
 .card-title {
   font-size: calc(17px * var(--app-font-scale, 1));
-  font-weight: bold;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.card-title:hover {
+  color: var(--el-color-primary);
+}
+
+.card-excerpt {
+  font-size: calc(13px * var(--app-font-scale, 1));
+  color: var(--el-text-color-secondary);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .card-info {
@@ -472,7 +478,7 @@ const showContent = (content) => {
 
 .card-actions {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
@@ -483,20 +489,10 @@ const showContent = (content) => {
 @media (max-width: 768px) {
   .card-body {
     flex-direction: column;
-    align-items: flex-start;
   }
 
-  .card-image {
+  .card-cover-wrap {
     width: 100%;
-    height: auto;
-  }
-
-  .card-actions {
-    justify-content: flex-start;
-  }
-
-  .card-title {
-    font-size: 16px;
   }
 }
 
@@ -525,5 +521,4 @@ const showContent = (content) => {
   font-size: 13px;
   color: var(--el-text-color-secondary);
 }
-
 </style>

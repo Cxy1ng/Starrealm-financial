@@ -205,57 +205,33 @@
       </template>
     </el-dialog>
 
-    <!-- 用户整改重发：理财日记编辑弹窗 -->
-    <el-dialog
-      v-model="nbEditVisible"
-      title="修改并重发理财日记"
-      width="min(calc(760px * var(--app-font-scale, 1)), 92vw)"
-      :close-on-click-modal="false"
-      append-to-body
-      destroy-on-close
-    >
-      <el-alert
-        v-if="nbForm.hideReason"
-        type="warning"
-        :closable="false"
-        show-icon
-        style="margin-bottom: 12px"
-        :title="`隐藏原因：${nbForm.hideReason}`"
-      />
-      <el-form ref="nbFormRef" :model="nbForm" :rules="nbRules" label-width="auto">
-        <el-form-item label="日记标题" prop="title">
-          <el-input v-model="nbForm.title" />
-        </el-form-item>
-        <el-form-item label="日记内容">
-          <Toolbar style="border-bottom: 1px solid var(--w-e-toolbar-border-color); width: 100%" :editor="editorRef" mode="default" />
-          <Editor style="height: 280px; width: 100%; overflow-y: hidden" v-model="nbForm.content" :default-config="editorConfig" mode="default" @onCreated="handleEditorCreated" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="nbEditVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitRepublishNotebook">确认重发</el-button>
-      </template>
-    </el-dialog>
-
     <!-- 正文只读预览弹窗 -->
-    <el-dialog v-model="previewVisible" :title="previewTitle" width="min(calc(760px * var(--app-font-scale, 1)), 92vw)" append-to-body destroy-on-close>
-      <div v-html="previewHtml" style="max-height: 420px; overflow-y: auto; padding: 0 12px"></div>
+    <el-dialog v-model="previewVisible" :title="previewTitle" width="min(calc(820px * var(--app-font-scale, 1)), 92vw)" append-to-body destroy-on-close>
+      <div style="max-height: 520px; overflow-y: auto; padding: 0 12px">
+        <NotebookRichViewer :content="previewHtml" />
+      </div>
+      <template #footer>
+        <el-button @click="previewVisible = false">关闭</el-button>
+        <el-button v-if="previewNotebookId" type="primary" @click="goNotebookDetailPage">
+          在新展示页查看完整版式
+        </el-button>
+      </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
-import '@wangeditor/editor/dist/css/style.css'
 import dayjs from 'dayjs'
 import request from '@/utils/request.js'
-import { buildApiUrl } from '@/utils/apiBase.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import { getRemainingRepublishes, promptGovernanceReason } from '@/utils/governance.js'
+import NotebookRichViewer from '@/components/notebook/NotebookRichViewer.vue'
 
+const router = useRouter()
 const currentUser = ref(getStoredLoginUser())
 const isAdmin = computed(() => Number(currentUser.value?.perm || 0) >= 10)
 
@@ -284,34 +260,10 @@ const planRules = {
   end: [{ required: true, message: '请选择结束日期', trigger: 'change' }],
 }
 
-const nbEditVisible = ref(false)
-const nbFormRef = ref()
-const nbForm = reactive({})
-const nbRules = {
-  title: [{ required: true, message: '请输入日记标题', trigger: 'blur' }],
-}
-
-const editorRef = shallowRef()
-const editorConfig = {
-  enableHtml: true,
-  MENU_CONF: {
-    uploadImage: {
-      headers: { token: currentUser.value?.token },
-      server: buildApiUrl('/files/wang/upload'),
-      fieldName: 'file',
-    },
-  },
-}
-const handleEditorCreated = (editor) => {
-  editorRef.value = editor
-}
-onBeforeUnmount(() => {
-  editorRef.value?.destroy?.()
-})
-
 const previewVisible = ref(false)
 const previewTitle = ref('日记正文预览')
 const previewHtml = ref('')
+const previewNotebookId = ref(null)
 
 const formatTime = (t) => (t ? dayjs(t).format('YYYY-MM-DD HH:mm:ss') : '-')
 
@@ -402,32 +354,22 @@ const submitRepublishPlan = () => {
 }
 
 const openRepublishNotebook = (row) => {
-  Object.assign(nbForm, JSON.parse(JSON.stringify(row)))
-  nbEditVisible.value = true
-}
-
-const submitRepublishNotebook = () => {
-  nbFormRef.value.validate(async (valid) => {
-    if (!valid) return
-    const res = await request.put(`/notebooks/${nbForm.id}/republish`, {
-      title: nbForm.title,
-      cover: nbForm.cover,
-      content: nbForm.content,
-    })
-    if (res.code === 200) {
-      ElMessage.success('修改并重发成功')
-      nbEditVisible.value = false
-      loadNotebooks()
-    } else {
-      ElMessage.error(res.msg || '重发失败')
-    }
-  })
+  if (!row?.id) return
+  router.push({ path: `/main/notebook/${row.id}/edit`, query: { from: 'blackroom' } })
 }
 
 const previewContent = (row) => {
+  previewNotebookId.value = row?.id || null
   previewTitle.value = row.title || '日记正文预览'
   previewHtml.value = row.content || '<p>暂无正文内容</p>'
   previewVisible.value = true
+}
+
+const goNotebookDetailPage = () => {
+  if (!previewNotebookId.value) return
+  const targetId = previewNotebookId.value
+  previewVisible.value = false
+  router.push({ path: `/main/notebook/${targetId}`, query: { from: 'blackroom' } })
 }
 
 const handleRestoreItem = async (kind, row) => {

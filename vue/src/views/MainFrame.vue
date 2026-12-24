@@ -33,7 +33,7 @@
             router
             :collapse="isCollapsed"
             :collapse-transition="false"
-            :default-active="route.path"
+            :default-active="activeMenuPath"
             :default-openeds="['1', '2', '3', '4']"
             class="antd-menu"
         >
@@ -373,6 +373,12 @@ const pageViewRef = ref(null);
 let notifTimer = null;
 
 const isPageScrollLocked = computed(() => Boolean(route.meta?.lockPageScroll));
+
+const activeMenuPath = computed(() => {
+  if (route.path.startsWith("/main/notebook")) return "/main/notebook";
+  if (route.path.startsWith("/main/planDetail")) return "/main/plan";
+  return route.path;
+});
 
 /**
  * 路由切换后归零主内容容器滚动偏移，避免从长页面进入全高锁定舞台时残留旧 scrollTop。
