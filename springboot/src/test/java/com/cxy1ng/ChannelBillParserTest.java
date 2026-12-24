@@ -183,6 +183,7 @@ public class ChannelBillParserTest {
         assertEquals("文化休闲", items.get(0).getCategory());
         assertTrue(items.get(0).getIsForeign());
         assertEquals(new BigDecimal("49.99"), items.get(0).getAmount());
+        assertEquals("2026-05-03 08:30:15", cn.hutool.core.date.DateUtil.format(items.get(0).getTime(), "yyyy-MM-dd HH:mm:ss"));
 
         // GitHub -> 数码科技
         assertEquals("支出", items.get(1).getType());

@@ -246,21 +246,30 @@ public abstract class AbstractBillParser implements ChannelBillParser {
             if (row == null || row.isEmpty()) continue;
 
             Map<String, Integer> candidateMap = new HashMap<>();
+            Integer fallbackTimeCol = null;
             for (int c = 0; c < row.size(); c++) {
                 Object cell = row.get(c);
                 if (cell == null) continue;
                 String header = cleanHeaderCell(cell.toString());
                 if (header.isEmpty()) continue;
 
-                if (PATTERN_DATE_ONLY.matcher(header).matches()) {
+                // 区分“纯日期列”和“纯/完整时间列”，防止日期列通过兜底 PATTERN_TIME 抢占 time 槽位导致时分秒丢失
+                boolean matchedDateOnly = PATTERN_DATE_ONLY.matcher(header).matches();
+                boolean matchedTimeOnly = PATTERN_TIME_ONLY.matcher(header).matches();
+                if (matchedDateOnly) {
                     candidateMap.putIfAbsent("date", c);
                 }
-                if (PATTERN_TIME_ONLY.matcher(header).matches()) {
+                if (matchedTimeOnly) {
                     candidateMap.putIfAbsent("time", c);
                 }
 
+                if (matchedDateOnly || matchedTimeOnly) {
+                    continue;
+                }
                 if (PATTERN_TIME.matcher(header).matches()) {
-                    candidateMap.putIfAbsent("time", c);
+                    if (fallbackTimeCol == null) {
+                        fallbackTimeCol = c;
+                    }
                 } else if (PATTERN_AMOUNT.matcher(header).matches()) {
                     candidateMap.putIfAbsent("amount", c);
                 } else if (PATTERN_PAYEE.matcher(header).matches()) {
@@ -281,10 +290,14 @@ public abstract class AbstractBillParser implements ChannelBillParser {
                     candidateMap.putIfAbsent("comment", c);
                 }
             }
+            if (!candidateMap.containsKey("time") && fallbackTimeCol != null) {
+                candidateMap.put("time", fallbackTimeCol);
+            }
 
-            // 只要命中了金额列，并且同时命中了时间/对方/收支/分类中任意一列，即判定为真实表头
-            if (candidateMap.containsKey("amount") && (candidateMap.containsKey("time") || candidateMap.containsKey("payee")
-                    || candidateMap.containsKey("type") || candidateMap.containsKey("category"))) {
+            // 只要命中了金额列，并且同时命中了时间/日期/对方/收支/分类中任意一列，即判定为真实表头
+            if (candidateMap.containsKey("amount") && (candidateMap.containsKey("time") || candidateMap.containsKey("date")
+                    || candidateMap.containsKey("payee") || candidateMap.containsKey("type")
+                    || candidateMap.containsKey("category"))) {
                 colIdxMap.putAll(candidateMap);
                 return i;
             }
@@ -353,7 +366,11 @@ public abstract class AbstractBillParser implements ChannelBillParser {
         if (dateObj != null && timeObj != null && !dateCol.equals(timeCol)) {
             String dateStr = dateObj.toString().trim();
             String timeStr = timeObj.toString().trim();
-            time = parseDateTime(dateStr + " " + timeStr);
+            boolean timeHasFullDate = timeStr.matches(".*\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}.*")
+                    || timeStr.matches(".*\\d{1,2}/\\d{1,2}/\\d{4}.*");
+            time = timeHasFullDate || StrUtil.isBlank(dateStr)
+                    ? parseDateTime(timeObj)
+                    : parseDateTime(dateStr + " " + timeStr);
         } else {
             time = parseDateTime(timeObj != null ? timeObj : dateObj);
         }
@@ -503,21 +520,29 @@ public abstract class AbstractBillParser implements ChannelBillParser {
         } catch (Exception ignored) {
         }
 
-        try {
-            return DateUtil.parse(str);
-        } catch (Exception ignored) {
-        }
-
+        // 优先使用严格模式显式匹配已知年月日与欧美斜杠日期格式，避免 Hutool 自动猜解将 MM/dd/yyyy 误判为 dd/MM/yyyy
         String[] patterns = {
                 "yyyy-MM-dd HH:mm:ss", "yyyy/MM/dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy/MM/dd HH:mm",
-                "yyyy-MM-dd", "yyyy/MM/dd", "dd/MM/yyyy HH:mm:ss", "MM/dd/yyyy HH:mm:ss",
-                "dd/MM/yyyy", "MM/dd/yyyy", "yyyyMMddHHmmss", "yyyyMMdd"
+                "yyyy-MM-dd", "yyyy/MM/dd", "MM/dd/yyyy HH:mm:ss", "dd/MM/yyyy HH:mm:ss",
+                "MM/dd/yyyy HH:mm", "dd/MM/yyyy HH:mm", "MM/dd/yyyy", "dd/MM/yyyy",
+                "yyyyMMddHHmmss", "yyyyMMdd"
         };
         for (String p : patterns) {
             try {
-                return DateUtil.parse(str, p);
+                java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat(p, java.util.Locale.ROOT);
+                sdf.setLenient(false);
+                java.text.ParsePosition pos = new java.text.ParsePosition(0);
+                Date parsed = sdf.parse(str, pos);
+                if (parsed != null && pos.getIndex() == str.length()) {
+                    return parsed;
+                }
             } catch (Exception ignored) {
             }
+        }
+
+        try {
+            return DateUtil.parse(str);
+        } catch (Exception ignored) {
         }
 
         return new Date();
