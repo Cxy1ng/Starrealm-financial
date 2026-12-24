@@ -67,7 +67,7 @@ class AuditLogRollbackTest {
         adminAction.setOperatorId(2);
         adminAction.setTargetUserType("USER");
         adminAction.setTargetUserId(10);
-        adminAction.setModule("NOTEBOOK");
+        adminAction.setModule("BLOG");
         adminAction.setAction("HIDE");
         adminAction.setReversible(1);
         adminAction.setRollbackStatus(AuditLogService.STATUS_NONE);

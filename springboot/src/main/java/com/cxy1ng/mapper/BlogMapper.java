@@ -1,24 +1,27 @@
 package com.cxy1ng.mapper;
 
-import com.cxy1ng.entity.Notebook;
+import com.cxy1ng.entity.Blog;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.Date;
 import java.util.List;
 
-public interface NotebookMapper {
+/**
+ * 理财博客数据访问层
+ */
+public interface BlogMapper {
 
-    int insert(Notebook notebook);
+    int insert(Blog blog);
 
     int deleteById(Integer id);
 
-    int updateById(Notebook notebook);
+    int updateById(Blog blog);
 
-    Notebook selectById(Integer id);
+    Blog selectById(Integer id);
 
-    Notebook selectDetailById(@Param("id") Integer id);
+    Blog selectDetailById(@Param("id") Integer id);
 
-    List<Notebook> selectAll(Notebook notebook);
+    List<Blog> selectAll(Blog blog);
 
     int updateVisibility(@Param("id") Integer id,
                          @Param("visibility") String visibility,
@@ -26,7 +29,7 @@ public interface NotebookMapper {
 
     int incrementViewCount(@Param("id") Integer id);
 
-    Notebook selectByIdIncludeDeleted(@Param("id") Integer id);
+    Blog selectByIdIncludeDeleted(@Param("id") Integer id);
 
     int hideById(@Param("id") Integer id,
                  @Param("hideReason") String hideReason,
@@ -50,7 +53,7 @@ public interface NotebookMapper {
 
     int restoreDeletedById(@Param("id") Integer id);
 
-    List<Notebook> selectExpiredDeleted(@Param("cutoff") Date cutoff);
+    List<Blog> selectExpiredDeleted(@Param("cutoff") Date cutoff);
 
     int physicalDeleteById(@Param("id") Integer id);
 }

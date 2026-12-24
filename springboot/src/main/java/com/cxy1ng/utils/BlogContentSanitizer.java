@@ -8,12 +8,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 记账日记富文本安全清洗与平台媒体卡片校验工具
+ * 理财博客富文本安全清洗与平台媒体卡片校验工具
  * <p>
  * 强制剥离高危脚本/内联事件/本地音视频标签，白名单重构网易云音乐、Bilibili 与 YouTube 卡片属性，
  * 并提取卡片内置标题/作者文字参与本地自动初审。
  */
-public final class NotebookContentSanitizer {
+public final class BlogContentSanitizer {
 
     private static final Pattern BLOCKED_WITH_BODY_PATTERN = Pattern.compile(
             "(?is)<(script|style|iframe|video|audio|object|embed|applet|svg)[^>]*>.*?</\\1\\s*>"
@@ -43,11 +43,11 @@ public final class NotebookContentSanitizer {
     private static final Pattern YOUTUBE_ID_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{6,20}$");
     private static final Pattern POSITIVE_INT_PATTERN = Pattern.compile("^\\d{1,4}$");
 
-    private NotebookContentSanitizer() {
+    private BlogContentSanitizer() {
     }
 
     /**
-     * 清洗日记正文 HTML，仅保留安全富文本结构与白名单音乐/视频卡片节点
+     * 清洗博客正文 HTML，仅保留安全富文本结构与白名单音乐/视频卡片节点
      */
     public static String sanitizeContentHtml(String rawHtml) {
         if (StrUtil.isBlank(rawHtml)) {

@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * 本地规则内容自动初审服务（纯本地毫秒级匹配，零外部 AI 额度消耗）
  * <p>
  * 复用并共享 AES-128 加密敏感词库及文本归一化引擎（NFKC / 零宽剥离 / 汉字插空还原 / LeetSpeak / Base64 解码），
- * 同时补充富文本 HTML 纯文本抽取及黑灰产恶意引流模式校验，用于在计划、日记与个人资料提交阶段实时拦截违规内容。
+ * 同时补充富文本 HTML 纯文本抽取及黑灰产恶意引流模式校验，用于在计划、博客与个人资料提交阶段实时拦截违规内容。
  */
 @Service
 public class ContentModerationService {
@@ -28,7 +28,7 @@ public class ContentModerationService {
     private static final Pattern SENSITIVE_TOPIC_PATTERN = GuardrailCryptoUtil.compileEncryptedPattern(SENSITIVE_TOPIC_CIPHER);
 
     /**
-     * 针对记账计划、日记、个人资料补充的高风险黑灰产恶意引流正则（如高返佣刷单、跑分洗钱、网络博彩代充诱导）
+     * 针对记账计划、博客、个人资料补充的高风险黑灰产恶意引流正则（如高返佣刷单、跑分洗钱、网络博彩代充诱导）
      * 审慎限定高置信词组组合，避免误伤常规财务规划词（如“兼职收入”、“理财回报”、“游戏充值”）
      */
     private static final Pattern ABUSE_SPAM_PATTERN = Pattern.compile(

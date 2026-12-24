@@ -25,7 +25,7 @@ import java.util.*;
  * <p>
  * 规则：
  * 1. 所有关键写操作留痕；
- * 2. 普通用户仅可对本人发起的账单/存钱计划/日记敏感操作在 5 分钟内自助撤回，不可越权撤回管理员处分；
+ * 2. 普通用户仅可对本人发起的账单/存钱计划/博客敏感操作在 5 分钟内自助撤回，不可越权撤回管理员处分；
  * 3. 超级管理员可在 30 天冷静期内对全站任意可逆操作执行单项或批量无损回滚。
  */
 @Service
@@ -41,7 +41,7 @@ public class AuditLogService {
     public static final String STATUS_ROLLED_BACK = "ROLLED_BACK";
     public static final String STATUS_EXPIRED_PURGED = "EXPIRED_PURGED";
 
-    private static final Set<String> USER_REVOCABLE_MODULES = Set.of("BILL", "PLAN", "PLAN_DETAIL", "NOTEBOOK");
+    private static final Set<String> USER_REVOCABLE_MODULES = Set.of("BILL", "PLAN", "PLAN_DETAIL", "BLOG");
 
     @Resource
     private AuditLogMapper auditLogMapper;
@@ -52,7 +52,7 @@ public class AuditLogService {
     @Resource
     private PlanDetailMapper planDetailMapper;
     @Resource
-    private NotebookMapper notebookMapper;
+    private BlogMapper blogMapper;
     @Resource
     private UserMapper userMapper;
     @Resource
@@ -261,7 +261,7 @@ public class AuditLogService {
             case "BILL" -> rollbackBill(entry, action, actor, now);
             case "PLAN" -> rollbackPlan(entry, action, actor, now);
             case "PLAN_DETAIL" -> rollbackPlanDetail(entry, action, now);
-            case "NOTEBOOK" -> rollbackNotebook(entry, action, actor, now);
+            case "BLOG" -> rollbackBlog(entry, action, actor, now);
             case "USER" -> rollbackUser(entry, action);
             case "ADMIN" -> rollbackAdmin(entry, action);
             default -> throw new CustomException(400, "暂不支持该模块的回滚操作: " + module);
@@ -412,16 +412,16 @@ public class AuditLogService {
         }
     }
 
-    private void rollbackNotebook(AuditLog entry, String action, Account actor, Date now) {
+    private void rollbackBlog(AuditLog entry, String action, Account actor, Date now) {
         if ("DELETE".equals(action) || "BATCH_DELETE".equals(action)) {
             for (Integer id : collectTargetIds(entry)) {
-                notebookMapper.restoreDeletedById(id);
+                blogMapper.restoreDeletedById(id);
             }
         } else if ("HIDE".equals(action) || "RESTORE".equals(action) || "REPUBLISH".equals(action)) {
             if (StrUtil.isNotBlank(entry.getBeforeSnapshot()) && entry.getTargetId() != null) {
                 JSONObject snap = JSONUtil.parseObj(entry.getBeforeSnapshot());
                 Date hiddenTime = snap.getLong("hiddenTimeMs") != null ? new Date(snap.getLong("hiddenTimeMs")) : null;
-                notebookMapper.restoreHideSnapshot(
+                blogMapper.restoreHideSnapshot(
                         entry.getTargetId(),
                         snap.getInt("isHidden", 0),
                         snap.getStr("hideReason"),
@@ -432,21 +432,21 @@ public class AuditLogService {
             }
         } else if ("UPDATE".equals(action) && StrUtil.isNotBlank(entry.getBeforeSnapshot())) {
             JSONObject snap = JSONUtil.parseObj(entry.getBeforeSnapshot());
-            Notebook nb = new Notebook();
-            nb.setId(entry.getTargetId());
-            nb.setTitle(snap.getStr("title"));
-            nb.setCover(snap.getStr("cover"));
+            Blog blog = new Blog();
+            blog.setId(entry.getTargetId());
+            blog.setTitle(snap.getStr("title"));
+            blog.setCover(snap.getStr("cover"));
             if (snap.containsKey("banner")) {
-                nb.setBanner(StrUtil.nullToEmpty(snap.getStr("banner")));
+                blog.setBanner(StrUtil.nullToEmpty(snap.getStr("banner")));
             }
-            nb.setVisibility(snap.getStr("visibility"));
-            nb.setContent(snap.getStr("content"));
-            nb.setDate(snap.getStr("date"));
-            nb.setUpdatedAt(snap.getLong("updatedAtMs") != null ? new Date(snap.getLong("updatedAtMs")) : now);
-            notebookMapper.updateById(nb);
+            blog.setVisibility(snap.getStr("visibility"));
+            blog.setContent(snap.getStr("content"));
+            blog.setDate(snap.getStr("date"));
+            blog.setUpdatedAt(snap.getLong("updatedAtMs") != null ? new Date(snap.getLong("updatedAtMs")) : now);
+            blogMapper.updateById(blog);
         } else if ("CREATE".equals(action)) {
             for (Integer id : collectTargetIds(entry)) {
-                notebookMapper.softDeleteById(id, actor.getUsername(), "撤回新建日记", now);
+                blogMapper.softDeleteById(id, actor.getUsername(), "撤回新建博客", now);
             }
         }
     }
@@ -542,23 +542,23 @@ public class AuditLogService {
                 .toString();
     }
 
-    public static String snapshotNotebook(Notebook nb) {
-        if (nb == null) return null;
+    public static String snapshotBlog(Blog blog) {
+        if (blog == null) return null;
         return JSONUtil.createObj()
-                .set("id", nb.getId())
-                .set("title", nb.getTitle())
-                .set("cover", nb.getCover())
-                .set("banner", nb.getBanner())
-                .set("visibility", nb.getVisibility())
-                .set("content", nb.getContent())
-                .set("date", nb.getDate())
-                .set("updatedAtMs", nb.getUpdatedAt() != null ? nb.getUpdatedAt().getTime() : null)
-                .set("userId", nb.getUserId())
-                .set("isHidden", nb.getIsHidden())
-                .set("hideReason", nb.getHideReason())
-                .set("hiddenBy", nb.getHiddenBy())
-                .set("hiddenTimeMs", nb.getHiddenTime() != null ? nb.getHiddenTime().getTime() : null)
-                .set("republishCount", nb.getRepublishCount())
+                .set("id", blog.getId())
+                .set("title", blog.getTitle())
+                .set("cover", blog.getCover())
+                .set("banner", blog.getBanner())
+                .set("visibility", blog.getVisibility())
+                .set("content", blog.getContent())
+                .set("date", blog.getDate())
+                .set("updatedAtMs", blog.getUpdatedAt() != null ? blog.getUpdatedAt().getTime() : null)
+                .set("userId", blog.getUserId())
+                .set("isHidden", blog.getIsHidden())
+                .set("hideReason", blog.getHideReason())
+                .set("hiddenBy", blog.getHiddenBy())
+                .set("hiddenTimeMs", blog.getHiddenTime() != null ? blog.getHiddenTime().getTime() : null)
+                .set("republishCount", blog.getRepublishCount())
                 .toString();
     }
 }

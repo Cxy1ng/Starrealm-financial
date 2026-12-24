@@ -16,8 +16,8 @@ import java.sql.Statement;
 /**
  * 数据库表结构启动幂等增量迁移器
  * <p>
- * 自动检查并补齐 notification、audit_log 新表以及 bill/plan/plan_detail/notebook/user/admin 的扩展字段，
- * 兼容本地既有 MySQL 数据，避免人工执行 SQL 漏建导致报错。
+ * 自动检查并补齐 notification、audit_log、blog 系列表以及 bill/plan/plan_detail/blog/user/admin 的扩展字段，
+ * 并自动完成历史 notebook_* 表结构与 NOTEBOOK 审计/通知模块标记向 blog_* / BLOG 的幂等迁移。
  */
 @Component
 public class DatabaseSchemaInitializer implements ApplicationRunner {
@@ -30,10 +30,107 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         try (Connection conn = dataSource.getConnection()) {
+            migrateNotebookTablesToBlog(conn);
             ensureGovernanceTables(conn);
             ensureGovernanceColumns(conn);
+            migrateNotebookModuleHistoryToBlog(conn);
         } catch (Exception e) {
             log.warn("自动数据库增量迁移检查跳过或出现异常: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 将历史 notebook* 表及关联列 blog_id 幂等迁移为 blog* 表体系
+     */
+    private void migrateNotebookTablesToBlog(Connection conn) throws Exception {
+        renameLegacyTable(conn, "notebook", "blog", "理财博客");
+        renameLegacyTable(conn, "notebook_reaction", "blog_reaction", "理财博客赞踩记录表");
+        renameLegacyTable(conn, "notebook_favorite", "blog_favorite", "理财博客收藏表");
+        renameLegacyTable(conn, "notebook_report", "blog_report", "理财博客举报工单表");
+
+        renameColumnIfPresent(conn, "blog_reaction", "notebook_id", "blog_id", "INT NOT NULL COMMENT '博客ID'");
+        renameColumnIfPresent(conn, "blog_favorite", "notebook_id", "blog_id", "INT NOT NULL COMMENT '博客ID'");
+        renameColumnIfPresent(conn, "blog_report", "notebook_id", "blog_id", "INT NOT NULL COMMENT '被举报博客ID'");
+    }
+
+    /**
+     * 将历史 audit_log 与 notification 中的 NOTEBOOK 模块标识及文案迁移为 BLOG
+     */
+    private void migrateNotebookModuleHistoryToBlog(Connection conn) throws Exception {
+        if (tableExists(conn, "audit_log")) {
+            executeSql(conn, """
+                    UPDATE `audit_log`
+                    SET `module` = 'BLOG',
+                        `summary` = REPLACE(REPLACE(COALESCE(`summary`, ''), '理财日记', '理财博客'), '记账日记', '理财博客')
+                    WHERE `module` = 'NOTEBOOK'
+                    """);
+        }
+        if (tableExists(conn, "notification")) {
+            executeSql(conn, """
+                    UPDATE `notification`
+                    SET `module` = 'BLOG',
+                        `title` = REPLACE(REPLACE(COALESCE(`title`, ''), '理财日记', '理财博客'), '记账日记', '理财博客'),
+                        `content` = REPLACE(REPLACE(COALESCE(`content`, ''), '理财日记', '理财博客'), '记账日记', '理财博客')
+                    WHERE `module` = 'NOTEBOOK'
+                    """);
+        }
+    }
+
+    private void renameLegacyTable(Connection conn, String oldTable, String newTable, String tableComment) throws Exception {
+        boolean oldExists = tableExists(conn, oldTable);
+        if (!oldExists) {
+            return;
+        }
+        boolean newExists = tableExists(conn, newTable);
+        if (!newExists) {
+            executeSql(conn, "RENAME TABLE `" + oldTable + "` TO `" + newTable + "`");
+            executeSql(conn, "ALTER TABLE `" + newTable + "` COMMENT = '" + tableComment + "'");
+            log.info("自动迁移历史数据表 {} -> {}", oldTable, newTable);
+            return;
+        }
+        if (countTableRows(conn, newTable) == 0) {
+            executeSql(conn, "DROP TABLE `" + newTable + "`");
+            executeSql(conn, "RENAME TABLE `" + oldTable + "` TO `" + newTable + "`");
+            executeSql(conn, "ALTER TABLE `" + newTable + "` COMMENT = '" + tableComment + "'");
+            log.info("自动替换空表并迁移历史数据表 {} -> {}", oldTable, newTable);
+        }
+    }
+
+    private void renameColumnIfPresent(Connection conn, String tableName, String oldCol, String newCol, String definition) throws Exception {
+        if (!tableExists(conn, tableName)) {
+            return;
+        }
+        if (columnExists(conn, tableName, oldCol) && !columnExists(conn, tableName, newCol)) {
+            executeSql(conn, "ALTER TABLE `" + tableName + "` CHANGE COLUMN `" + oldCol + "` `" + newCol + "` " + definition);
+            log.info("自动迁移数据列 {}.{} -> {}.{}", tableName, oldCol, tableName, newCol);
+        }
+    }
+
+    private boolean tableExists(Connection conn, String tableName) throws Exception {
+        String checkSql = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?";
+        try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
+            ps.setString(1, tableName);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
+    }
+
+    private boolean columnExists(Connection conn, String tableName, String columnName) throws Exception {
+        String checkSql = "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?";
+        try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
+            ps.setString(1, tableName);
+            ps.setString(2, columnName);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
+    }
+
+    private long countTableRows(Connection conn, String tableName) throws Exception {
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM `" + tableName + "`")) {
+            return rs.next() ? rs.getLong(1) : 0L;
         }
     }
 
@@ -45,7 +142,7 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
                   `recipient_id` int NOT NULL COMMENT '接收人ID',
                   `sender_name` varchar(100) DEFAULT NULL COMMENT '触发者账号名',
                   `sender_role` varchar(32) DEFAULT NULL COMMENT '触发者角色(USER/ADMIN/SUPER_ADMIN/SYSTEM)',
-                  `module` varchar(32) NOT NULL COMMENT '业务模块(BILL/PLAN/NOTEBOOK/ACCOUNT/AUDIT/SYSTEM)',
+                  `module` varchar(32) NOT NULL COMMENT '业务模块(BILL/PLAN/BLOG/ACCOUNT/AUDIT/SYSTEM)',
                   `action` varchar(64) NOT NULL COMMENT '触发动作',
                   `target_id` int DEFAULT NULL COMMENT '关联业务对象ID',
                   `title` varchar(255) NOT NULL COMMENT '通知标题',
@@ -69,7 +166,7 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
                   `target_user_type` varchar(20) DEFAULT 'USER' COMMENT '受影响账户类型(USER/ADMIN)',
                   `target_user_id` int DEFAULT NULL COMMENT '受影响用户/管理员ID',
                   `target_user_name` varchar(100) DEFAULT NULL COMMENT '受影响用户名',
-                  `module` varchar(32) NOT NULL COMMENT '模块(BILL/PLAN/PLAN_DETAIL/NOTEBOOK/USER/ADMIN/SYSTEM)',
+                  `module` varchar(32) NOT NULL COMMENT '模块(BILL/PLAN/PLAN_DETAIL/BLOG/USER/ADMIN/SYSTEM)',
                   `action` varchar(64) NOT NULL COMMENT '动作',
                   `target_id` int DEFAULT NULL COMMENT '主对象ID',
                   `target_ids` text COMMENT '批量对象ID JSON数组',
@@ -116,44 +213,58 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
                 """);
 
         executeSql(conn, """
-                CREATE TABLE IF NOT EXISTS `notebook_reaction` (
+                CREATE TABLE IF NOT EXISTS `blog` (
+                  `id` int NOT NULL AUTO_INCREMENT COMMENT 'ID',
+                  `title` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '标题',
+                  `cover` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '封面',
+                  `banner` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '展示页顶部背景大图',
+                  `visibility` varchar(20) NOT NULL DEFAULT 'PRIVATE' COMMENT '可见范围(PRIVATE/FRIENDS/PUBLIC)',
+                  `content` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '内容',
+                  `user_id` int DEFAULT NULL COMMENT '用户ID',
+                  `date` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '发布日期',
+                  PRIMARY KEY (`id`) USING BTREE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='理财博客'
+                """);
+
+        executeSql(conn, """
+                CREATE TABLE IF NOT EXISTS `blog_reaction` (
                   `id` int NOT NULL AUTO_INCREMENT COMMENT '赞踩记录ID',
-                  `notebook_id` int NOT NULL COMMENT '日记ID',
+                  `blog_id` int NOT NULL COMMENT '博客ID',
                   `user_id` int NOT NULL COMMENT '操作用户ID',
                   `reaction_type` varchar(16) NOT NULL COMMENT '表态类型(LIKE/DISLIKE)',
                   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
                   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
                   PRIMARY KEY (`id`),
-                  UNIQUE KEY `uk_nb_reaction` (`notebook_id`, `user_id`),
-                  KEY `idx_nb_reaction_type` (`notebook_id`, `reaction_type`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账日记赞踩记录表'
+                  UNIQUE KEY `uk_blog_reaction` (`blog_id`, `user_id`),
+                  KEY `idx_blog_reaction_type` (`blog_id`, `reaction_type`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='理财博客赞踩记录表'
                 """);
 
         executeSql(conn, """
-                CREATE TABLE IF NOT EXISTS `notebook_favorite` (
+                CREATE TABLE IF NOT EXISTS `blog_favorite` (
                   `id` int NOT NULL AUTO_INCREMENT COMMENT '收藏记录ID',
-                  `notebook_id` int NOT NULL COMMENT '日记ID',
+                  `blog_id` int NOT NULL COMMENT '博客ID',
                   `user_id` int NOT NULL COMMENT '收藏用户ID',
                   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '收藏时间',
                   PRIMARY KEY (`id`),
-                  UNIQUE KEY `uk_nb_favorite` (`notebook_id`, `user_id`),
-                  KEY `idx_nb_fav_user` (`user_id`, `create_time`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账日记收藏表'
+                  UNIQUE KEY `uk_blog_favorite` (`blog_id`, `user_id`),
+                  KEY `idx_blog_fav_user` (`user_id`, `create_time`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='理财博客收藏表'
                 """);
 
         executeSql(conn, """
-                CREATE TABLE IF NOT EXISTS `notebook_report` (
+                CREATE TABLE IF NOT EXISTS `blog_report` (
                   `id` int NOT NULL AUTO_INCREMENT COMMENT '举报记录ID',
-                  `notebook_id` int NOT NULL COMMENT '被举报日记ID',
+                  `blog_id` int NOT NULL COMMENT '被举报博客ID',
                   `reporter_id` int NOT NULL COMMENT '举报用户ID',
                   `reason_tags` varchar(500) NOT NULL COMMENT '举报标签列表',
                   `reason_detail` varchar(500) DEFAULT NULL COMMENT '补充举报说明',
                   `status` varchar(20) NOT NULL DEFAULT 'PENDING' COMMENT '处理状态(PENDING/RESOLVED)',
                   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '举报时间',
                   PRIMARY KEY (`id`),
-                  UNIQUE KEY `uk_nb_report_user` (`notebook_id`, `reporter_id`),
-                  KEY `idx_nb_report_status` (`notebook_id`, `status`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账日记举报工单表'
+                  UNIQUE KEY `uk_blog_report_user` (`blog_id`, `reporter_id`),
+                  KEY `idx_blog_report_status` (`blog_id`, `status`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='理财博客举报工单表'
                 """);
     }
 
@@ -173,22 +284,22 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
 
         ensureColumn(conn, "plan_detail", "deleted_at", "DATETIME NULL DEFAULT NULL COMMENT '软删除时间'");
 
-        ensureColumn(conn, "notebook", "banner", "VARCHAR(255) NULL DEFAULT NULL COMMENT '展示页顶部背景大图'");
-        ensureColumn(conn, "notebook", "visibility", "VARCHAR(20) NOT NULL DEFAULT 'PRIVATE' COMMENT '可见范围(PRIVATE/FRIENDS/PUBLIC)'");
-        ensureColumn(conn, "notebook", "view_count", "INT NOT NULL DEFAULT 0 COMMENT '浏览量'");
-        ensureColumn(conn, "notebook", "like_count", "INT NOT NULL DEFAULT 0 COMMENT '点赞数'");
-        ensureColumn(conn, "notebook", "dislike_count", "INT NOT NULL DEFAULT 0 COMMENT '点踩数'");
-        ensureColumn(conn, "notebook", "favorite_count", "INT NOT NULL DEFAULT 0 COMMENT '收藏数'");
-        ensureColumn(conn, "notebook", "report_count", "INT NOT NULL DEFAULT 0 COMMENT '被举报次数'");
-        ensureColumn(conn, "notebook", "updated_at", "DATETIME NULL DEFAULT NULL COMMENT '最后更新时间'");
-        ensureColumn(conn, "notebook", "is_hidden", "TINYINT NOT NULL DEFAULT 0 COMMENT '是否被管理员隐藏至小黑屋(0-正常 1-隐藏)'");
-        ensureColumn(conn, "notebook", "hide_reason", "VARCHAR(500) NULL DEFAULT NULL COMMENT '隐藏驳回原因'");
-        ensureColumn(conn, "notebook", "hidden_by", "VARCHAR(100) NULL DEFAULT NULL COMMENT '隐藏操作管理员'");
-        ensureColumn(conn, "notebook", "hidden_time", "DATETIME NULL DEFAULT NULL COMMENT '隐藏时间'");
-        ensureColumn(conn, "notebook", "republish_count", "INT NOT NULL DEFAULT 0 COMMENT '重新发布次数(上限2次)'");
-        ensureColumn(conn, "notebook", "deleted_at", "DATETIME NULL DEFAULT NULL COMMENT '软删除时间(30天冷静期)'");
-        ensureColumn(conn, "notebook", "deleted_by", "VARCHAR(100) NULL DEFAULT NULL COMMENT '删除人'");
-        ensureColumn(conn, "notebook", "delete_reason", "VARCHAR(500) NULL DEFAULT NULL COMMENT '删除原因'");
+        ensureColumn(conn, "blog", "banner", "VARCHAR(255) NULL DEFAULT NULL COMMENT '展示页顶部背景大图'");
+        ensureColumn(conn, "blog", "visibility", "VARCHAR(20) NOT NULL DEFAULT 'PRIVATE' COMMENT '可见范围(PRIVATE/FRIENDS/PUBLIC)'");
+        ensureColumn(conn, "blog", "view_count", "INT NOT NULL DEFAULT 0 COMMENT '浏览量'");
+        ensureColumn(conn, "blog", "like_count", "INT NOT NULL DEFAULT 0 COMMENT '点赞数'");
+        ensureColumn(conn, "blog", "dislike_count", "INT NOT NULL DEFAULT 0 COMMENT '点踩数'");
+        ensureColumn(conn, "blog", "favorite_count", "INT NOT NULL DEFAULT 0 COMMENT '收藏数'");
+        ensureColumn(conn, "blog", "report_count", "INT NOT NULL DEFAULT 0 COMMENT '被举报次数'");
+        ensureColumn(conn, "blog", "updated_at", "DATETIME NULL DEFAULT NULL COMMENT '最后更新时间'");
+        ensureColumn(conn, "blog", "is_hidden", "TINYINT NOT NULL DEFAULT 0 COMMENT '是否被管理员隐藏至小黑屋(0-正常 1-隐藏)'");
+        ensureColumn(conn, "blog", "hide_reason", "VARCHAR(500) NULL DEFAULT NULL COMMENT '隐藏驳回原因'");
+        ensureColumn(conn, "blog", "hidden_by", "VARCHAR(100) NULL DEFAULT NULL COMMENT '隐藏操作管理员'");
+        ensureColumn(conn, "blog", "hidden_time", "DATETIME NULL DEFAULT NULL COMMENT '隐藏时间'");
+        ensureColumn(conn, "blog", "republish_count", "INT NOT NULL DEFAULT 0 COMMENT '重新发布次数(上限2次)'");
+        ensureColumn(conn, "blog", "deleted_at", "DATETIME NULL DEFAULT NULL COMMENT '软删除时间(30天冷静期)'");
+        ensureColumn(conn, "blog", "deleted_by", "VARCHAR(100) NULL DEFAULT NULL COMMENT '删除人'");
+        ensureColumn(conn, "blog", "delete_reason", "VARCHAR(500) NULL DEFAULT NULL COMMENT '删除原因'");
 
         ensureColumn(conn, "user", "deregister_deadline", "DATETIME NULL DEFAULT NULL COMMENT '主动注销7天冷静期到期时间'");
         ensureColumn(conn, "user", "deleted_at", "DATETIME NULL DEFAULT NULL COMMENT '软删除时间(30天冷静期)'");
@@ -201,15 +312,8 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
     }
 
     private void ensureColumn(Connection conn, String tableName, String columnName, String columnDefinition) throws Exception {
-        String checkSql = "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?";
-        try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
-            ps.setString(1, tableName);
-            ps.setString(2, columnName);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next() && rs.getInt(1) > 0) {
-                    return;
-                }
-            }
+        if (columnExists(conn, tableName, columnName)) {
+            return;
         }
         String alterSql = "ALTER TABLE `" + tableName + "` ADD COLUMN `" + columnName + "` " + columnDefinition;
         executeSql(conn, alterSql);

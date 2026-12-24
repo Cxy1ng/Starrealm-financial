@@ -5,8 +5,8 @@ import com.cxy1ng.common.enums.PermEnum;
 import com.cxy1ng.entity.*;
 import com.cxy1ng.exception.CustomException;
 import com.cxy1ng.mapper.AdminMapper;
+import com.cxy1ng.mapper.BlogMapper;
 import com.cxy1ng.mapper.LoginSessionMapper;
-import com.cxy1ng.mapper.NotebookMapper;
 import com.cxy1ng.mapper.PlanMapper;
 import com.cxy1ng.service.*;
 import com.cxy1ng.utils.ClientRequestUtil;
@@ -170,14 +170,14 @@ class LoginSessionModerationTest {
 
         // 常规理财表述 + 含本地图片 HTML 标签不应误报
         assertDoesNotThrow(() -> moderation.assertCleanPlain("计划名称", "年度购房首付基金 & Steam 游戏预算 副业收入"));
-        assertDoesNotThrow(() -> moderation.assertCleanHtml("日记正文",
+        assertDoesNotThrow(() -> moderation.assertCleanHtml("博客正文",
                 "<p>今日餐饮美食支出 35.5 元，工资发放已到账。</p><img src=\"http://localhost:8080/files/demo.png\" />"));
 
         // 黑灰产引流与 HTML 包裹违规词直接拦截
         CustomException spamEx = assertThrows(CustomException.class, () ->
-                moderation.assertCleanHtml("日记正文", "<p>兼职刷单返利加VX日赚上千，稳赚不赔</p>"));
+                moderation.assertCleanHtml("博客正文", "<p>兼职刷单返利加VX日赚上千，稳赚不赔</p>"));
         assertEquals(400, spamEx.getCode());
-        assertTrue(spamEx.getMsg().contains("日记正文"));
+        assertTrue(spamEx.getMsg().contains("博客正文"));
 
         // PlanService 新增与小黑屋重发集成拦截（不落库、不扣重发次数）
         PlanService planService = new PlanService();
@@ -206,21 +206,21 @@ class LoginSessionModerationTest {
             verify(planMapper, never()).restoreHiddenById(anyInt(), anyBoolean());
         }
 
-        // NotebookService 新增集成拦截
-        NotebookService nbService = new NotebookService();
-        NotebookMapper nbMapper = mock(NotebookMapper.class);
+        // BlogService 新增集成拦截
+        BlogService blogService = new BlogService();
+        BlogMapper blogMapper = mock(BlogMapper.class);
         AdminMapper adminMapper = mock(AdminMapper.class);
-        ReflectionTestUtils.setField(nbService, "notebookMapper", nbMapper);
-        ReflectionTestUtils.setField(nbService, "adminMapper", adminMapper);
-        ReflectionTestUtils.setField(nbService, "contentModerationService", moderation);
+        ReflectionTestUtils.setField(blogService, "blogMapper", blogMapper);
+        ReflectionTestUtils.setField(blogService, "adminMapper", adminMapper);
+        ReflectionTestUtils.setField(blogService, "contentModerationService", moderation);
 
-        Notebook badNb = new Notebook();
-        badNb.setTitle("网赌回血上岸攻略");
-        badNb.setContent("<p>正常记录</p>");
+        Blog badBlog = new Blog();
+        badBlog.setTitle("网赌回血上岸攻略");
+        badBlog.setContent("<p>正常记录</p>");
         try (MockedStatic<TokenUtils> mocked = Mockito.mockStatic(TokenUtils.class)) {
             mocked.when(TokenUtils::getCurrentUser).thenReturn(owner);
-            assertThrows(CustomException.class, () -> nbService.add(badNb));
-            verify(nbMapper, never()).insert(any());
+            assertThrows(CustomException.class, () -> blogService.add(badBlog));
+            verify(blogMapper, never()).insert(any());
         }
     }
 }

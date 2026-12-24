@@ -4,13 +4,13 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * 记账日记举报工单实体
+ * 理财博客举报工单实体
  */
-public class NotebookReport implements Serializable {
+public class BlogReport implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Integer id;
-    private Integer notebookId;
+    private Integer blogId;
     private Integer reporterId;
     private String reasonTags;
     private String reasonDetail;
@@ -25,12 +25,12 @@ public class NotebookReport implements Serializable {
         this.id = id;
     }
 
-    public Integer getNotebookId() {
-        return notebookId;
+    public Integer getBlogId() {
+        return blogId;
     }
 
-    public void setNotebookId(Integer notebookId) {
-        this.notebookId = notebookId;
+    public void setBlogId(Integer blogId) {
+        this.blogId = blogId;
     }
 
     public Integer getReporterId() {

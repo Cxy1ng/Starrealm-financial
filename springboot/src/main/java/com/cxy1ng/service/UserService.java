@@ -10,10 +10,10 @@ import com.cxy1ng.entity.Account;
 import com.cxy1ng.entity.User;
 import com.cxy1ng.exception.CustomException;
 import com.cxy1ng.mapper.UserMapper;
-import com.cxy1ng.mapper.NotebookMapper;
+import com.cxy1ng.mapper.BlogMapper;
 import com.cxy1ng.mapper.BillMapper;
 import com.cxy1ng.mapper.PlanMapper;
-import com.cxy1ng.entity.Notebook;
+import com.cxy1ng.entity.Blog;
 import com.cxy1ng.entity.Bill;
 import com.cxy1ng.entity.Plan;
 import java.util.regex.Matcher;
@@ -41,7 +41,7 @@ public class UserService {
     private SiteConfigService siteConfigService;
 
     @Resource
-    private NotebookMapper notebookMapper;
+    private BlogMapper blogMapper;
 
     @Resource
     private BillMapper billMapper;
@@ -85,7 +85,7 @@ public class UserService {
     public void populateBanInfo(User user) {
         if (user == null || user.getId() == null) return;
 
-        // 1. 读取整个账号封禁状态（仅针对存钱日记、存钱计划、个人简介内容违规）
+        // 1. 读取整个账号封禁状态（仅针对理财博客、存钱计划、个人简介内容违规）
         String accRaw = siteConfigService.getPlainValue("account_ban_" + user.getId(), "");
         if (StrUtil.isNotBlank(accRaw)) {
             try {
@@ -311,7 +311,7 @@ public class UserService {
     }
 
     /**
-     * 管理员更新用户「账号封禁」状态（仅限存钱日记、存钱计划、个人简介等社区内容违规）
+     * 管理员更新用户「账号封禁」状态（仅限理财博客、存钱计划、个人简介等社区内容违规）
      */
     @Transactional(rollbackFor = Exception.class)
     public void updateBanStatus(User req) {
@@ -345,9 +345,9 @@ public class UserService {
             obj.set("banned", 1);
             obj.set("banReason", reason);
             obj.set("banTime", DateUtil.now());
-            siteConfigService.putSystemValue(key, obj.toString(), "用户账号封禁状态(日记/计划/简介违规)", operator);
+            siteConfigService.putSystemValue(key, obj.toString(), "用户账号封禁状态(博客/计划/简介违规)", operator);
         } else {
-            siteConfigService.putSystemValue(key, "", "用户账号封禁状态(日记/计划/简介违规)", operator);
+            siteConfigService.putSystemValue(key, "", "用户账号封禁状态(博客/计划/简介违规)", operator);
         }
         if (auditLogService != null) {
             String action = banned == 1 ? "BAN" : "UNBAN";
@@ -673,7 +673,7 @@ public class UserService {
     }
 
     /**
-     * 级联清理用户本地媒体文件（头像、富文本日记插图）及全部关联业务数据
+     * 级联清理用户本地媒体文件（头像、富文本博客插图）及全部关联业务数据
      */
     public void cleanupUserFilesAndData(User dbUser) {
         if (dbUser == null || dbUser.getId() == null) return;
@@ -689,15 +689,15 @@ public class UserService {
             } catch (Exception ignored) {}
         }
 
-        // 2. 物理清理理财日记富文本中上传的本地插图，并级联清理日记记录
+        // 2. 物理清理理财博客富文本中上传的本地插图，并级联清理博客记录
         try {
-            Notebook queryNb = new Notebook();
-            queryNb.setUserId(userId);
-            List<Notebook> nbList = notebookMapper.selectAll(queryNb);
-            if (nbList != null) {
-                for (Notebook nb : nbList) {
-                    cleanupHtmlImages(nb.getContent());
-                    notebookMapper.deleteById(nb.getId());
+            Blog queryBlog = new Blog();
+            queryBlog.setUserId(userId);
+            List<Blog> blogList = blogMapper.selectAll(queryBlog);
+            if (blogList != null) {
+                for (Blog item : blogList) {
+                    cleanupHtmlImages(item.getContent());
+                    blogMapper.deleteById(item.getId());
                 }
             }
         } catch (Exception ignored) {}
@@ -815,7 +815,7 @@ public class UserService {
         if (Integer.valueOf(1).equals(dbUser.getAccountBanned())) {
             String reason = StrUtil.isNotBlank(dbUser.getAccountBanReason())
                     ? dbUser.getAccountBanReason()
-                    : "您的账号因存钱计划、理财日记或个人简介内容违规已被封禁";
+                    : "您的账号因存钱计划、理财博客或个人简介内容违规已被封禁";
             throw new CustomException(ResultCodeEnum.USER_BANNED_ERROR.code, "账号已被封禁：" + reason);
         }
         if (dbUser.getDeregisterDeadline() != null) {

@@ -2,7 +2,10 @@ package com.cxy1ng.entity;
 
 import java.io.Serializable;
 
-public class Notebook implements Serializable {
+/**
+ * 理财博客实体
+ */
+public class Blog implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Integer id;

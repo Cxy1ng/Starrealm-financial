@@ -140,13 +140,13 @@ INSERT INTO `category` VALUES (1,'交通出行','支出'),(2,'商户消费','支
 UNLOCK TABLES;
 
 --
--- Table structure for table `notebook`
+-- Table structure for table `blog`
 --
 
-DROP TABLE IF EXISTS `notebook`;
+DROP TABLE IF EXISTS `blog`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `notebook` (
+CREATE TABLE `blog` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT 'ID',
   `title` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '标题',
   `cover` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '封面',
@@ -170,17 +170,17 @@ CREATE TABLE `notebook` (
   `deleted_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除人',
   `delete_reason` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除原因',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='记账日记';
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='理财博客';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
--- Dumping data for table `notebook`
+-- Dumping data for table `blog`
 --
 
-LOCK TABLES `notebook` WRITE;
-/*!40000 ALTER TABLE `notebook` DISABLE KEYS */;
-INSERT INTO `notebook` VALUES (4,'2','http://localhost:8080/files/1745249125856-0d81afcfee604d3b93b374ac74c2ce2d34a5b63a.gif','<h1>啊实打实大师大萨</h1><h2>阿达阿达是的</h2><p>啊<u>实打</u>实<s>大师啊</s>实<strong>打</strong>实大<em>的</em><span style=\"font-family: 黑体;\"><em>大大</em></span><em>大</em></p>',1,'2025-04-21'),(5,'Long cover','http://localhost:8080/files/1745250256619-B0FFE48C930A6B30AD0B2DB0A496CAC1.jpg','<p>111111</p>',1,'2025-04-21'),(6,'User Notebook','http://localhost:8080/files/1745379949047-c08adf2bbc6e59df097227ae4beaa02e396336762.jpg','<p>这官当多大才算大</p>',1,'2025-04-23'),(7,'Second','http://localhost:8080/files/1745380413823-微信图片_20220122194627.jpg','<p>Second</p>',1,'2025-04-23');
-/*!40000 ALTER TABLE `notebook` ENABLE KEYS */;
+LOCK TABLES `blog` WRITE;
+/*!40000 ALTER TABLE `blog` DISABLE KEYS */;
+INSERT INTO `blog` (`id`, `title`, `cover`, `content`, `user_id`, `date`) VALUES (4,'2','http://localhost:8080/files/1745249125856-0d81afcfee604d3b93b374ac74c2ce2d34a5b63a.gif','<h1>啊实打实大师大萨</h1><h2>阿达阿达是的</h2><p>啊<u>实打</u>实<s>大师啊</s>实<strong>打</strong>实大<em>的</em><span style=\"font-family: 黑体;\"><em>大大</em></span><em>大</em></p>',1,'2025-04-21'),(5,'Long cover','http://localhost:8080/files/1745250256619-B0FFE48C930A6B30AD0B2DB0A496CAC1.jpg','<p>111111</p>',1,'2025-04-21'),(6,'User Blog','http://localhost:8080/files/1745379949047-c08adf2bbc6e59df097227ae4beaa02e396336762.jpg','<p>这官当多大才算大</p>',1,'2025-04-23'),(7,'Second','http://localhost:8080/files/1745380413823-微信图片_20220122194627.jpg','<p>Second</p>',1,'2025-04-23');
+/*!40000 ALTER TABLE `blog` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --
@@ -358,7 +358,7 @@ CREATE TABLE `notification` (
   `recipient_id` int NOT NULL COMMENT '接收人ID',
   `sender_name` varchar(100) DEFAULT NULL COMMENT '触发者账号名',
   `sender_role` varchar(32) DEFAULT NULL COMMENT '触发者角色(USER/ADMIN/SUPER_ADMIN/SYSTEM)',
-  `module` varchar(32) NOT NULL COMMENT '业务模块(BILL/PLAN/NOTEBOOK/ACCOUNT/AUDIT/SYSTEM)',
+  `module` varchar(32) NOT NULL COMMENT '业务模块(BILL/PLAN/BLOG/ACCOUNT/AUDIT/SYSTEM)',
   `action` varchar(64) NOT NULL COMMENT '触发动作',
   `target_id` int DEFAULT NULL COMMENT '关联业务对象ID',
   `title` varchar(255) NOT NULL COMMENT '通知标题',
@@ -388,7 +388,7 @@ CREATE TABLE `audit_log` (
   `target_user_type` varchar(20) DEFAULT 'USER' COMMENT '受影响账户类型(USER/ADMIN)',
   `target_user_id` int DEFAULT NULL COMMENT '受影响用户/管理员ID',
   `target_user_name` varchar(100) DEFAULT NULL COMMENT '受影响用户名',
-  `module` varchar(32) NOT NULL COMMENT '模块(BILL/PLAN/PLAN_DETAIL/NOTEBOOK/USER/ADMIN/SYSTEM)',
+  `module` varchar(32) NOT NULL COMMENT '模块(BILL/PLAN/PLAN_DETAIL/BLOG/USER/ADMIN/SYSTEM)',
   `action` varchar(64) NOT NULL COMMENT '动作',
   `target_id` int DEFAULT NULL COMMENT '主对象ID',
   `target_ids` text COMMENT '批量对象ID JSON数组',
@@ -441,62 +441,62 @@ CREATE TABLE `login_session` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
--- Table structure for table `notebook_reaction`
+-- Table structure for table `blog_reaction`
 --
 
-DROP TABLE IF EXISTS `notebook_reaction`;
+DROP TABLE IF EXISTS `blog_reaction`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `notebook_reaction` (
+CREATE TABLE `blog_reaction` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT '赞踩记录ID',
-  `notebook_id` int NOT NULL COMMENT '日记ID',
+  `blog_id` int NOT NULL COMMENT '博客ID',
   `user_id` int NOT NULL COMMENT '操作用户ID',
   `reaction_type` varchar(16) NOT NULL COMMENT '表态类型(LIKE/DISLIKE)',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_nb_reaction` (`notebook_id`, `user_id`),
-  KEY `idx_nb_reaction_type` (`notebook_id`, `reaction_type`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账日记赞踩记录表';
+  UNIQUE KEY `uk_blog_reaction` (`blog_id`, `user_id`),
+  KEY `idx_blog_reaction_type` (`blog_id`, `reaction_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='理财博客赞踩记录表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
--- Table structure for table `notebook_favorite`
+-- Table structure for table `blog_favorite`
 --
 
-DROP TABLE IF EXISTS `notebook_favorite`;
+DROP TABLE IF EXISTS `blog_favorite`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `notebook_favorite` (
+CREATE TABLE `blog_favorite` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT '收藏记录ID',
-  `notebook_id` int NOT NULL COMMENT '日记ID',
+  `blog_id` int NOT NULL COMMENT '博客ID',
   `user_id` int NOT NULL COMMENT '收藏用户ID',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '收藏时间',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_nb_favorite` (`notebook_id`, `user_id`),
-  KEY `idx_nb_fav_user` (`user_id`, `create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账日记收藏表';
+  UNIQUE KEY `uk_blog_favorite` (`blog_id`, `user_id`),
+  KEY `idx_blog_fav_user` (`user_id`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='理财博客收藏表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
--- Table structure for table `notebook_report`
+-- Table structure for table `blog_report`
 --
 
-DROP TABLE IF EXISTS `notebook_report`;
+DROP TABLE IF EXISTS `blog_report`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `notebook_report` (
+CREATE TABLE `blog_report` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT '举报记录ID',
-  `notebook_id` int NOT NULL COMMENT '被举报日记ID',
+  `blog_id` int NOT NULL COMMENT '被举报博客ID',
   `reporter_id` int NOT NULL COMMENT '举报用户ID',
   `reason_tags` varchar(500) NOT NULL COMMENT '举报标签JSON或逗号分隔列表',
   `reason_detail` varchar(500) DEFAULT NULL COMMENT '补充举报说明',
   `status` varchar(20) NOT NULL DEFAULT 'PENDING' COMMENT '处理状态(PENDING/RESOLVED)',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '举报时间',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_nb_report_user` (`notebook_id`, `reporter_id`),
-  KEY `idx_nb_report_status` (`notebook_id`, `status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账日记举报工单表';
+  UNIQUE KEY `uk_blog_report_user` (`blog_id`, `reporter_id`),
+  KEY `idx_blog_report_status` (`blog_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='理财博客举报工单表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

@@ -16,8 +16,8 @@ import java.util.List;
 /**
  * 冷静期到期永久物理销毁定时任务
  * <p>
- * 1. 超过 7 天未通过登录自动取消的主动注销账号 -> 物理清理头像、日记图片与全部关联数据；
- * 2. 超过 30 天冷静期未被超管回滚的软删除记录（账单、计划及明细、日记、账号） -> 物理清除并在销毁日记时同步释放磁盘图片。
+ * 1. 超过 7 天未通过登录自动取消的主动注销账号 -> 物理清理头像、博客图片与全部关联数据；
+ * 2. 超过 30 天冷静期未被超管回滚的软删除记录（账单、计划及明细、博客、账号） -> 物理清除并在销毁博客时同步释放磁盘图片。
  */
 @Component
 public class DataPurgeScheduler {
@@ -35,9 +35,9 @@ public class DataPurgeScheduler {
     @Resource
     private PlanDetailMapper planDetailMapper;
     @Resource
-    private NotebookMapper notebookMapper;
+    private BlogMapper blogMapper;
     @Resource
-    private NotebookInteractionMapper notebookInteractionMapper;
+    private BlogInteractionMapper blogInteractionMapper;
     @Resource
     private AuditLogMapper auditLogMapper;
     @Resource
@@ -102,19 +102,19 @@ public class DataPurgeScheduler {
             }
         }
 
-        // 4. 超过 30 天冷静期的日记（此时才释放本地富文本插图、封面与背景图，保障冷静期内回滚不破图）
-        List<Notebook> expiredNotebooks = notebookMapper.selectExpiredDeleted(thirtyDaysAgo);
-        if (expiredNotebooks != null) {
-            for (Notebook nb : expiredNotebooks) {
-                UserService.cleanupHtmlImages(nb.getContent());
-                deleteAvatarFile(nb.getCover());
-                deleteAvatarFile(nb.getBanner());
-                if (notebookInteractionMapper != null) {
-                    notebookInteractionMapper.deleteReactionsByNotebookId(nb.getId());
-                    notebookInteractionMapper.deleteFavoritesByNotebookId(nb.getId());
-                    notebookInteractionMapper.deleteReportsByNotebookId(nb.getId());
+        // 4. 超过 30 天冷静期的博客（此时才释放本地富文本插图、封面与背景图，保障冷静期内回滚不破图）
+        List<Blog> expiredBlogs = blogMapper.selectExpiredDeleted(thirtyDaysAgo);
+        if (expiredBlogs != null) {
+            for (Blog item : expiredBlogs) {
+                UserService.cleanupHtmlImages(item.getContent());
+                deleteAvatarFile(item.getCover());
+                deleteAvatarFile(item.getBanner());
+                if (blogInteractionMapper != null) {
+                    blogInteractionMapper.deleteReactionsByBlogId(item.getId());
+                    blogInteractionMapper.deleteFavoritesByBlogId(item.getId());
+                    blogInteractionMapper.deleteReportsByBlogId(item.getId());
                 }
-                notebookMapper.physicalDeleteById(nb.getId());
+                blogMapper.physicalDeleteById(item.getId());
             }
         }
 
@@ -157,20 +157,20 @@ public class DataPurgeScheduler {
         Integer userId = dbUser.getId();
         deleteAvatarFile(dbUser.getAvatar());
 
-        Notebook queryNb = new Notebook();
-        queryNb.setUserId(userId);
-        List<Notebook> nbList = notebookMapper.selectAll(queryNb);
-        if (nbList != null) {
-            for (Notebook nb : nbList) {
-                UserService.cleanupHtmlImages(nb.getContent());
-                deleteAvatarFile(nb.getCover());
-                deleteAvatarFile(nb.getBanner());
-                if (notebookInteractionMapper != null) {
-                    notebookInteractionMapper.deleteReactionsByNotebookId(nb.getId());
-                    notebookInteractionMapper.deleteFavoritesByNotebookId(nb.getId());
-                    notebookInteractionMapper.deleteReportsByNotebookId(nb.getId());
+        Blog queryBlog = new Blog();
+        queryBlog.setUserId(userId);
+        List<Blog> blogList = blogMapper.selectAll(queryBlog);
+        if (blogList != null) {
+            for (Blog item : blogList) {
+                UserService.cleanupHtmlImages(item.getContent());
+                deleteAvatarFile(item.getCover());
+                deleteAvatarFile(item.getBanner());
+                if (blogInteractionMapper != null) {
+                    blogInteractionMapper.deleteReactionsByBlogId(item.getId());
+                    blogInteractionMapper.deleteFavoritesByBlogId(item.getId());
+                    blogInteractionMapper.deleteReportsByBlogId(item.getId());
                 }
-                notebookMapper.physicalDeleteById(nb.getId());
+                blogMapper.physicalDeleteById(item.getId());
             }
         }
 

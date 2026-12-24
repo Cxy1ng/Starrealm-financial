@@ -6,13 +6,13 @@ import com.cxy1ng.common.enums.PermEnum;
 import com.cxy1ng.common.enums.ResultCodeEnum;
 import com.cxy1ng.entity.Account;
 import com.cxy1ng.entity.Admin;
-import com.cxy1ng.entity.Notebook;
-import com.cxy1ng.entity.NotebookReport;
+import com.cxy1ng.entity.Blog;
+import com.cxy1ng.entity.BlogReport;
 import com.cxy1ng.exception.CustomException;
 import com.cxy1ng.mapper.AdminMapper;
-import com.cxy1ng.mapper.NotebookInteractionMapper;
-import com.cxy1ng.mapper.NotebookMapper;
-import com.cxy1ng.utils.NotebookContentSanitizer;
+import com.cxy1ng.mapper.BlogInteractionMapper;
+import com.cxy1ng.mapper.BlogMapper;
+import com.cxy1ng.utils.BlogContentSanitizer;
 import com.cxy1ng.utils.TokenUtils;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
@@ -22,8 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 
+/**
+ * 理财博客核心业务逻辑服务
+ */
 @Service
-public class NotebookService {
+public class BlogService {
 
     public static final int MAX_REPUBLISH_COUNT = 2;
     public static final Set<String> VALID_VISIBILITIES = Set.of("PRIVATE", "FRIENDS", "PUBLIC");
@@ -36,13 +39,13 @@ public class NotebookService {
     );
 
     @Resource
-    private NotebookMapper notebookMapper;
+    private BlogMapper blogMapper;
 
     @Resource
     private AdminMapper adminMapper;
 
     @Resource
-    private NotebookInteractionMapper notebookInteractionMapper;
+    private BlogInteractionMapper blogInteractionMapper;
 
     @Resource
     private AuditLogService auditLogService;
@@ -54,32 +57,32 @@ public class NotebookService {
     private ContentModerationService contentModerationService;
 
     @Transactional(rollbackFor = Exception.class)
-    public void add(Notebook notebook) {
+    public void add(Blog blog) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
         if (!PermEnum.USER.equals(role)) {
-            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "管理员无法新建个人理财日记");
+            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "管理员无法新建个人理财博客");
         }
-        prepareAndValidateWrite(notebook, true);
-        notebook.setUserId(currentUser.getId());
-        notebook.setDate(DateUtil.today());
-        notebook.setUpdatedAt(new Date());
-        notebookMapper.insert(notebook);
+        prepareAndValidateWrite(blog, true);
+        blog.setUserId(currentUser.getId());
+        blog.setDate(DateUtil.today());
+        blog.setUpdatedAt(new Date());
+        blogMapper.insert(blog);
 
         if (auditLogService != null) {
             auditLogService.record(
                     currentUser,
                     "USER",
-                    notebook.getUserId(),
+                    blog.getUserId(),
                     null,
-                    "NOTEBOOK",
+                    "BLOG",
                     "CREATE",
-                    notebook.getId(),
+                    blog.getId(),
                     null,
-                    "新建理财日记 #" + notebook.getId() + " (" + StrUtil.blankToDefault(notebook.getTitle(), "-") + ")",
+                    "新建理财博客 #" + blog.getId() + " (" + StrUtil.blankToDefault(blog.getTitle(), "-") + ")",
                     null,
                     null,
-                    AuditLogService.snapshotNotebook(notebook),
+                    AuditLogService.snapshotBlog(blog),
                     true
             );
         }
@@ -91,14 +94,14 @@ public class NotebookService {
     }
 
     /**
-     * 软删除理财日记（冷静期内保留富文本图片以便无损回滚，物理销毁由定时清理器 30 天后执行）
+     * 软删除理财博客（冷静期内保留富文本图片以便无损回滚，物理销毁由定时清理器 30 天后执行）
      */
     @Transactional(rollbackFor = Exception.class)
     public void deleteById(Integer id, String reason) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
         boolean isUser = PermEnum.USER.equals(role);
-        Notebook existing = notebookMapper.selectById(id);
+        Blog existing = blogMapper.selectById(id);
         if (existing == null) {
             return;
         }
@@ -106,10 +109,10 @@ public class NotebookService {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
         }
         if (!isUser && StrUtil.isBlank(reason)) {
-            throw new CustomException(400, "管理员删除理财日记必须填写操作理由");
+            throw new CustomException(400, "管理员删除理财博客必须填写操作理由");
         }
         String trimmedReason = StrUtil.trimToNull(reason);
-        notebookMapper.softDeleteById(
+        blogMapper.softDeleteById(
                 id,
                 StrUtil.blankToDefault(currentUser.getUsername(), "system"),
                 trimmedReason,
@@ -121,13 +124,13 @@ public class NotebookService {
                     "USER",
                     existing.getUserId(),
                     null,
-                    "NOTEBOOK",
+                    "BLOG",
                     "DELETE",
                     id,
                     null,
-                    "删除理财日记 #" + id + " (" + StrUtil.blankToDefault(existing.getTitle(), "-") + ")",
+                    "删除理财博客 #" + id + " (" + StrUtil.blankToDefault(existing.getTitle(), "-") + ")",
                     trimmedReason,
-                    AuditLogService.snapshotNotebook(existing),
+                    AuditLogService.snapshotBlog(existing),
                     null,
                     true
             );
@@ -136,11 +139,11 @@ public class NotebookService {
             notificationService.notifyUser(
                     existing.getUserId(),
                     currentUser,
-                    "NOTEBOOK",
+                    "BLOG",
                     "DELETE",
                     id,
-                    "您的理财日记已被管理员删除",
-                    "理财日记「" + StrUtil.blankToDefault(existing.getTitle(), "#" + id) + "」已被移除。",
+                    "您的理财博客已被管理员删除",
+                    "理财博客「" + StrUtil.blankToDefault(existing.getTitle(), "#" + id) + "」已被移除。",
                     trimmedReason
             );
         }
@@ -160,12 +163,12 @@ public class NotebookService {
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
         boolean isUser = PermEnum.USER.equals(role);
         if (!isUser && StrUtil.isBlank(reason)) {
-            throw new CustomException(400, "管理员批量删除理财日记必须填写操作理由");
+            throw new CustomException(400, "管理员批量删除理财博客必须填写操作理由");
         }
-        List<Notebook> targets = new ArrayList<>();
+        List<Blog> targets = new ArrayList<>();
         for (Integer id : ids) {
             if (id == null) continue;
-            Notebook existing = notebookMapper.selectById(id);
+            Blog existing = blogMapper.selectById(id);
             if (existing == null) continue;
             if (isUser && !Objects.equals(existing.getUserId(), currentUser.getId())) {
                 throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
@@ -178,25 +181,25 @@ public class NotebookService {
         Date now = new Date();
         String operatorName = StrUtil.blankToDefault(currentUser.getUsername(), "system");
         String trimmedReason = StrUtil.trimToNull(reason);
-        Map<Integer, List<Notebook>> groupedByUser = new LinkedHashMap<>();
-        for (Notebook nb : targets) {
-            notebookMapper.softDeleteById(nb.getId(), operatorName, trimmedReason, now);
-            groupedByUser.computeIfAbsent(nb.getUserId(), k -> new ArrayList<>()).add(nb);
+        Map<Integer, List<Blog>> groupedByUser = new LinkedHashMap<>();
+        for (Blog item : targets) {
+            blogMapper.softDeleteById(item.getId(), operatorName, trimmedReason, now);
+            groupedByUser.computeIfAbsent(item.getUserId(), k -> new ArrayList<>()).add(item);
         }
-        for (Map.Entry<Integer, List<Notebook>> entry : groupedByUser.entrySet()) {
+        for (Map.Entry<Integer, List<Blog>> entry : groupedByUser.entrySet()) {
             Integer targetUserId = entry.getKey();
-            List<Integer> nbIds = entry.getValue().stream().map(Notebook::getId).toList();
+            List<Integer> blogIds = entry.getValue().stream().map(Blog::getId).toList();
             if (auditLogService != null) {
                 auditLogService.record(
                         currentUser,
                         "USER",
                         targetUserId,
                         null,
-                        "NOTEBOOK",
+                        "BLOG",
                         "BATCH_DELETE",
-                        nbIds.size() == 1 ? nbIds.get(0) : null,
-                        nbIds,
-                        "批量删除理财日记 " + nbIds.size() + " 篇",
+                        blogIds.size() == 1 ? blogIds.get(0) : null,
+                        blogIds,
+                        "批量删除理财博客 " + blogIds.size() + " 篇",
                         trimmedReason,
                         null,
                         null,
@@ -207,11 +210,11 @@ public class NotebookService {
                 notificationService.notifyUser(
                         targetUserId,
                         currentUser,
-                        "NOTEBOOK",
+                        "BLOG",
                         "BATCH_DELETE",
-                        nbIds.isEmpty() ? null : nbIds.get(0),
-                        "您的 " + nbIds.size() + " 篇理财日记已被管理员批量删除",
-                        "共涉及理财日记 " + nbIds.size() + " 篇（编号：" + nbIds + "）。",
+                        blogIds.isEmpty() ? null : blogIds.get(0),
+                        "您的 " + blogIds.size() + " 篇理财博客已被管理员批量删除",
+                        "共涉及理财博客 " + blogIds.size() + " 篇（编号：" + blogIds + "）。",
                         trimmedReason
                 );
             }
@@ -219,50 +222,50 @@ public class NotebookService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void updateById(Notebook notebook) {
+    public void updateById(Blog blog) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
         if (!PermEnum.USER.equals(role)) {
-            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "管理员无权编辑用户理财日记，可执行隐藏至小黑屋或删除操作");
+            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "管理员无权编辑用户理财博客，可执行隐藏至小黑屋或删除操作");
         }
-        if (notebook == null || notebook.getId() == null) {
-            throw new CustomException(400, "理财日记 ID 不能为空");
+        if (blog == null || blog.getId() == null) {
+            throw new CustomException(400, "理财博客 ID 不能为空");
         }
-        Notebook existing = notebookMapper.selectById(notebook.getId());
+        Blog existing = blogMapper.selectById(blog.getId());
         if (existing == null) {
-            throw new CustomException(404, "理财日记不存在或已被删除");
+            throw new CustomException(404, "理财博客不存在或已被删除");
         }
         if (!Objects.equals(existing.getUserId(), currentUser.getId())) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
         }
-        prepareAndValidateWrite(notebook, false);
-        notebook.setUserId(existing.getUserId());
-        notebook.setUpdatedAt(new Date());
-        String beforeSnap = AuditLogService.snapshotNotebook(existing);
-        notebookMapper.updateById(notebook);
+        prepareAndValidateWrite(blog, false);
+        blog.setUserId(existing.getUserId());
+        blog.setUpdatedAt(new Date());
+        String beforeSnap = AuditLogService.snapshotBlog(existing);
+        blogMapper.updateById(blog);
 
         if (auditLogService != null) {
-            Notebook updated = notebookMapper.selectById(notebook.getId());
+            Blog updated = blogMapper.selectById(blog.getId());
             auditLogService.record(
                     currentUser,
                     "USER",
                     existing.getUserId(),
                     null,
-                    "NOTEBOOK",
+                    "BLOG",
                     "UPDATE",
-                    notebook.getId(),
+                    blog.getId(),
                     null,
-                    "编辑理财日记 #" + notebook.getId() + " (" + StrUtil.blankToDefault(existing.getTitle(), "-") + ")",
+                    "编辑理财博客 #" + blog.getId() + " (" + StrUtil.blankToDefault(existing.getTitle(), "-") + ")",
                     null,
                     beforeSnap,
-                    AuditLogService.snapshotNotebook(updated),
+                    AuditLogService.snapshotBlog(updated),
                     true
             );
         }
     }
 
     /**
-     * 管理员将理财日记隐藏至「小黑屋」（最多允许用户二次整改重发 2 次；满 2 次后禁止再隐藏）
+     * 管理员将理财博客隐藏至「小黑屋」（最多允许用户二次整改重发 2 次；满 2 次后禁止再隐藏）
      */
     @Transactional(rollbackFor = Exception.class)
     public void hideById(Integer id, String reason) {
@@ -272,37 +275,37 @@ public class NotebookService {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
         }
         if (StrUtil.isBlank(reason)) {
-            throw new CustomException(400, "隐藏理财日记必须填写操作理由");
+            throw new CustomException(400, "隐藏理财博客必须填写操作理由");
         }
-        Notebook existing = notebookMapper.selectById(id);
+        Blog existing = blogMapper.selectById(id);
         if (existing == null) {
-            throw new CustomException(404, "理财日记不存在或已被删除");
+            throw new CustomException(404, "理财博客不存在或已被删除");
         }
         if (Integer.valueOf(1).equals(existing.getIsHidden())) {
-            throw new CustomException(400, "该理财日记已在小黑屋中");
+            throw new CustomException(400, "该理财博客已在小黑屋中");
         }
         int rep = existing.getRepublishCount() != null ? existing.getRepublishCount() : 0;
         if (rep >= MAX_REPUBLISH_COUNT) {
-            throw new CustomException(400, "该日记已达到最多 2 次整改上限，不可再次隐藏，请直接执行删除");
+            throw new CustomException(400, "该博客已达到最多 2 次整改上限，不可再次隐藏，请直接执行删除");
         }
         String trimmedReason = reason.trim();
-        String beforeSnap = AuditLogService.snapshotNotebook(existing);
-        notebookMapper.hideById(id, trimmedReason, currentUser.getUsername(), new Date());
-        Notebook after = notebookMapper.selectById(id);
+        String beforeSnap = AuditLogService.snapshotBlog(existing);
+        blogMapper.hideById(id, trimmedReason, currentUser.getUsername(), new Date());
+        Blog after = blogMapper.selectById(id);
         if (auditLogService != null) {
             auditLogService.record(
                     currentUser,
                     "USER",
                     existing.getUserId(),
                     null,
-                    "NOTEBOOK",
+                    "BLOG",
                     "HIDE",
                     id,
                     null,
-                    "隐藏理财日记至小黑屋 #" + id + " (" + StrUtil.blankToDefault(existing.getTitle(), "-") + ")",
+                    "隐藏理财博客至小黑屋 #" + id + " (" + StrUtil.blankToDefault(existing.getTitle(), "-") + ")",
                     trimmedReason,
                     beforeSnap,
-                    AuditLogService.snapshotNotebook(after),
+                    AuditLogService.snapshotBlog(after),
                     true
             );
         }
@@ -310,11 +313,11 @@ public class NotebookService {
             notificationService.notifyUser(
                     existing.getUserId(),
                     currentUser,
-                    "NOTEBOOK",
+                    "BLOG",
                     "HIDE",
                     id,
-                    "您的理财日记已被移入小黑屋",
-                    "理财日记「" + StrUtil.blankToDefault(existing.getTitle(), "#" + id)
+                    "您的理财博客已被移入小黑屋",
+                    "理财博客「" + StrUtil.blankToDefault(existing.getTitle(), "#" + id)
                             + "」已被隐藏。您可前往小黑屋修改后重新发布（剩余可整改次数：" + (MAX_REPUBLISH_COUNT - rep) + " 次）。",
                     trimmedReason
             );
@@ -322,7 +325,7 @@ public class NotebookService {
     }
 
     /**
-     * 管理员审核恢复小黑屋中的理财日记（不消耗用户整改次数）
+     * 管理员审核恢复小黑屋中的理财博客（不消耗用户整改次数）
      */
     @Transactional(rollbackFor = Exception.class)
     public void restoreById(Integer id, String reason) {
@@ -331,31 +334,31 @@ public class NotebookService {
         if (PermEnum.USER.equals(role)) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
         }
-        Notebook existing = notebookMapper.selectById(id);
+        Blog existing = blogMapper.selectById(id);
         if (existing == null) {
-            throw new CustomException(404, "理财日记不存在或已被删除");
+            throw new CustomException(404, "理财博客不存在或已被删除");
         }
         if (!Integer.valueOf(1).equals(existing.getIsHidden())) {
-            throw new CustomException(400, "该理财日记当前未处于隐藏状态");
+            throw new CustomException(400, "该理财博客当前未处于隐藏状态");
         }
         String finalReason = StrUtil.blankToDefault(StrUtil.trimToNull(reason), "管理员人工审核恢复显示");
-        String beforeSnap = AuditLogService.snapshotNotebook(existing);
-        notebookMapper.restoreHiddenById(id, false);
-        Notebook after = notebookMapper.selectById(id);
+        String beforeSnap = AuditLogService.snapshotBlog(existing);
+        blogMapper.restoreHiddenById(id, false);
+        Blog after = blogMapper.selectById(id);
         if (auditLogService != null) {
             auditLogService.record(
                     currentUser,
                     "USER",
                     existing.getUserId(),
                     null,
-                    "NOTEBOOK",
+                    "BLOG",
                     "RESTORE",
                     id,
                     null,
-                    "从小黑屋恢复理财日记 #" + id + " (" + StrUtil.blankToDefault(existing.getTitle(), "-") + ")",
+                    "从小黑屋恢复理财博客 #" + id + " (" + StrUtil.blankToDefault(existing.getTitle(), "-") + ")",
                     finalReason,
                     beforeSnap,
-                    AuditLogService.snapshotNotebook(after),
+                    AuditLogService.snapshotBlog(after),
                     true
             );
         }
@@ -363,48 +366,48 @@ public class NotebookService {
             notificationService.notifyUser(
                     existing.getUserId(),
                     currentUser,
-                    "NOTEBOOK",
+                    "BLOG",
                     "RESTORE",
                     id,
-                    "您的理财日记已从「小黑屋」恢复",
-                    "理财日记「" + StrUtil.blankToDefault(existing.getTitle(), "#" + id) + "」已恢复正常展示。",
+                    "您的理财博客已从「小黑屋」恢复",
+                    "理财博客「" + StrUtil.blankToDefault(existing.getTitle(), "#" + id) + "」已恢复正常展示。",
                     finalReason
             );
         }
     }
 
     /**
-     * 普通用户在小黑屋修改并重新发布理财日记（最多 2 次，发布后通知原处理管理员）
+     * 普通用户在小黑屋修改并重新发布理财博客（最多 2 次，发布后通知原处理管理员）
      */
     @Transactional(rollbackFor = Exception.class)
-    public void republish(Notebook notebook) {
+    public void republish(Blog blog) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
-        if (!PermEnum.USER.equals(role) || notebook == null || notebook.getId() == null) {
+        if (!PermEnum.USER.equals(role) || blog == null || blog.getId() == null) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
         }
-        Notebook existing = notebookMapper.selectById(notebook.getId());
+        Blog existing = blogMapper.selectById(blog.getId());
         if (existing == null) {
-            throw new CustomException(404, "理财日记不存在或已被删除");
+            throw new CustomException(404, "理财博客不存在或已被删除");
         }
         if (!Objects.equals(existing.getUserId(), currentUser.getId())) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
         }
         if (!Integer.valueOf(1).equals(existing.getIsHidden())) {
-            throw new CustomException(400, "该理财日记未处于小黑屋隐藏状态");
+            throw new CustomException(400, "该理财博客未处于小黑屋隐藏状态");
         }
         int rep = existing.getRepublishCount() != null ? existing.getRepublishCount() : 0;
         if (rep >= MAX_REPUBLISH_COUNT) {
             throw new CustomException(400, "已达到最多 2 次修改重发上限，无法继续重发");
         }
-        prepareAndValidateWrite(notebook, false);
+        prepareAndValidateWrite(blog, false);
         String hiddenBy = existing.getHiddenBy();
-        String beforeSnap = AuditLogService.snapshotNotebook(existing);
-        notebook.setUserId(existing.getUserId());
-        notebook.setUpdatedAt(new Date());
-        notebookMapper.updateById(notebook);
-        notebookMapper.restoreHiddenById(existing.getId(), true);
-        Notebook after = notebookMapper.selectById(existing.getId());
+        String beforeSnap = AuditLogService.snapshotBlog(existing);
+        blog.setUserId(existing.getUserId());
+        blog.setUpdatedAt(new Date());
+        blogMapper.updateById(blog);
+        blogMapper.restoreHiddenById(existing.getId(), true);
+        Blog after = blogMapper.selectById(existing.getId());
 
         if (auditLogService != null) {
             auditLogService.record(
@@ -412,14 +415,14 @@ public class NotebookService {
                     "USER",
                     existing.getUserId(),
                     null,
-                    "NOTEBOOK",
+                    "BLOG",
                     "REPUBLISH",
                     existing.getId(),
                     null,
-                    "小黑屋整改重发理财日记 #" + existing.getId() + "（第 " + (rep + 1) + "/" + MAX_REPUBLISH_COUNT + " 次）",
+                    "小黑屋整改重发理财博客 #" + existing.getId() + "（第 " + (rep + 1) + "/" + MAX_REPUBLISH_COUNT + " 次）",
                     null,
                     beforeSnap,
-                    AuditLogService.snapshotNotebook(after),
+                    AuditLogService.snapshotBlog(after),
                     true
             );
         }
@@ -429,11 +432,11 @@ public class NotebookService {
                 notificationService.notifyAdmin(
                         hiddenAdmin.getId(),
                         currentUser,
-                        "NOTEBOOK",
+                        "BLOG",
                         "REPUBLISH",
                         existing.getId(),
-                        "用户已整改并重新发布理财日记",
-                        "用户 " + currentUser.getUsername() + " 已修改理财日记「"
+                        "用户已整改并重新发布理财博客",
+                        "用户 " + currentUser.getUsername() + " 已修改理财博客「"
                                 + StrUtil.blankToDefault(after != null ? after.getTitle() : existing.getTitle(), "#" + existing.getId())
                                 + "」并重新发布（第 " + (rep + 1) + "/" + MAX_REPUBLISH_COUNT + " 次）。",
                         "用户完成整改重发"
@@ -442,65 +445,65 @@ public class NotebookService {
         }
     }
 
-    public Notebook selectById(Integer id) {
+    public Blog selectById(Integer id) {
         Account currentUser = TokenUtils.getCurrentUser();
-        Notebook nb = notebookMapper.selectDetailById(id);
-        if (nb == null) {
-            nb = notebookMapper.selectById(id);
+        Blog blog = blogMapper.selectDetailById(id);
+        if (blog == null) {
+            blog = blogMapper.selectById(id);
         }
-        if (nb == null) {
-            throw new CustomException(404, "理财日记不存在或已被删除");
+        if (blog == null) {
+            throw new CustomException(404, "理财博客不存在或已被删除");
         }
-        assertReadable(nb, currentUser);
-        if (notebookInteractionMapper != null && currentUser != null && currentUser.getId() != null
+        assertReadable(blog, currentUser);
+        if (blogInteractionMapper != null && currentUser != null && currentUser.getId() != null
                 && PermEnum.USER.equals(PermEnum.getRoleByPerm(currentUser.getPerm()))) {
-            nb.setCurrentReaction(notebookInteractionMapper.selectReactionType(id, currentUser.getId()));
-            nb.setFavorited(notebookInteractionMapper.countFavorite(id, currentUser.getId()) > 0);
-            nb.setReported(notebookInteractionMapper.countReportByUser(id, currentUser.getId()) > 0);
+            blog.setCurrentReaction(blogInteractionMapper.selectReactionType(id, currentUser.getId()));
+            blog.setFavorited(blogInteractionMapper.countFavorite(id, currentUser.getId()) > 0);
+            blog.setReported(blogInteractionMapper.countReportByUser(id, currentUser.getId()) > 0);
         }
-        return nb;
+        return blog;
     }
 
     /**
-     * 作者本人快速更新日记可见范围（PRIVATE / FRIENDS / PUBLIC）
+     * 作者本人快速更新博客可见范围（PRIVATE / FRIENDS / PUBLIC）
      */
     @Transactional(rollbackFor = Exception.class)
     public String updateVisibility(Integer id, String visibility) {
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
         if (!PermEnum.USER.equals(role)) {
-            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "管理员无权调整用户日记可见范围");
+            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "管理员无权调整用户博客可见范围");
         }
-        Notebook existing = notebookMapper.selectById(id);
+        Blog existing = blogMapper.selectById(id);
         if (existing == null) {
-            throw new CustomException(404, "理财日记不存在或已被删除");
+            throw new CustomException(404, "理财博客不存在或已被删除");
         }
         if (!Objects.equals(existing.getUserId(), currentUser.getId())) {
             throw new CustomException(ResultCodeEnum.PERMISSION_ERROR);
         }
         String normalized = normalizeVisibility(visibility, false);
         if (!"PRIVATE".equals(normalized) && contentModerationService != null) {
-            contentModerationService.assertCleanPlain("日记标题", existing.getTitle());
-            contentModerationService.assertCleanPlain("日记正文",
-                    NotebookContentSanitizer.extractModerationText(existing.getContent()));
+            contentModerationService.assertCleanPlain("博客标题", existing.getTitle());
+            contentModerationService.assertCleanPlain("博客正文",
+                    BlogContentSanitizer.extractModerationText(existing.getContent()));
         }
-        String beforeSnap = AuditLogService.snapshotNotebook(existing);
-        notebookMapper.updateVisibility(id, normalized, new Date());
+        String beforeSnap = AuditLogService.snapshotBlog(existing);
+        blogMapper.updateVisibility(id, normalized, new Date());
         if (auditLogService != null) {
-            Notebook after = notebookMapper.selectById(id);
+            Blog after = blogMapper.selectById(id);
             auditLogService.record(
                     currentUser,
                     "USER",
                     existing.getUserId(),
                     null,
-                    "NOTEBOOK",
+                    "BLOG",
                     "UPDATE",
                     id,
                     null,
-                    "调整日记可见范围 #" + id + " -> " + normalized,
+                    "调整博客可见范围 #" + id + " -> " + normalized,
                     null,
                     beforeSnap,
-                    AuditLogService.snapshotNotebook(after),
+                    AuditLogService.snapshotBlog(after),
                     true
             );
         }
@@ -512,46 +515,46 @@ public class NotebookService {
      */
     public Integer recordView(Integer id) {
         Account currentUser = TokenUtils.getCurrentUser();
-        Notebook existing = notebookMapper.selectById(id);
+        Blog existing = blogMapper.selectById(id);
         if (existing == null) {
-            throw new CustomException(404, "理财日记不存在或已被删除");
+            throw new CustomException(404, "理财博客不存在或已被删除");
         }
         assertReadable(existing, currentUser);
         if (!isAuthorAccount(existing, currentUser)) {
-            notebookMapper.incrementViewCount(id);
-            Notebook refreshed = notebookMapper.selectById(id);
+            blogMapper.incrementViewCount(id);
+            Blog refreshed = blogMapper.selectById(id);
             return refreshed != null && refreshed.getViewCount() != null ? refreshed.getViewCount() : 0;
         }
         return existing.getViewCount() != null ? existing.getViewCount() : 0;
     }
 
     /**
-     * 切换日记点赞/点踩状态（同一状态再点即取消，互斥切换）
+     * 切换博客点赞/点踩状态（同一状态再点即取消，互斥切换）
      */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> toggleReaction(Integer id, String type) {
         Account currentUser = TokenUtils.getCurrentUser();
         assertRegularUser(currentUser, "管理员账户不参与赞踩表态");
-        Notebook existing = notebookMapper.selectById(id);
+        Blog existing = blogMapper.selectById(id);
         if (existing == null) {
-            throw new CustomException(404, "理财日记不存在或已被删除");
+            throw new CustomException(404, "理财博客不存在或已被删除");
         }
         assertReadable(existing, currentUser);
         String targetType = type == null ? "" : type.trim().toUpperCase(Locale.ROOT);
         if (!"LIKE".equals(targetType) && !"DISLIKE".equals(targetType)) {
             throw new CustomException(400, "不支持的表态类型");
         }
-        String current = notebookInteractionMapper.selectReactionType(id, currentUser.getId());
+        String current = blogInteractionMapper.selectReactionType(id, currentUser.getId());
         String finalReaction;
         if (targetType.equals(current)) {
-            notebookInteractionMapper.deleteReaction(id, currentUser.getId());
+            blogInteractionMapper.deleteReaction(id, currentUser.getId());
             finalReaction = null;
         } else {
-            notebookInteractionMapper.upsertReaction(id, currentUser.getId(), targetType);
+            blogInteractionMapper.upsertReaction(id, currentUser.getId(), targetType);
             finalReaction = targetType;
         }
-        notebookInteractionMapper.syncNotebookCounters(id);
-        Notebook refreshed = notebookMapper.selectById(id);
+        blogInteractionMapper.syncBlogCounters(id);
+        Blog refreshed = blogMapper.selectById(id);
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("currentReaction", finalReaction);
         res.put("likeCount", refreshed != null && refreshed.getLikeCount() != null ? refreshed.getLikeCount() : 0);
@@ -560,28 +563,28 @@ public class NotebookService {
     }
 
     /**
-     * 切换日记收藏状态
+     * 切换博客收藏状态
      */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> toggleFavorite(Integer id) {
         Account currentUser = TokenUtils.getCurrentUser();
         assertRegularUser(currentUser, "管理员账户不参与收藏操作");
-        Notebook existing = notebookMapper.selectById(id);
+        Blog existing = blogMapper.selectById(id);
         if (existing == null) {
-            throw new CustomException(404, "理财日记不存在或已被删除");
+            throw new CustomException(404, "理财博客不存在或已被删除");
         }
         assertReadable(existing, currentUser);
-        boolean already = notebookInteractionMapper.countFavorite(id, currentUser.getId()) > 0;
+        boolean already = blogInteractionMapper.countFavorite(id, currentUser.getId()) > 0;
         boolean nextState;
         if (already) {
-            notebookInteractionMapper.deleteFavorite(id, currentUser.getId());
+            blogInteractionMapper.deleteFavorite(id, currentUser.getId());
             nextState = false;
         } else {
-            notebookInteractionMapper.insertFavorite(id, currentUser.getId());
+            blogInteractionMapper.insertFavorite(id, currentUser.getId());
             nextState = true;
         }
-        notebookInteractionMapper.syncNotebookCounters(id);
-        Notebook refreshed = notebookMapper.selectById(id);
+        blogInteractionMapper.syncBlogCounters(id);
+        Blog refreshed = blogMapper.selectById(id);
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("favorited", nextState);
         res.put("favoriteCount", refreshed != null && refreshed.getFavoriteCount() != null ? refreshed.getFavoriteCount() : 0);
@@ -589,22 +592,22 @@ public class NotebookService {
     }
 
     /**
-     * 提交日记举报工单并通知平台管理员
+     * 提交博客举报工单并通知平台管理员
      */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> submitReport(Integer id, List<String> reasonTags, String reasonDetail) {
         Account currentUser = TokenUtils.getCurrentUser();
         assertRegularUser(currentUser, "管理员请直接执行隐藏或删除治理操作");
-        Notebook existing = notebookMapper.selectById(id);
+        Blog existing = blogMapper.selectById(id);
         if (existing == null) {
-            throw new CustomException(404, "理财日记不存在或已被删除");
+            throw new CustomException(404, "理财博客不存在或已被删除");
         }
         assertReadable(existing, currentUser);
         if (isAuthorAccount(existing, currentUser)) {
-            throw new CustomException(400, "无法举报自己发布的理财日记");
+            throw new CustomException(400, "无法举报自己发布的理财博客");
         }
-        if (notebookInteractionMapper.countReportByUser(id, currentUser.getId()) > 0) {
-            throw new CustomException(400, "您已提交过针对该日记的举报，请勿重复提交");
+        if (blogInteractionMapper.countReportByUser(id, currentUser.getId()) > 0) {
+            throw new CustomException(400, "您已提交过针对该博客的举报，请勿重复提交");
         }
         List<String> cleanTags = new ArrayList<>();
         if (reasonTags != null) {
@@ -626,14 +629,14 @@ public class NotebookService {
             contentModerationService.assertCleanPlain("举报说明", trimmedDetail);
         }
         String tagsJoined = cleanTags.isEmpty() ? "其他原因" : String.join("、", cleanTags);
-        NotebookReport report = new NotebookReport();
-        report.setNotebookId(id);
+        BlogReport report = new BlogReport();
+        report.setBlogId(id);
         report.setReporterId(currentUser.getId());
         report.setReasonTags(tagsJoined);
         report.setReasonDetail(trimmedDetail);
         report.setStatus("PENDING");
-        notebookInteractionMapper.insertReport(report);
-        notebookInteractionMapper.syncNotebookCounters(id);
+        blogInteractionMapper.insertReport(report);
+        blogInteractionMapper.syncBlogCounters(id);
 
         if (notificationService != null && adminMapper != null) {
             List<Admin> admins = adminMapper.selectAll(new Admin());
@@ -644,11 +647,11 @@ public class NotebookService {
                         notificationService.notifyAdmin(
                                 admin.getId(),
                                 currentUser,
-                                "NOTEBOOK",
+                                "BLOG",
                                 "REPORT",
                                 id,
-                                "收到新的理财日记举报工单",
-                                "日记「" + StrUtil.blankToDefault(existing.getTitle(), "#" + id)
+                                "收到新的理财博客举报工单",
+                                "博客「" + StrUtil.blankToDefault(existing.getTitle(), "#" + id)
                                         + "」被用户 " + currentUser.getUsername() + " 举报，请前往审核处理。",
                                 summaryReason
                         );
@@ -657,48 +660,48 @@ public class NotebookService {
             }
         }
 
-        Notebook refreshed = notebookMapper.selectById(id);
+        Blog refreshed = blogMapper.selectById(id);
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("reported", true);
         res.put("reportCount", refreshed != null && refreshed.getReportCount() != null ? refreshed.getReportCount() : 1);
         return res;
     }
 
-    private void prepareAndValidateWrite(Notebook notebook, boolean isCreate) {
-        if (notebook == null) {
+    private void prepareAndValidateWrite(Blog blog, boolean isCreate) {
+        if (blog == null) {
             throw new CustomException(400, "提交数据不能为空");
         }
-        if (StrUtil.isBlank(notebook.getTitle())) {
-            throw new CustomException(400, "日记标题不能为空");
+        if (StrUtil.isBlank(blog.getTitle())) {
+            throw new CustomException(400, "博客标题不能为空");
         }
-        notebook.setTitle(notebook.getTitle().trim());
-        if (notebook.getCover() != null) {
-            String trimmedCover = notebook.getCover().trim();
+        blog.setTitle(blog.getTitle().trim());
+        if (blog.getCover() != null) {
+            String trimmedCover = blog.getCover().trim();
             if (!trimmedCover.isEmpty() && !isValidImageUrl(trimmedCover)) {
-                throw new CustomException(400, "日记封面图地址格式不合法");
+                throw new CustomException(400, "博客封面图地址格式不合法");
             }
-            notebook.setCover(trimmedCover);
+            blog.setCover(trimmedCover);
         }
-        if (isCreate && StrUtil.isBlank(notebook.getCover())) {
-            throw new CustomException(400, "请先上传日记封面图或选择默认渐变");
+        if (isCreate && StrUtil.isBlank(blog.getCover())) {
+            throw new CustomException(400, "请先上传博客封面图或选择默认渐变");
         }
-        if (notebook.getBanner() != null) {
-            String trimmedBanner = notebook.getBanner().trim();
+        if (blog.getBanner() != null) {
+            String trimmedBanner = blog.getBanner().trim();
             if (!trimmedBanner.isEmpty() && !isValidImageUrl(trimmedBanner)) {
                 throw new CustomException(400, "展示页背景图地址格式不合法");
             }
-            notebook.setBanner(trimmedBanner);
+            blog.setBanner(trimmedBanner);
         }
-        if (isCreate || notebook.getVisibility() != null) {
-            notebook.setVisibility(normalizeVisibility(notebook.getVisibility(), isCreate));
+        if (isCreate || blog.getVisibility() != null) {
+            blog.setVisibility(normalizeVisibility(blog.getVisibility(), isCreate));
         }
-        String sanitizedContent = NotebookContentSanitizer.sanitizeContentHtml(notebook.getContent());
-        notebook.setContent(sanitizedContent);
+        String sanitizedContent = BlogContentSanitizer.sanitizeContentHtml(blog.getContent());
+        blog.setContent(sanitizedContent);
         if (contentModerationService != null) {
-            contentModerationService.assertCleanPlain("日记标题", notebook.getTitle());
+            contentModerationService.assertCleanPlain("博客标题", blog.getTitle());
             contentModerationService.assertCleanPlain(
-                    "日记正文",
-                    NotebookContentSanitizer.extractModerationText(sanitizedContent)
+                    "博客正文",
+                    BlogContentSanitizer.extractModerationText(sanitizedContent)
             );
         }
     }
@@ -723,12 +726,12 @@ public class NotebookService {
         return lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("/files/");
     }
 
-    private boolean isAuthorAccount(Notebook nb, Account currentUser) {
-        if (nb == null || currentUser == null || currentUser.getId() == null) {
+    private boolean isAuthorAccount(Blog blog, Account currentUser) {
+        if (blog == null || currentUser == null || currentUser.getId() == null) {
             return false;
         }
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
-        return PermEnum.USER.equals(role) && Objects.equals(nb.getUserId(), currentUser.getId());
+        return PermEnum.USER.equals(role) && Objects.equals(blog.getUserId(), currentUser.getId());
     }
 
     private void assertRegularUser(Account currentUser, String adminMsg) {
@@ -740,71 +743,71 @@ public class NotebookService {
         }
     }
 
-    private void assertReadable(Notebook nb, Account currentUser) {
+    private void assertReadable(Blog blog, Account currentUser) {
         if (currentUser == null || currentUser.getId() == null) {
             throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
         }
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
         boolean isAdmin = !PermEnum.USER.equals(role);
-        boolean isAuthor = isAuthorAccount(nb, currentUser);
-        if (Integer.valueOf(1).equals(nb.getIsHidden())) {
+        boolean isAuthor = isAuthorAccount(blog, currentUser);
+        if (Integer.valueOf(1).equals(blog.getIsHidden())) {
             if (!isAuthor && !isAdmin) {
-                throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "该日记正在整改审核中，暂不可访问");
+                throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "该博客正在整改审核中，暂不可访问");
             }
             return;
         }
         if (isAuthor || isAdmin) {
             return;
         }
-        String vis = StrUtil.blankToDefault(nb.getVisibility(), "PRIVATE").toUpperCase(Locale.ROOT);
+        String vis = StrUtil.blankToDefault(blog.getVisibility(), "PRIVATE").toUpperCase(Locale.ROOT);
         if ("PRIVATE".equals(vis)) {
-            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "该日记设为仅作者自己可见");
+            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "该博客设为仅作者自己可见");
         }
     }
 
-    public List<Notebook> selectAll(Notebook notebook) {
+    public List<Blog> selectAll(Blog blog) {
         Account currentUser = TokenUtils.getCurrentUser();
         if (currentUser != null && currentUser.getId() != null) {
             PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
             if (PermEnum.USER.equals(role)) {
-                if (notebook == null) notebook = new Notebook();
-                notebook.setUserId(currentUser.getId());
+                if (blog == null) blog = new Blog();
+                blog.setUserId(currentUser.getId());
             }
         }
-        if (notebook != null && notebook.getIsHidden() == null) {
-            notebook.setIsHidden(0);
+        if (blog != null && blog.getIsHidden() == null) {
+            blog.setIsHidden(0);
         }
-        return notebookMapper.selectAll(notebook);
+        return blogMapper.selectAll(blog);
     }
 
-    public PageInfo<Notebook> selectPage(Notebook notebook, Integer pageNum, Integer pageSize) {
-        if (notebook == null) notebook = new Notebook();
+    public PageInfo<Blog> selectPage(Blog blog, Integer pageNum, Integer pageSize) {
+        if (blog == null) blog = new Blog();
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
         if (role.equals(PermEnum.USER)) {
-            notebook.setUserId(currentUser.getId());
+            blog.setUserId(currentUser.getId());
         }
-        if (notebook.getIsHidden() == null) {
-            notebook.setIsHidden(0);
+        if (blog.getIsHidden() == null) {
+            blog.setIsHidden(0);
         }
         PageHelper.startPage(pageNum, pageSize);
-        List<Notebook> list = notebookMapper.selectAll(notebook);
+        List<Blog> list = blogMapper.selectAll(blog);
         return PageInfo.of(list);
     }
 
     /**
-     * 分页查询「小黑屋」中被隐藏的理财日记
+     * 分页查询「小黑屋」中被隐藏的理财博客
      */
-    public PageInfo<Notebook> selectBlackRoomPage(Notebook notebook, Integer pageNum, Integer pageSize) {
-        if (notebook == null) notebook = new Notebook();
+    public PageInfo<Blog> selectBlackRoomPage(Blog blog, Integer pageNum, Integer pageSize) {
+        if (blog == null) blog = new Blog();
         Account currentUser = TokenUtils.getCurrentUser();
         PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
         if (PermEnum.USER.equals(role)) {
-            notebook.setUserId(currentUser.getId());
+            blog.setUserId(currentUser.getId());
         }
-        notebook.setIsHidden(1);
+        blog.setIsHidden(1);
         PageHelper.startPage(pageNum, pageSize);
-        List<Notebook> list = notebookMapper.selectAll(notebook);
+        List<Blog> list = blogMapper.selectAll(blog);
         return PageInfo.of(list);
     }
 

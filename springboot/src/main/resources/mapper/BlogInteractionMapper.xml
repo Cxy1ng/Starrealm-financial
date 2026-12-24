@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cxy1ng.mapper.BlogInteractionMapper">
+
+    <select id="selectReactionType" resultType="java.lang.String">
+        select reaction_type
+        from blog_reaction
+        where blog_id = #{blogId} and user_id = #{userId}
+        limit 1
+    </select>
+
+    <insert id="upsertReaction">
+        insert into blog_reaction (blog_id, user_id, reaction_type, create_time, update_time)
+        values (#{blogId}, #{userId}, #{reactionType}, NOW(), NOW())
+        on duplicate key update
+            reaction_type = VALUES(reaction_type),
+            update_time = NOW()
+    </insert>
+
+    <delete id="deleteReaction">
+        delete from blog_reaction
+        where blog_id = #{blogId} and user_id = #{userId}
+    </delete>
+
+    <select id="countFavorite" resultType="int">
+        select count(*)
+        from blog_favorite
+        where blog_id = #{blogId} and user_id = #{userId}
+    </select>
+
+    <insert id="insertFavorite">
+        insert ignore into blog_favorite (blog_id, user_id, create_time)
+        values (#{blogId}, #{userId}, NOW())
+    </insert>
+
+    <delete id="deleteFavorite">
+        delete from blog_favorite
+        where blog_id = #{blogId} and user_id = #{userId}
+    </delete>
+
+    <select id="countReportByUser" resultType="int">
+        select count(*)
+        from blog_report
+        where blog_id = #{blogId} and reporter_id = #{reporterId}
+    </select>
+
+    <insert id="insertReport" parameterType="com.cxy1ng.entity.BlogReport" useGeneratedKeys="true" keyProperty="id">
+        insert into blog_report (blog_id, reporter_id, reason_tags, reason_detail, status, create_time)
+        values (#{blogId}, #{reporterId}, #{reasonTags}, #{reasonDetail}, COALESCE(#{status}, 'PENDING'), NOW())
+    </insert>
+
+    <select id="selectReportsByBlogId" resultType="com.cxy1ng.entity.BlogReport">
+        select id, blog_id, reporter_id, reason_tags, reason_detail, status, create_time
+        from blog_report
+        where blog_id = #{blogId}
+        order by id desc
+    </select>
+
+    <update id="syncBlogCounters">
+        update blog
+        set like_count = (select count(*) from blog_reaction where blog_id = #{blogId} and reaction_type = 'LIKE'),
+            dislike_count = (select count(*) from blog_reaction where blog_id = #{blogId} and reaction_type = 'DISLIKE'),
+            favorite_count = (select count(*) from blog_favorite where blog_id = #{blogId}),
+            report_count = (select count(*) from blog_report where blog_id = #{blogId})
+        where id = #{blogId}
+    </update>
+
+    <delete id="deleteReactionsByBlogId">
+        delete from blog_reaction where blog_id = #{blogId}
+    </delete>
+
+    <delete id="deleteFavoritesByBlogId">
+        delete from blog_favorite where blog_id = #{blogId}
+    </delete>
+
+    <delete id="deleteReportsByBlogId">
+        delete from blog_report where blog_id = #{blogId}
+    </delete>
+
+</mapper>

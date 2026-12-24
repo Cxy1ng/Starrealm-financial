@@ -45,7 +45,7 @@
                 )
             </if>
             <if test="onlyUserModules != null and onlyUserModules">
-                and module in ('BILL', 'PLAN', 'PLAN_DETAIL', 'NOTEBOOK')
+                and module in ('BILL', 'PLAN', 'PLAN_DETAIL', 'BLOG')
             </if>
             <if test="module != null and module.trim() != ''">
                 and module = #{module}

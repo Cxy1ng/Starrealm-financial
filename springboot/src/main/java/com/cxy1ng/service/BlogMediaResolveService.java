@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  * 上游抓取失败或超时自动静默降级，确保前端随时可手填标题完成插入。
  */
 @Service
-public class NotebookMediaResolveService {
+public class BlogMediaResolveService {
 
     private static final Pattern NETEASE_URL_PATTERN = Pattern.compile(
             "(?i)(?:music\\.163\\.com|163cn\\.tv)[^\\s]*?(?:[?&]id=|/song/)(\\d{3,16})"

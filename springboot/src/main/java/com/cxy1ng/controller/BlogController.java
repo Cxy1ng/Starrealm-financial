@@ -2,9 +2,9 @@ package com.cxy1ng.controller;
 
 import cn.hutool.core.util.StrUtil;
 import com.cxy1ng.common.Result;
-import com.cxy1ng.entity.Notebook;
-import com.cxy1ng.service.NotebookMediaResolveService;
-import com.cxy1ng.service.NotebookService;
+import com.cxy1ng.entity.Blog;
+import com.cxy1ng.service.BlogMediaResolveService;
+import com.cxy1ng.service.BlogService;
 import com.github.pagehelper.PageInfo;
 import jakarta.annotation.Resource;
 import org.springframework.web.bind.annotation.*;
@@ -14,22 +14,25 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * 理财博客接口控制器
+ */
 @RestController
-@RequestMapping({"/notebooks", "/notebook"})
-public class NotebookController {
+@RequestMapping("/blogs")
+public class BlogController {
 
     @Resource
-    private NotebookService notebookService;
+    private BlogService blogService;
 
     @Resource
-    private NotebookMediaResolveService notebookMediaResolveService;
+    private BlogMediaResolveService blogMediaResolveService;
 
     /**
      * 解析外部音乐/视频链接元数据（仅限网易云音乐、Bilibili、YouTube 白名单域名）
      */
     @GetMapping("/media/resolve")
     public Result resolveMedia(@RequestParam("url") String url) {
-        return Result.success(notebookMediaResolveService.resolveMediaInput(url));
+        return Result.success(blogMediaResolveService.resolveMediaInput(url));
     }
 
     /**
@@ -37,12 +40,12 @@ public class NotebookController {
      */
     @GetMapping("/media/netease/audio")
     public Result resolveNeteaseAudio(@RequestParam("songId") String songId) {
-        return Result.success(notebookMediaResolveService.resolveNeteaseAudioStream(songId));
+        return Result.success(blogMediaResolveService.resolveNeteaseAudioStream(songId));
     }
 
     @PostMapping({"", "/add", "/insert"})
-    public Result add(@RequestBody Notebook notebook) {
-        notebookService.add(notebook);
+    public Result add(@RequestBody Blog blog) {
+        blogService.add(blog);
         return Result.success();
     }
 
@@ -53,7 +56,7 @@ public class NotebookController {
         String finalReason = StrUtil.isNotBlank(reason)
                 ? reason
                 : (body != null && body.get("reason") != null ? String.valueOf(body.get("reason")) : null);
-        notebookService.deleteById(id, finalReason);
+        blogService.deleteById(id, finalReason);
         return Result.success();
     }
 
@@ -77,73 +80,73 @@ public class NotebookController {
                 finalReason = String.valueOf(map.get("reason"));
             }
         }
-        notebookService.deleteBatch(ids, finalReason);
+        blogService.deleteBatch(ids, finalReason);
         return Result.success();
     }
 
     @PutMapping({"", "/{id}", "/update"})
-    public Result updateById(@PathVariable(required = false) Integer id, @RequestBody Notebook notebook) {
+    public Result updateById(@PathVariable(required = false) Integer id, @RequestBody Blog blog) {
         if (id != null) {
-            notebook.setId(id);
+            blog.setId(id);
         }
-        notebookService.updateById(notebook);
+        blogService.updateById(blog);
         return Result.success();
     }
 
     /**
-     * 管理员将理财日记隐藏至「小黑屋」
+     * 管理员将理财博客隐藏至「小黑屋」
      */
     @PutMapping("/{id}/hide")
     public Result hideById(@PathVariable Integer id, @RequestBody(required = false) Map<String, Object> body) {
         String reason = body != null && body.get("reason") != null ? String.valueOf(body.get("reason")) : null;
-        notebookService.hideById(id, reason);
+        blogService.hideById(id, reason);
         return Result.success();
     }
 
     /**
-     * 管理员审核恢复「小黑屋」中的理财日记
+     * 管理员审核恢复「小黑屋」中的理财博客
      */
     @PutMapping("/{id}/restore")
     public Result restoreById(@PathVariable Integer id, @RequestBody(required = false) Map<String, Object> body) {
         String reason = body != null && body.get("reason") != null ? String.valueOf(body.get("reason")) : null;
-        notebookService.restoreById(id, reason);
+        blogService.restoreById(id, reason);
         return Result.success();
     }
 
     /**
-     * 普通用户修改小黑屋中的理财日记并重新发布
+     * 普通用户修改小黑屋中的理财博客并重新发布
      */
     @PutMapping("/{id}/republish")
-    public Result republish(@PathVariable Integer id, @RequestBody Notebook notebook) {
-        notebook.setId(id);
-        notebookService.republish(notebook);
+    public Result republish(@PathVariable Integer id, @RequestBody Blog blog) {
+        blog.setId(id);
+        blogService.republish(blog);
         return Result.success();
     }
 
     /**
-     * 分页查询「小黑屋」中被隐藏的理财日记
+     * 分页查询「小黑屋」中被隐藏的理财博客
      */
     @GetMapping("/black-room")
-    public Result selectBlackRoom(Notebook notebook,
+    public Result selectBlackRoom(Blog blog,
                                   @RequestParam(defaultValue = "1") Integer pageNum,
                                   @RequestParam(defaultValue = "10") Integer pageSize) {
-        PageInfo<Notebook> page = notebookService.selectBlackRoomPage(notebook, pageNum, pageSize);
+        PageInfo<Blog> page = blogService.selectBlackRoomPage(blog, pageNum, pageSize);
         return Result.success(page);
     }
 
     @GetMapping({"/{id}", "/selectById/{id}"})
     public Result selectById(@PathVariable Integer id) {
-        Notebook notebook = notebookService.selectById(id);
-        return Result.success(notebook);
+        Blog blog = blogService.selectById(id);
+        return Result.success(blog);
     }
 
     /**
-     * 调整日记可见范围（作者本人）
+     * 调整博客可见范围（作者本人）
      */
     @RequestMapping(value = "/{id}/visibility", method = {RequestMethod.PUT, RequestMethod.PATCH})
     public Result updateVisibility(@PathVariable Integer id, @RequestBody Map<String, Object> body) {
         String visibility = body != null && body.get("visibility") != null ? String.valueOf(body.get("visibility")) : null;
-        String finalVisibility = notebookService.updateVisibility(id, visibility);
+        String finalVisibility = blogService.updateVisibility(id, visibility);
         return Result.success(Map.of("visibility", finalVisibility));
     }
 
@@ -152,7 +155,7 @@ public class NotebookController {
      */
     @PostMapping("/{id}/view")
     public Result recordView(@PathVariable Integer id) {
-        Integer viewCount = notebookService.recordView(id);
+        Integer viewCount = blogService.recordView(id);
         return Result.success(Map.of("viewCount", viewCount));
     }
 
@@ -162,7 +165,7 @@ public class NotebookController {
     @PostMapping("/{id}/reaction")
     public Result toggleReaction(@PathVariable Integer id, @RequestBody Map<String, Object> body) {
         String type = body != null && body.get("type") != null ? String.valueOf(body.get("type")) : null;
-        return Result.success(notebookService.toggleReaction(id, type));
+        return Result.success(blogService.toggleReaction(id, type));
     }
 
     /**
@@ -170,14 +173,13 @@ public class NotebookController {
      */
     @PostMapping("/{id}/favorite")
     public Result toggleFavorite(@PathVariable Integer id) {
-        return Result.success(notebookService.toggleFavorite(id));
+        return Result.success(blogService.toggleFavorite(id));
     }
 
     /**
      * 提交举报（支持多选标签与补充说明）
      */
     @PostMapping("/{id}/report")
-    @SuppressWarnings("unchecked")
     public Result submitReport(@PathVariable Integer id, @RequestBody(required = false) Map<String, Object> body) {
         List<String> reasonTags = null;
         String reasonDetail = null;
@@ -190,20 +192,20 @@ public class NotebookController {
                 reasonDetail = String.valueOf(body.get("reasonDetail"));
             }
         }
-        return Result.success(notebookService.submitReport(id, reasonTags, reasonDetail));
+        return Result.success(blogService.submitReport(id, reasonTags, reasonDetail));
     }
 
     @GetMapping({"/all", "/selectAll"})
-    public Result selectAll(Notebook notebook) {
-        List<Notebook> list = notebookService.selectAll(notebook);
+    public Result selectAll(Blog blog) {
+        List<Blog> list = blogService.selectAll(blog);
         return Result.success(list);
     }
 
     @GetMapping({"", "/selectPage"})
-    public Result selectPage(Notebook notebook,
+    public Result selectPage(Blog blog,
                              @RequestParam(defaultValue = "1") Integer pageNum,
                              @RequestParam(defaultValue = "10") Integer pageSize) {
-        PageInfo<Notebook> page = notebookService.selectPage(notebook, pageNum, pageSize);
+        PageInfo<Blog> page = blogService.selectPage(blog, pageNum, pageSize);
         return Result.success(page);
     }
 

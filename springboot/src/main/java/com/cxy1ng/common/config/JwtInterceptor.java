@@ -68,7 +68,7 @@ public class JwtInterceptor implements HandlerInterceptor {
                     if (u != null && Integer.valueOf(1).equals(u.getAccountBanned())) {
                         String reason = cn.hutool.core.util.StrUtil.isNotBlank(u.getAccountBanReason())
                                 ? u.getAccountBanReason()
-                                : "因存钱日记、存钱计划或个人简介内容违规，账号已被封禁";
+                                : "因理财博客、存钱计划或个人简介内容违规，账号已被封禁";
                         throw new CustomException(401, "您的账号已被封禁强制下线：" + reason);
                     }
                     account = u;
