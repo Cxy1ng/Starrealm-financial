@@ -1,8 +1,8 @@
 <template>
   <div ref="billPageWrapRef" class="bill-page-wrap">
     <!-- 1. 顶部检索与操作统一控制卡片 -->
-    <div class="surface-card bill-control-card">
-      <div class="control-filter-row" :class="{ 'is-wrapped': isCompactFilterRow }">
+    <div class="surface-card bill-control-card" :class="{ 'is-ultra-narrow': isUltraNarrow }">
+      <div class="control-filter-row" :class="{ 'is-wrapped': isCompactFilterRow, 'is-ultra-narrow': isUltraNarrow }">
         <div class="filter-inputs-grid">
           <el-input
               v-model="data.keyword"
@@ -145,46 +145,67 @@
           </div>
         </div>
         <div class="filter-query-actions">
-          <el-button class="btn-action btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
+          <el-button
+              class="btn-action btn-toolbar-reset"
+              :class="{ 'is-icon-only': isUltraNarrow }"
+              :icon="Refresh"
+              title="重置筛选"
+              aria-label="重置筛选"
+              @click="reset"
+          >
+            <span v-if="!isUltraNarrow">重置</span>
+          </el-button>
         </div>
       </div>
 
-      <div class="control-toolbar-row" :class="{ 'is-wrapped': isCompactToolbarRow }">
+      <div class="control-toolbar-row" :class="{ 'is-wrapped': isCompactToolbarRow, 'is-ultra-narrow': isUltraNarrow }">
         <div class="toolbar-left">
           <el-button
               class="btn-action btn-toolbar-create"
+              :class="{ 'is-icon-only': isUltraNarrow }"
               :icon="Plus"
+              title="新建账单"
+              aria-label="新建账单"
               @click="handleAdd"
           >
-            新建账单
+            <span v-if="!isUltraNarrow">新建账单</span>
           </el-button>
           <el-button
               class="btn-action btn-toolbar-delete"
+              :class="{ 'is-icon-only': isUltraNarrow }"
               :icon="Delete"
+              title="批量删除"
+              aria-label="批量删除"
               @click="delBatch"
           >
-            批量删除
+            <span v-if="!isUltraNarrow">批量删除</span>
           </el-button>
           <el-button
               class="btn-action btn-toolbar-import"
+              :class="{ 'is-icon-only': isUltraNarrow }"
               :icon="Upload"
+              title="导入账单"
+              aria-label="导入账单"
               @click="importModalVisible = true"
           >
-            导入
+            <span v-if="!isUltraNarrow">导入</span>
           </el-button>
           <el-button
               class="btn-action btn-toolbar-export"
+              :class="{ 'is-icon-only': isUltraNarrow }"
               :icon="Download"
+              title="导出账单"
+              aria-label="导出账单"
               @click="exportData"
           >
-            导出
+            <span v-if="!isUltraNarrow">导出</span>
           </el-button>
         </div>
 
         <div class="toolbar-right">
           <div class="kpi-strip" v-if="data.total !== undefined">
             <div class="kpi-item">
-              <span>共计流水</span>
+              <span>{{ isUltraNarrow ? '共' : '共计流水' }}</span>
               <span class="kpi-val num-font" style="color: var(--text-main);">{{ data.total }} 笔</span>
             </div>
           </div>
@@ -197,8 +218,8 @@
       <el-table
           :data="data.tableData"
           class="custom-bill-table main-bill-table"
-          :class="{ 'is-double-table': layoutMode === 'double' }"
-          :default-sort="{ prop: 'id', order: 'descending'}"
+          :class="{ 'is-double-table': layoutMode === 'double', 'is-ultra-narrow-table': isUltraNarrow }"
+          :default-sort="isAdmin ? { prop: 'id', order: 'descending' } : {}"
           style="width: 100%;"
           @selection-change="handleSelectionChange"
           @row-click="handleRowClick"
@@ -211,7 +232,7 @@
         </template>
 
         <el-table-column type="selection" width="38" align="center"/>
-        <el-table-column label="ID" prop="id" width="56" align="center" sortable class-name="num-font"/>
+        <el-table-column v-if="isAdmin" label="ID" prop="id" width="56" align="center" sortable class-name="num-font"/>
 
         <!-- 交易时间（按容器宽度自动切换单行/双行排版） -->
         <el-table-column
@@ -320,14 +341,35 @@
         <el-table-column v-if="isAdmin" label="归属用户" prop="userName" width="110" show-overflow-tooltip/>
 
         <!-- 操作链接按钮组 -->
-        <el-table-column label="操作" align="center" :width="isAdmin ? Math.round(78 * currentFontScale) : Math.round(132 * currentFontScale)" fixed="right" class-name="bill-action-col">
+        <el-table-column
+            label="操作"
+            align="center"
+            :width="isUltraNarrow ? (isAdmin ? Math.round(44 * currentFontScale) : Math.round(68 * currentFontScale)) : (isAdmin ? Math.round(78 * currentFontScale) : Math.round(132 * currentFontScale))"
+            fixed="right"
+            class-name="bill-action-col"
+        >
           <template #default="scope">
             <div class="table-action-group">
-              <button v-if="!isAdmin" type="button" class="action-link-btn is-edit" @click.stop="handleUpdate(scope.row)">
-                <el-icon><Edit /></el-icon> 编辑
+              <button
+                  v-if="!isAdmin"
+                  type="button"
+                  class="action-link-btn is-edit"
+                  title="编辑"
+                  aria-label="编辑"
+                  @click.stop="handleUpdate(scope.row)"
+              >
+                <el-icon><Edit /></el-icon>
+                <span v-if="!isUltraNarrow">编辑</span>
               </button>
-              <button type="button" class="action-link-btn is-del" @click.stop="handleDelete(scope.row.id)">
-                <el-icon><Delete /></el-icon> 删除
+              <button
+                  type="button"
+                  class="action-link-btn is-del"
+                  title="删除"
+                  aria-label="删除"
+                  @click.stop="handleDelete(scope.row.id)"
+              >
+                <el-icon><Delete /></el-icon>
+                <span v-if="!isUltraNarrow">删除</span>
               </button>
             </div>
           </template>
@@ -367,7 +409,7 @@
       <template #header>
         <div class="bill-dialog-header-title">
           <span>账单详情</span>
-          <span v-if="detailRow.id" class="bill-dialog-id-badge num-font">#{{ detailRow.id }}</span>
+          <span v-if="isAdmin && detailRow.id" class="bill-dialog-id-badge num-font">#{{ detailRow.id }}</span>
         </div>
       </template>
 
@@ -470,7 +512,7 @@
       <template #header>
         <div class="bill-dialog-header-title">
           <span>{{ data.form.id ? '编辑账单' : '新建账单' }}</span>
-          <span v-if="data.form.id" class="bill-dialog-id-badge num-font">#{{ data.form.id }}</span>
+          <span v-if="isAdmin && data.form.id" class="bill-dialog-id-badge num-font">#{{ data.form.id }}</span>
         </div>
       </template>
 
@@ -692,6 +734,7 @@ const currentFontScale = ref(getChartFontScale());
 const layoutMode = ref('single'); // 由容器实际净宽与字体倍率自动切换：'single' | 'double'
 const isCompactFilterRow = ref(false);
 const isCompactToolbarRow = ref(false);
+const isUltraNarrow = ref(false);
 const categoryPopoverVisible = ref(false);
 const dateRangeWrapRef = ref(null);
 
@@ -1030,6 +1073,7 @@ const updateResponsiveLayout = () => {
     });
     isCompactFilterRow.value = (width / scale) < 775;
     isCompactToolbarRow.value = (width / scale) < 550;
+    isUltraNarrow.value = (width / scale) < 520;
   }
 };
 
@@ -1408,6 +1452,11 @@ const getPaymentMiniSvg = (paymentText) => {
   gap: calc(12px * var(--app-font-scale, 1));
 }
 
+.bill-control-card.is-ultra-narrow {
+  padding: calc(11px * var(--app-font-scale, 1)) calc(12px * var(--app-font-scale, 1));
+  gap: calc(10px * var(--app-font-scale, 1));
+}
+
 .control-filter-row {
   display: flex;
   flex-wrap: nowrap;
@@ -1455,6 +1504,31 @@ const getPaymentMiniSvg = (paymentText) => {
   .control-filter-row.is-wrapped {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.control-filter-row.is-wrapped.is-ultra-narrow {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.control-filter-row.is-wrapped.is-ultra-narrow .filter-keyword-input {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.control-filter-row.is-wrapped.is-ultra-narrow .filter-query-actions {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.control-filter-row.is-wrapped.is-ultra-narrow .category-filter-trigger {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.control-filter-row.is-wrapped.is-ultra-narrow .filter-daterange-wrap {
+  grid-column: 1 / -1;
+  grid-row: 3;
 }
 
 .filter-keyword-input {
@@ -1668,7 +1742,21 @@ const getPaymentMiniSvg = (paymentText) => {
 }
 
 .control-toolbar-row.is-wrapped .toolbar-left {
+  flex: 1 1 auto;
   flex-wrap: wrap;
+}
+
+.control-toolbar-row.is-ultra-narrow {
+  gap: calc(6px * var(--app-font-scale, 1));
+}
+
+.control-toolbar-row.is-ultra-narrow .toolbar-left {
+  gap: calc(6px * var(--app-font-scale, 1));
+}
+
+.control-toolbar-row.is-ultra-narrow .kpi-strip {
+  padding: 0 calc(10px * var(--app-font-scale, 1));
+  gap: calc(6px * var(--app-font-scale, 1));
 }
 
 .kpi-strip {
@@ -1702,7 +1790,9 @@ const getPaymentMiniSvg = (paymentText) => {
   align-items: center;
   gap: calc(8px * var(--app-font-scale, 1));
   flex-wrap: nowrap;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   white-space: nowrap;
 }
 
@@ -1734,6 +1824,22 @@ const getPaymentMiniSvg = (paymentText) => {
   flex-shrink: 0;
   white-space: nowrap;
   gap: calc(5px * var(--app-font-scale, 1)) !important;
+}
+
+.bill-control-card .btn-action.is-icon-only.el-button:not(.el-button--small):not(.el-button--large) {
+  width: calc(36px * var(--app-font-scale, 1)) !important;
+  min-width: calc(36px * var(--app-font-scale, 1)) !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  justify-content: center;
+}
+
+.bill-control-card .btn-action.is-icon-only :deep(> span:empty) {
+  display: none !important;
+}
+
+.bill-control-card .btn-action.is-icon-only :deep([class*='el-icon'] + span) {
+  margin-left: 0 !important;
 }
 
 .btn-action:hover {
@@ -2087,6 +2193,14 @@ html:not(.dark) .type-badge.is-income {
   white-space: nowrap;
 }
 
+.main-bill-table.is-ultra-narrow-table .table-action-group {
+  gap: calc(4px * var(--app-font-scale, 1));
+}
+
+.main-bill-table.is-ultra-narrow-table .action-link-btn {
+  padding: calc(5px * var(--app-font-scale, 1)) calc(6px * var(--app-font-scale, 1));
+}
+
 .action-link-btn {
   display: inline-flex;
   align-items: center;
@@ -2132,6 +2246,13 @@ html:not(.dark) .action-link-btn.is-edit {
   border-top: 1px solid var(--border-subtle, var(--table-divider, rgba(15, 23, 42, 0.06)));
   flex-wrap: wrap;
   gap: calc(12px * var(--app-font-scale, 1));
+}
+
+.table-pagination-row :deep(.el-pagination) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 100%;
 }
 
 .pagination-info {
