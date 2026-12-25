@@ -10,8 +10,8 @@
           role="button"
           tabindex="0"
           :title="isCollapsed ? '展开侧边导航' : '收起侧边导航'"
-          @click="isCollapsed = !isCollapsed"
-          @keydown.enter.prevent="isCollapsed = !isCollapsed"
+          @click="toggleSiderCollapse"
+          @keydown.enter.prevent="toggleSiderCollapse"
       >
         <div class="logo-badge">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="logo-img xingjie-logo-svg" aria-label="星界 Logo">
@@ -360,10 +360,18 @@ import { useThemePalette } from "@/utils/theme.js";
 import { getStoredLoginUser } from "@/utils/auth.js";
 import { useAuthTransition } from "@/composables/useAuthTransition.js";
 
+const NARROW_SIDER_BREAKPOINT = 1100;
+const narrowMedia =
+  typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia(`(max-width: ${NARROW_SIDER_BREAKPOINT - 1}px)`)
+    : null;
+// 记录宽屏下用户的手动折叠选择，跨过窄屏断点回宽屏时自动恢复
+let manualCollapsedInWide = false;
+
 const route = useRoute();
 const router = useRouter();
 const isDark = useDark();
-const isCollapsed = ref(false);
+const isCollapsed = ref(Boolean(narrowMedia?.matches));
 const showExchangeDrawer = ref(false);
 const userMenuVisible = ref(false);
 const notifPopoverVisible = ref(false);
@@ -499,6 +507,17 @@ const selectAccentTheme = (themeKey, event) => {
   });
 };
 
+const toggleSiderCollapse = () => {
+  isCollapsed.value = !isCollapsed.value;
+  if (!narrowMedia?.matches) {
+    manualCollapsedInWide = isCollapsed.value;
+  }
+};
+
+const handleNarrowScreenChange = (event) => {
+  isCollapsed.value = event.matches ? true : manualCollapsedInWide;
+};
+
 const toggleRightAside = () => {
   showExchangeDrawer.value = !showExchangeDrawer.value;
 };
@@ -604,12 +623,14 @@ onMounted(() => {
   fetchNotificationSummary();
   notifTimer = setInterval(fetchNotificationSummary, 30000);
   window.addEventListener("sr-notifications-refresh", fetchNotificationSummary);
+  narrowMedia?.addEventListener("change", handleNarrowScreenChange);
 });
 
 onBeforeUnmount(() => {
   if (clockTimer) clearInterval(clockTimer);
   if (notifTimer) clearInterval(notifTimer);
   window.removeEventListener("sr-notifications-refresh", fetchNotificationSummary);
+  narrowMedia?.removeEventListener("change", handleNarrowScreenChange);
 });
 </script>
 
