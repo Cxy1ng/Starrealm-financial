@@ -28,7 +28,8 @@
 
     <!-- 计划卡片列表 -->
     <el-card style="margin-top: 10px" v-if="data.tableData.length" v-loading="loading">
-      <div class="plan-cards-grid">
+      <div class="plan-cards-wrap">
+        <div class="plan-cards-grid">
         <el-card
           v-for="item in data.tableData"
           :key="item.id"
@@ -51,14 +52,16 @@
             </div>
 
             <div class="plan-content">
-              <div class="plan-meta-row">
-                <el-tag :type="statusTagType(item.status)" size="small">{{ item.status }}</el-tag>
-                <div class="plan-date num-font" :title="`执行周期 ${item.start || '-'} 至 ${item.end || '-'}`">
-                  <el-icon><Calendar /></el-icon>
-                  <span>截止 {{ item.end }}</span>
+              <div class="plan-header-row">
+                <div class="plan-title" :title="item.name">{{ item.name }}</div>
+                <div class="plan-header-meta">
+                  <el-tag :type="statusTagType(item.status)" size="small">{{ item.status }}</el-tag>
+                  <div class="plan-date num-font" :title="`执行周期 ${item.start || '-'} 至 ${item.end || '-'}`">
+                    <el-icon><Calendar /></el-icon>
+                    <span>截止 {{ item.end }}</span>
+                  </div>
                 </div>
               </div>
-              <div class="plan-title" :title="item.name">{{ item.name }}</div>
 
               <div class="plan-metrics-line num-font">
                 <span class="saved-val">已攒 ¥{{ formatMoneyNumber(item.savedAmount || 0) }}</span>
@@ -123,6 +126,7 @@
             </div>
           </div>
         </el-card>
+        </div>
       </div>
 
       <div class="plan-pagination-wrap">
@@ -394,10 +398,28 @@ const statusTagType = (status) => {
   border-color: #10b981;
 }
 
+.plan-cards-wrap {
+  container-type: inline-size;
+  container-name: planList;
+}
+
 .plan-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(460px * var(--app-font-scale, 1))), 1fr));
-  gap: 14px 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px 20px;
+}
+
+/* 容器 >=1200px（如 1536/1920px 展开或 1440px 收起侧栏）2 列；>=1900px（带鱼屏/2K）封顶 3 列 */
+@container planList (min-width: 1200px) {
+  .plan-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container planList (min-width: 1900px) {
+  .plan-cards-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .plan-card {
@@ -406,18 +428,27 @@ const statusTagType = (status) => {
   cursor: pointer;
 }
 
+.plan-card :deep(.el-card__body) {
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .plan-card-body {
   display: flex;
-  gap: 16px;
-  align-items: stretch;
+  gap: 18px;
+  align-items: center;
 }
 
 .plan-cover-frame {
-  width: 148px;
+  width: 164px;
   aspect-ratio: 4 / 3;
   border-radius: 10px;
   overflow: hidden;
   flex-shrink: 0;
+  align-self: center;
   background: #0b1120;
   border: 1px solid var(--table-border-color, #d3e1f4);
 }
@@ -436,26 +467,39 @@ const statusTagType = (status) => {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
+  gap: 9px;
 }
 
-.plan-meta-row {
+.plan-header-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
 }
 
 .plan-title {
-  font-size: calc(15.5px * var(--app-font-scale, 1));
+  flex: 1 1 calc(130px * var(--app-font-scale, 1));
+  min-width: 0;
+  font-size: calc(16px * var(--app-font-scale, 1));
   font-weight: 600;
   color: var(--el-text-color-primary);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  line-height: 1.35;
+  line-height: 1.4;
   word-break: break-word;
+}
+
+.plan-header-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(22.4px * var(--app-font-scale, 1));
+  flex-shrink: 0;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .plan-date {
