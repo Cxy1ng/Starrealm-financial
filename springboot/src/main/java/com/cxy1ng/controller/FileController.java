@@ -67,6 +67,11 @@ public class FileController {
         OutputStream os;
         try {
             if (StrUtil.isNotEmpty(flag) && !flag.contains("..") && !flag.contains("/") && !flag.contains("\\")) {
+                java.io.File targetFile = new java.io.File(filePath + flag);
+                if (!targetFile.isFile()) {
+                    response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                    return;
+                }
                 String contentType = resolveImageContentType(flag);
                 if (contentType != null) {
                     response.setContentType(contentType);
@@ -75,14 +80,16 @@ public class FileController {
                     response.addHeader("Content-Disposition", "attachment;filename=" + URLEncoder.encode(flag, StandardCharsets.UTF_8));
                     response.setContentType("application/octet-stream");
                 }
-                byte[] bytes = FileUtil.readBytes(filePath + flag);
+                byte[] bytes = FileUtil.readBytes(targetFile);
                 os = response.getOutputStream();
                 os.write(bytes);
                 os.flush();
                 os.close();
+            } else {
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             }
         } catch (Exception e) {
-            System.out.println("文件下载失败");
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
         }
     }
 

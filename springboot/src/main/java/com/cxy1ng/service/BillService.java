@@ -438,6 +438,34 @@ public class BillService {
     }
 
     /**
+     * 查询当前用户可用于存入存钱计划的真实账单（排除已被有效存钱明细占用的账单）
+     */
+    public Map<String, Object> selectAvailableForPlan(Bill bill, Integer pageNum, Integer pageSize) {
+        Account currentUser = TokenUtils.getCurrentUser();
+        if (currentUser == null || currentUser.getId() == null) {
+            throw new CustomException(ResultCodeEnum.TOKEN_INVALID_ERROR);
+        }
+        PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
+        if (!PermEnum.USER.equals(role)) {
+            throw new CustomException(ResultCodeEnum.PERMISSION_ERROR.code, "仅普通用户可挑选本人账单存入存钱计划");
+        }
+        if (bill == null) {
+            bill = new Bill();
+        }
+        bill.setUserId(currentUser.getId());
+        bill.setExcludePlanBound(true);
+        PageHelper.startPage(pageNum, pageSize);
+        List<Bill> list = billMapper.selectAll(bill);
+        PageInfo<Bill> page = PageInfo.of(list);
+        boolean hasAnyBill = billMapper.countActiveByUserId(currentUser.getId()) > 0;
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("page", page);
+        result.put("hasAnyBill", hasAnyBill);
+        return result;
+    }
+
+    /**
      * 获取当前可见范围内的去重收付款方式清单（自动执行普通用户数据隔离）
      */
     public List<String> selectDistinctPayments() {

@@ -29,6 +29,8 @@ public class Bill implements Serializable {
     private Date deletedAt;
     private String deletedBy;
     private String deleteReason;
+    /** 查询标记：仅返回尚未关联任何有效存钱计划明细的账单 */
+    private Boolean excludePlanBound;
 
     public Integer getId() {
         return id;
@@ -196,6 +198,14 @@ public class Bill implements Serializable {
 
     public void setDeleteReason(String deleteReason) {
         this.deleteReason = deleteReason;
+    }
+
+    public Boolean getExcludePlanBound() {
+        return excludePlanBound;
+    }
+
+    public void setExcludePlanBound(Boolean excludePlanBound) {
+        this.excludePlanBound = excludePlanBound;
     }
 
     @Override

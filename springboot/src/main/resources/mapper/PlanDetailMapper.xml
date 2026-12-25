@@ -5,21 +5,87 @@
 <mapper namespace="com.cxy1ng.mapper.PlanDetailMapper">
 
     <sql id="Base_Column_List">
-        id,money,date,plan_id,sum,deleted_at
+        id,money,date,plan_id,sum,bill_id,contributor_user_id,bill_type,bill_category,bill_payee,bill_detail,bill_time,bill_payment,deleted_at
     </sql>
 
     <select id="selectAll" resultType="com.cxy1ng.entity.PlanDetail">
         select
+            pd.id, pd.money, pd.date, pd.plan_id, pd.sum, pd.bill_id, pd.contributor_user_id,
+            pd.bill_type, pd.bill_category, pd.bill_payee, pd.bill_detail, pd.bill_time, pd.bill_payment, pd.deleted_at,
+            u.username as contributorUsername,
+            COALESCE(NULLIF(u.nickname, ''), u.username) as contributorName,
+            u.avatar as contributorAvatar
+        from plan_detail pd
+        left join user u on pd.contributor_user_id = u.id
+        <where>
+            and pd.deleted_at is null
+            <if test="id != null"> and pd.id = #{id}</if>
+            <if test="money != null"> and pd.money = #{money}</if>
+            <if test="date != null and date.trim() != ''"> and pd.date like concat('%', #{date}, '%')</if>
+            <if test="start != null and start.trim() != ''"> and pd.date >= #{start}</if>
+            <if test="end != null and end.trim() != ''"> and pd.date &lt;= #{end}</if>
+            <if test="planId != null"> and pd.plan_id = #{planId}</if>
+            <if test="billId != null"> and pd.bill_id = #{billId}</if>
+            <if test="contributorUserId != null"> and pd.contributor_user_id = #{contributorUserId}</if>
+            <if test="keyword != null and keyword.trim() != ''">
+                <bind name="kwPattern" value="'%' + keyword.trim() + '%'" />
+                and (
+                    pd.bill_category like #{kwPattern}
+                    or pd.bill_payee like #{kwPattern}
+                    or pd.bill_detail like #{kwPattern}
+                    or pd.bill_payment like #{kwPattern}
+                    or pd.bill_type like #{kwPattern}
+                    or pd.date like #{kwPattern}
+                    or CAST(pd.money AS CHAR) like #{kwPattern}
+                    or COALESCE(u.nickname, u.username, '') like #{kwPattern}
+                )
+            </if>
+        </where>
+        order by pd.date desc, pd.id desc
+    </select>
+
+    <select id="selectActiveAscByPlanId" resultType="com.cxy1ng.entity.PlanDetail">
+        select
         <include refid="Base_Column_List" />
         from plan_detail
-        <where>
-            and deleted_at is null
-            <if test="id != null"> and id = #{id}</if>
-            <if test="money != null"> and money = #{money}</if>
-            <if test="date != null"> and date like concat('%', #{date}, '%')</if>
-            <if test="planId != null"> and plan_id = #{planId}</if>
-        </where>
-        order by id desc
+        where plan_id = #{planId} and deleted_at is null
+        order by date asc, id asc
+    </select>
+
+    <select id="selectTotalSumByPlanId" resultType="java.math.BigDecimal">
+        select COALESCE(SUM(money), 0)
+        from plan_detail
+        where plan_id = #{planId} and deleted_at is null
+    </select>
+
+    <select id="countActiveByPlanId" resultType="int">
+        select count(*)
+        from plan_detail
+        where plan_id = #{planId} and deleted_at is null
+    </select>
+
+    <select id="countActiveByBillId" resultType="int">
+        select count(*)
+        from plan_detail
+        where bill_id = #{billId} and deleted_at is null
+    </select>
+
+    <select id="selectBoundBillIds" resultType="java.lang.Integer">
+        select distinct bill_id
+        from plan_detail
+        where deleted_at is null
+          and bill_id in
+          <foreach collection="billIds" open="(" close=")" separator="," item="bid">
+              #{bid}
+          </foreach>
+    </select>
+
+    <select id="selectDistinctDeletedBillIdsByPlanId" resultType="java.lang.Integer">
+        select distinct bill_id
+        from plan_detail
+        where plan_id = #{planId}
+          and deleted_at is not null
+          and bill_id is not null
     </select>
 
     <select id="selectById" resultType="com.cxy1ng.entity.PlanDetail">
@@ -38,6 +104,16 @@
 
     <update id="softDeleteById">
         update plan_detail set deleted_at = #{deletedAt} where id = #{id} and deleted_at is null
+    </update>
+
+    <update id="softDeleteByIds">
+        update plan_detail
+        set deleted_at = #{deletedAt}
+        where deleted_at is null
+          and id in
+          <foreach collection="ids" open="(" close=")" separator="," item="id">
+              #{id}
+          </foreach>
     </update>
 
     <update id="softDeleteByPlanId">
@@ -68,8 +144,7 @@
     </delete>
 
     <delete id="deleteById">
-        delete from plan_detail
-        where  id = #{id}
+        delete from plan_detail where id = #{id}
     </delete>
 
     <insert id="insert" parameterType="com.cxy1ng.entity.PlanDetail" useGeneratedKeys="true" keyProperty="id">
@@ -80,6 +155,14 @@
             <if test="date != null">date,</if>
             <if test="planId != null">plan_id,</if>
             <if test="sum != null">sum,</if>
+            <if test="billId != null">bill_id,</if>
+            <if test="contributorUserId != null">contributor_user_id,</if>
+            <if test="billType != null">bill_type,</if>
+            <if test="billCategory != null">bill_category,</if>
+            <if test="billPayee != null">bill_payee,</if>
+            <if test="billDetail != null">bill_detail,</if>
+            <if test="billTime != null">bill_time,</if>
+            <if test="billPayment != null">bill_payment,</if>
         </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
             <if test="id != null">#{id},</if>
@@ -87,26 +170,30 @@
             <if test="date != null">#{date},</if>
             <if test="planId != null">#{planId},</if>
             <if test="sum != null">#{sum},</if>
+            <if test="billId != null">#{billId},</if>
+            <if test="contributorUserId != null">#{contributorUserId},</if>
+            <if test="billType != null">#{billType},</if>
+            <if test="billCategory != null">#{billCategory},</if>
+            <if test="billPayee != null">#{billPayee},</if>
+            <if test="billDetail != null">#{billDetail},</if>
+            <if test="billTime != null">#{billTime},</if>
+            <if test="billPayment != null">#{billPayment},</if>
         </trim>
     </insert>
 
     <update id="updateById" parameterType="com.cxy1ng.entity.PlanDetail">
         update plan_detail
         <set>
-            <if test="money != null">
-                money = #{money},
-            </if>
-            <if test="date != null">
-                date = #{date},
-            </if>
-            <if test="planId != null">
-                plan_id = #{planId},
-            </if>
-            <if test="sum != null">
-                sum = #{sum},
-            </if>
+            <if test="money != null">money = #{money},</if>
+            <if test="date != null">date = #{date},</if>
+            <if test="planId != null">plan_id = #{planId},</if>
+            <if test="sum != null">sum = #{sum},</if>
         </set>
         where id = #{id}
+    </update>
+
+    <update id="updateSumById">
+        update plan_detail set sum = #{sum} where id = #{id}
     </update>
 
 </mapper>

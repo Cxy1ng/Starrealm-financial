@@ -18,6 +18,8 @@ public interface PlanMapper {
 
     List<Plan> selectAll(Plan plan);
 
+    Plan selectByInviteCode(@Param("inviteCode") String inviteCode);
+
     Plan selectByIdIncludeDeleted(@Param("id") Integer id);
 
     int hideById(@Param("id") Integer id,

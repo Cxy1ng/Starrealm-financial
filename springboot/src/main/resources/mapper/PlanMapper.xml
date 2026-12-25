@@ -5,7 +5,7 @@
 <mapper namespace="com.cxy1ng.mapper.PlanMapper">
 
     <sql id="Base_Column_List">
-        id,name,cover,money,start,end,user_id,date,is_hidden,hide_reason,hidden_by,hidden_time,republish_count,deleted_at,deleted_by,delete_reason
+        id,name,cover,money,start,end,user_id,date,is_hidden,hide_reason,hidden_by,hidden_time,republish_count,deleted_at,deleted_by,delete_reason,plan_mode,invite_code,max_members,join_policy
     </sql>
 
     <select id="selectAll" resultType="com.cxy1ng.entity.Plan">
@@ -18,10 +18,33 @@
             and plan.deleted_at is null
             <if test="name != null and name.trim() != ''"> and plan.name like concat('%', #{name}, '%')</if>
             <if test="userId != null"> and plan.user_id = #{userId}</if>
+            <if test="participantUserId != null">
+                and (
+                    plan.user_id = #{participantUserId}
+                    or (
+                        COALESCE(plan.plan_mode, 'SOLO') = 'SHARED'
+                        and exists (
+                            select 1 from plan_member pm
+                            where pm.plan_id = plan.id
+                              and pm.user_id = #{participantUserId}
+                              and pm.status = 'ACTIVE'
+                        )
+                    )
+                )
+            </if>
+            <if test="planMode != null and planMode.trim() != ''"> and COALESCE(plan.plan_mode, 'SOLO') = #{planMode}</if>
             <if test="userName != null and userName.trim() != ''"> and user.username like concat('%', #{userName}, '%')</if>
             <if test="isHidden != null"> and COALESCE(plan.is_hidden, 0) = #{isHidden}</if>
         </where>
         order by id desc
+    </select>
+
+    <select id="selectByInviteCode" resultType="com.cxy1ng.entity.Plan">
+        select
+        <include refid="Base_Column_List" />
+        from plan
+        where invite_code = #{inviteCode} and deleted_at is null
+        limit 1
     </select>
 
     <select id="selectById" resultType="com.cxy1ng.entity.Plan">
@@ -112,6 +135,10 @@
             <if test="end != null">end,</if>
             <if test="userId != null">user_id,</if>
             <if test="date != null">date,</if>
+            <if test="planMode != null">plan_mode,</if>
+            <if test="inviteCode != null">invite_code,</if>
+            <if test="maxMembers != null">max_members,</if>
+            <if test="joinPolicy != null">join_policy,</if>
         </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
             <if test="id != null">#{id},</if>
@@ -122,6 +149,10 @@
             <if test="end != null">#{end},</if>
             <if test="userId != null">#{userId},</if>
             <if test="date != null">#{date},</if>
+            <if test="planMode != null">#{planMode},</if>
+            <if test="inviteCode != null">#{inviteCode},</if>
+            <if test="maxMembers != null">#{maxMembers},</if>
+            <if test="joinPolicy != null">#{joinPolicy},</if>
         </trim>
     </insert>
 
@@ -148,6 +179,18 @@
             </if>
             <if test="date != null">
                 date = #{date},
+            </if>
+            <if test="planMode != null">
+                plan_mode = #{planMode},
+            </if>
+            <if test="inviteCode != null">
+                invite_code = #{inviteCode},
+            </if>
+            <if test="maxMembers != null">
+                max_members = #{maxMembers},
+            </if>
+            <if test="joinPolicy != null">
+                join_policy = #{joinPolicy},
             </if>
         </set>
         where id = #{id}

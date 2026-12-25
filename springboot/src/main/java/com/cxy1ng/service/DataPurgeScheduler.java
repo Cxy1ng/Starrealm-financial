@@ -35,6 +35,8 @@ public class DataPurgeScheduler {
     @Resource
     private PlanDetailMapper planDetailMapper;
     @Resource
+    private PlanMemberMapper planMemberMapper;
+    @Resource
     private BlogMapper blogMapper;
     @Resource
     private BlogInteractionMapper blogInteractionMapper;
@@ -123,6 +125,9 @@ public class DataPurgeScheduler {
         if (expiredPlans != null) {
             for (Plan p : expiredPlans) {
                 planDetailMapper.physicalDeleteByPlanId(p.getId());
+                if (planMemberMapper != null) {
+                    planMemberMapper.deleteByPlanId(p.getId());
+                }
                 deleteAvatarFile(p.getCover());
                 planMapper.physicalDeleteById(p.getId());
             }
@@ -189,9 +194,15 @@ public class DataPurgeScheduler {
         if (planList != null) {
             for (Plan p : planList) {
                 planDetailMapper.physicalDeleteByPlanId(p.getId());
+                if (planMemberMapper != null) {
+                    planMemberMapper.deleteByPlanId(p.getId());
+                }
                 deleteAvatarFile(p.getCover());
                 planMapper.physicalDeleteById(p.getId());
             }
+        }
+        if (planMemberMapper != null) {
+            planMemberMapper.deleteByUserId(userId);
         }
 
         try {

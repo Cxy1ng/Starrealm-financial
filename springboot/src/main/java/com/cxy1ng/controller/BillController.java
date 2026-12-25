@@ -125,6 +125,16 @@ public class BillController {
         return Result.success(page);
     }
 
+    /**
+     * 获取当前用户可用于存钱计划记账的真实账单列表（排除已绑定有效明细的账单）
+     */
+    @GetMapping("/available-for-plan")
+    public Result selectAvailableForPlan(Bill bill,
+                                         @RequestParam(defaultValue = "1") Integer pageNum,
+                                         @RequestParam(defaultValue = "10") Integer pageSize) {
+        return Result.success(billService.selectAvailableForPlan(bill, pageNum, pageSize));
+    }
+
     private static final List<String> EXPORT_HEADERS = List.of(
             "交易时间", "交易分类", "收款方", "交易说明", "收/支", "金额", "收/付款方式", "交易状态", "备注"
     );

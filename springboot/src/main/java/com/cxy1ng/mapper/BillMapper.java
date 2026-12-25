@@ -16,6 +16,10 @@ public interface BillMapper {
 
     Bill selectById(Integer id);
 
+    List<Bill> selectByIdsForUpdate(@Param("ids") List<Integer> ids);
+
+    int countActiveByUserId(@Param("userId") Integer userId);
+
     List<Bill> selectAll(Bill bill);
 
     List<String> selectCategoryByType(String type);

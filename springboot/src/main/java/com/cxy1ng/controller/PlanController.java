@@ -2,11 +2,9 @@ package com.cxy1ng.controller;
 
 import cn.hutool.core.util.StrUtil;
 import com.cxy1ng.common.Result;
-import com.cxy1ng.common.enums.PermEnum;
-import com.cxy1ng.entity.Account;
 import com.cxy1ng.entity.Plan;
+import com.cxy1ng.entity.PlanMember;
 import com.cxy1ng.service.PlanService;
-import com.cxy1ng.utils.TokenUtils;
 import com.github.pagehelper.PageInfo;
 import jakarta.annotation.Resource;
 import org.springframework.web.bind.annotation.*;
@@ -113,6 +111,44 @@ public class PlanController {
         return Result.success(page);
     }
 
+    /**
+     * 通过邀请码申请或直接加入多人共攒存钱计划（社交共攒预埋接口）
+     */
+    @PostMapping("/collab/join")
+    public Result joinSharedPlan(@RequestBody Map<String, Object> body) {
+        String code = body != null && body.get("inviteCode") != null ? String.valueOf(body.get("inviteCode")) : "";
+        return Result.success(planService.joinByInviteCode(code));
+    }
+
+    /**
+     * 查询多人共攒计划成员与个人贡献汇总
+     */
+    @GetMapping("/{id}/members")
+    public Result getPlanMembers(@PathVariable Integer id) {
+        List<PlanMember> members = planService.getPlanMembers(id);
+        return Result.success(members);
+    }
+
+    /**
+     * 刷新多人共攒计划邀请码（仅发起人可操作）
+     */
+    @PostMapping("/{id}/invite-code/refresh")
+    public Result refreshInviteCode(@PathVariable Integer id) {
+        return Result.success(planService.refreshInviteCode(id));
+    }
+
+    /**
+     * 共攒成员审批、移出或成员主动退出
+     */
+    @PutMapping("/{id}/members/{targetUserId}")
+    public Result handleMemberAction(@PathVariable Integer id,
+                                     @PathVariable Integer targetUserId,
+                                     @RequestBody(required = false) Map<String, Object> body) {
+        String action = body != null && body.get("action") != null ? String.valueOf(body.get("action")) : "";
+        planService.handleMemberAction(id, targetUserId, action);
+        return Result.success();
+    }
+
     @GetMapping({"/{id}", "/selectById/{id}"})
     public Result selectById(@PathVariable Integer id) {
         Plan plan = planService.selectById(id);
@@ -129,12 +165,6 @@ public class PlanController {
     public Result selectPage(Plan plan,
                              @RequestParam(defaultValue = "1") Integer pageNum,
                              @RequestParam(defaultValue = "10") Integer pageSize) {
-        Account currentUser = TokenUtils.getCurrentUser();
-        PermEnum role = PermEnum.getRoleByPerm(currentUser.getPerm());
-        if (role.equals(PermEnum.USER)) {
-            plan.setUserId(currentUser.getId());
-        }
-        plan.setIsHidden(0);
         PageInfo<Plan> page = planService.selectPage(plan, pageNum, pageSize);
         return Result.success(page);
     }

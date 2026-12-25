@@ -7,7 +7,9 @@ import com.github.pagehelper.PageInfo;
 import jakarta.annotation.Resource;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping({"/plan-details", "/planDetail"})
@@ -18,8 +20,26 @@ public class PlanDetailController {
 
     @PostMapping({"", "/add", "/insert"})
     public Result add(@RequestBody PlanDetail planDetail) {
-        planDetailService.add(planDetail);
-        return Result.success();
+        return Result.success(planDetailService.add(planDetail));
+    }
+
+    /**
+     * 从本人真实账单批量关联入账到指定存钱计划
+     */
+    @PostMapping("/batch")
+    public Result addBatchFromBills(@RequestBody Map<String, Object> body) {
+        Integer planId = body != null && body.get("planId") != null
+                ? Integer.valueOf(String.valueOf(body.get("planId")))
+                : null;
+        List<Integer> billIds = new ArrayList<>();
+        if (body != null && body.get("billIds") instanceof List<?> rawList) {
+            for (Object item : rawList) {
+                if (item != null) {
+                    billIds.add(Integer.valueOf(String.valueOf(item)));
+                }
+            }
+        }
+        return Result.success(planDetailService.addBatchFromBills(planId, billIds));
     }
 
     @DeleteMapping({"/{id}", "/delete/{id}"})
@@ -29,7 +49,17 @@ public class PlanDetailController {
     }
 
     @DeleteMapping({"", "/batch", "/delete/batch"})
-    public Result deleteBatch(@RequestBody List<Integer> ids) {
+    public Result deleteBatch(@RequestBody Object body) {
+        List<Integer> ids = new ArrayList<>();
+        if (body instanceof List<?> rawList) {
+            for (Object item : rawList) {
+                if (item != null) ids.add(Integer.valueOf(String.valueOf(item)));
+            }
+        } else if (body instanceof Map<?, ?> map && map.get("ids") instanceof List<?> rawIds) {
+            for (Object item : rawIds) {
+                if (item != null) ids.add(Integer.valueOf(String.valueOf(item)));
+            }
+        }
         planDetailService.deleteBatch(ids);
         return Result.success();
     }

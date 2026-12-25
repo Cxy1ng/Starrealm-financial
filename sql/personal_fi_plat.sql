@@ -234,7 +234,12 @@ CREATE TABLE `plan` (
   `deleted_at` datetime DEFAULT NULL COMMENT '软删除时间(30天冷静期)',
   `deleted_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除人',
   `delete_reason` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '删除原因',
-  PRIMARY KEY (`id`) USING BTREE
+  `plan_mode` varchar(20) NOT NULL DEFAULT 'SOLO' COMMENT '计划模式(SOLO-个人独攒/SHARED-多人共攒，切换为共攒后不可退回)',
+  `invite_code` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '多人共攒邀请码',
+  `max_members` int NOT NULL DEFAULT '10' COMMENT '共攒成员上限',
+  `join_policy` varchar(20) NOT NULL DEFAULT 'APPROVAL' COMMENT '共攒加入策略(APPROVAL-需发起人审批/DIRECT-凭码直加)',
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_plan_invite_code` (`invite_code`)
 ) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='存钱计划';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -258,12 +263,45 @@ DROP TABLE IF EXISTS `plan_detail`;
 CREATE TABLE `plan_detail` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT 'ID',
   `money` decimal(10,2) DEFAULT '0.00' COMMENT '金额',
-  `date` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '日期',
+  `date` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '明细日期(关联账单取原交易日)',
   `plan_id` int DEFAULT NULL COMMENT '存钱计划ID',
-  `sum` decimal(10,2) DEFAULT '0.00' COMMENT '总金额',
+  `sum` decimal(10,2) DEFAULT '0.00' COMMENT '累计金额',
+  `bill_id` int DEFAULT NULL COMMENT '关联账单ID(防同一账单重复绑定有效明细)',
+  `contributor_user_id` int DEFAULT NULL COMMENT '存入成员用户ID',
+  `bill_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '来源账单类型(收入/支出)',
+  `bill_category` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '来源账单分类快照',
+  `bill_payee` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '来源账单收款方或商户快照',
+  `bill_detail` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '来源账单商品或交易说明快照',
+  `bill_time` datetime DEFAULT NULL COMMENT '来源账单原始交易时间',
+  `bill_payment` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '来源账单收付款方式快照',
   `deleted_at` datetime DEFAULT NULL COMMENT '软删除时间',
-  PRIMARY KEY (`id`) USING BTREE
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_plan_detail_bill` (`bill_id`, `deleted_at`),
+  KEY `idx_plan_detail_plan_date` (`plan_id`, `date`, `deleted_at`)
 ) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='计划明细';
+
+--
+-- Table structure for table `plan_member`
+--
+
+DROP TABLE IF EXISTS `plan_member`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `plan_member` (
+  `id` int NOT NULL AUTO_INCREMENT COMMENT '成员关系ID',
+  `plan_id` int NOT NULL COMMENT '存钱计划ID',
+  `user_id` int NOT NULL COMMENT '成员用户ID',
+  `role` varchar(20) NOT NULL DEFAULT 'COLLABORATOR' COMMENT '成员角色(OWNER-发起人/COLLABORATOR-共攒成员)',
+  `status` varchar(20) NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(PENDING-待审批/ACTIVE-已加入/REJECTED-已拒绝/LEFT-已退出/REMOVED-已移出)',
+  `joined_at` datetime DEFAULT NULL COMMENT '加入时间',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_plan_member` (`plan_id`, `user_id`),
+  KEY `idx_plan_member_user` (`user_id`, `status`),
+  KEY `idx_plan_member_plan` (`plan_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='多人共攒计划成员表';
+/*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --

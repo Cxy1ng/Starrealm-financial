@@ -32,7 +32,9 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
         try (Connection conn = dataSource.getConnection()) {
             migrateNotebookTablesToBlog(conn);
             ensureGovernanceTables(conn);
+            ensurePlanCollabTables(conn);
             ensureGovernanceColumns(conn);
+            ensurePlanAndDetailIndexesAndBackfill(conn);
             migrateNotebookModuleHistoryToBlog(conn);
         } catch (Exception e) {
             log.warn("自动数据库增量迁移检查跳过或出现异常: {}", e.getMessage());
@@ -281,7 +283,19 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
         ensureColumn(conn, "plan", "deleted_at", "DATETIME NULL DEFAULT NULL COMMENT '软删除时间(30天冷静期)'");
         ensureColumn(conn, "plan", "deleted_by", "VARCHAR(100) NULL DEFAULT NULL COMMENT '删除人'");
         ensureColumn(conn, "plan", "delete_reason", "VARCHAR(500) NULL DEFAULT NULL COMMENT '删除原因'");
+        ensureColumn(conn, "plan", "plan_mode", "VARCHAR(20) NOT NULL DEFAULT 'SOLO' COMMENT '计划模式(SOLO/SHARED)'");
+        ensureColumn(conn, "plan", "invite_code", "VARCHAR(32) NULL DEFAULT NULL COMMENT '多人共攒邀请码'");
+        ensureColumn(conn, "plan", "max_members", "INT NOT NULL DEFAULT 10 COMMENT '共攒成员上限'");
+        ensureColumn(conn, "plan", "join_policy", "VARCHAR(20) NOT NULL DEFAULT 'APPROVAL' COMMENT '共攒加入策略(APPROVAL/DIRECT)'");
 
+        ensureColumn(conn, "plan_detail", "bill_id", "INT NULL DEFAULT NULL COMMENT '关联账单ID'");
+        ensureColumn(conn, "plan_detail", "contributor_user_id", "INT NULL DEFAULT NULL COMMENT '存入成员用户ID'");
+        ensureColumn(conn, "plan_detail", "bill_type", "VARCHAR(32) NULL DEFAULT NULL COMMENT '来源账单类型'");
+        ensureColumn(conn, "plan_detail", "bill_category", "VARCHAR(100) NULL DEFAULT NULL COMMENT '来源账单分类快照'");
+        ensureColumn(conn, "plan_detail", "bill_payee", "VARCHAR(255) NULL DEFAULT NULL COMMENT '来源账单收款方或商户快照'");
+        ensureColumn(conn, "plan_detail", "bill_detail", "VARCHAR(500) NULL DEFAULT NULL COMMENT '来源账单说明快照'");
+        ensureColumn(conn, "plan_detail", "bill_time", "DATETIME NULL DEFAULT NULL COMMENT '来源账单交易时间'");
+        ensureColumn(conn, "plan_detail", "bill_payment", "VARCHAR(100) NULL DEFAULT NULL COMMENT '来源账单收付款方式快照'");
         ensureColumn(conn, "plan_detail", "deleted_at", "DATETIME NULL DEFAULT NULL COMMENT '软删除时间'");
 
         ensureColumn(conn, "blog", "banner", "VARCHAR(255) NULL DEFAULT NULL COMMENT '展示页顶部背景大图'");
@@ -309,6 +323,58 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
         ensureColumn(conn, "admin", "deleted_at", "DATETIME NULL DEFAULT NULL COMMENT '软删除时间(30天冷静期)'");
         ensureColumn(conn, "admin", "deleted_by", "VARCHAR(100) NULL DEFAULT NULL COMMENT '删除人'");
         ensureColumn(conn, "admin", "delete_reason", "VARCHAR(500) NULL DEFAULT NULL COMMENT '删除原因'");
+    }
+
+    private void ensurePlanCollabTables(Connection conn) throws Exception {
+        executeSql(conn, """
+                CREATE TABLE IF NOT EXISTS `plan_member` (
+                  `id` int NOT NULL AUTO_INCREMENT COMMENT '成员关系ID',
+                  `plan_id` int NOT NULL COMMENT '存钱计划ID',
+                  `user_id` int NOT NULL COMMENT '成员用户ID',
+                  `role` varchar(20) NOT NULL DEFAULT 'COLLABORATOR' COMMENT '成员角色(OWNER/COLLABORATOR)',
+                  `status` varchar(20) NOT NULL DEFAULT 'ACTIVE' COMMENT '状态(PENDING/ACTIVE/REJECTED/LEFT/REMOVED)',
+                  `joined_at` datetime DEFAULT NULL COMMENT '加入时间',
+                  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+                  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+                  PRIMARY KEY (`id`),
+                  UNIQUE KEY `uk_plan_member` (`plan_id`, `user_id`),
+                  KEY `idx_plan_member_user` (`user_id`, `status`),
+                  KEY `idx_plan_member_plan` (`plan_id`, `status`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='多人共攒计划成员表'
+                """);
+    }
+
+    private void ensurePlanAndDetailIndexesAndBackfill(Connection conn) throws Exception {
+        ensureIndex(conn, "plan", "idx_plan_invite_code", "(`invite_code`)");
+        ensureIndex(conn, "plan_detail", "idx_plan_detail_bill", "(`bill_id`, `deleted_at`)");
+        ensureIndex(conn, "plan_detail", "idx_plan_detail_plan_date", "(`plan_id`, `date`, `deleted_at`)");
+        if (tableExists(conn, "plan_detail") && tableExists(conn, "plan")) {
+            executeSql(conn, """
+                    UPDATE `plan_detail` pd
+                    INNER JOIN `plan` p ON pd.`plan_id` = p.`id`
+                    SET pd.`contributor_user_id` = p.`user_id`
+                    WHERE pd.`contributor_user_id` IS NULL AND p.`user_id` IS NOT NULL
+                    """);
+        }
+    }
+
+    private void ensureIndex(Connection conn, String tableName, String indexName, String columnsExpr) throws Exception {
+        if (!tableExists(conn, tableName) || indexExists(conn, tableName, indexName)) {
+            return;
+        }
+        executeSql(conn, "CREATE INDEX `" + indexName + "` ON `" + tableName + "` " + columnsExpr);
+        log.info("自动补齐数据库索引 {}.{}", tableName, indexName);
+    }
+
+    private boolean indexExists(Connection conn, String tableName, String indexName) throws Exception {
+        String checkSql = "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?";
+        try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
+            ps.setString(1, tableName);
+            ps.setString(2, indexName);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
     }
 
     private void ensureColumn(Connection conn, String tableName, String columnName, String columnDefinition) throws Exception {

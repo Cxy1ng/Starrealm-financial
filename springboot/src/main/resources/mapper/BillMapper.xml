@@ -55,8 +55,40 @@
                     #{id}
                 </foreach>
             </if>
+            <if test="excludePlanBound != null and excludePlanBound">
+                and not exists (
+                    select 1 from plan_detail pd
+                    where pd.bill_id = bill.id
+                      and pd.deleted_at is null
+                )
+            </if>
         </where>
-        order by id desc
+        <choose>
+            <when test="excludePlanBound != null and excludePlanBound">
+                order by bill.time desc, bill.id desc
+            </when>
+            <otherwise>
+                order by id desc
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectByIdsForUpdate" resultType="com.cxy1ng.entity.Bill">
+        select
+        <include refid="Base_Column_List" />
+        from bill
+        where deleted_at is null
+          and id in
+          <foreach collection="ids" open="(" close=")" separator="," item="id">
+              #{id}
+          </foreach>
+        for update
+    </select>
+
+    <select id="countActiveByUserId" resultType="int">
+        select count(*)
+        from bill
+        where user_id = #{userId} and deleted_at is null
     </select>
 
     <select id="selectById" resultType="com.cxy1ng.entity.Bill">

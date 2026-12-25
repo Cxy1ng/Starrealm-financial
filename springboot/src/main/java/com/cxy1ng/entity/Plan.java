@@ -29,6 +29,26 @@ public class Plan implements Serializable {
     private String deletedBy;
     private String deleteReason;
 
+    /** 计划模式(SOLO-个人独攒 / SHARED-多人共攒，切换为共攒后不可退回) */
+    private String planMode;
+    /** 多人共攒邀请码 */
+    private String inviteCode;
+    /** 共攒成员人数上限 */
+    private Integer maxMembers;
+    /** 共攒加入方式(APPROVAL-需发起人审批 / DIRECT-凭码直加) */
+    private String joinPolicy;
+
+    /** 查询参数：包含本人发起或已加入的共攒计划 */
+    private Integer participantUserId;
+    /** 统计展示：累计净存入金额 */
+    private BigDecimal savedAmount;
+    /** 统计展示：有效明细笔数 */
+    private Integer detailCount;
+    /** 统计展示：共攒活跃成员数 */
+    private Integer memberCount;
+    /** 展示字段：当前用户在该计划中的角色(OWNER/COLLABORATOR) */
+    private String currentUserRole;
+
     public String getUserName() {
         return userName;
     }
@@ -179,6 +199,78 @@ public class Plan implements Serializable {
 
     public void setDeleteReason(String deleteReason) {
         this.deleteReason = deleteReason;
+    }
+
+    public String getPlanMode() {
+        return planMode;
+    }
+
+    public void setPlanMode(String planMode) {
+        this.planMode = planMode;
+    }
+
+    public String getInviteCode() {
+        return inviteCode;
+    }
+
+    public void setInviteCode(String inviteCode) {
+        this.inviteCode = inviteCode;
+    }
+
+    public Integer getMaxMembers() {
+        return maxMembers;
+    }
+
+    public void setMaxMembers(Integer maxMembers) {
+        this.maxMembers = maxMembers;
+    }
+
+    public String getJoinPolicy() {
+        return joinPolicy;
+    }
+
+    public void setJoinPolicy(String joinPolicy) {
+        this.joinPolicy = joinPolicy;
+    }
+
+    public Integer getParticipantUserId() {
+        return participantUserId;
+    }
+
+    public void setParticipantUserId(Integer participantUserId) {
+        this.participantUserId = participantUserId;
+    }
+
+    public BigDecimal getSavedAmount() {
+        return savedAmount;
+    }
+
+    public void setSavedAmount(BigDecimal savedAmount) {
+        this.savedAmount = savedAmount;
+    }
+
+    public Integer getDetailCount() {
+        return detailCount;
+    }
+
+    public void setDetailCount(Integer detailCount) {
+        this.detailCount = detailCount;
+    }
+
+    public Integer getMemberCount() {
+        return memberCount;
+    }
+
+    public void setMemberCount(Integer memberCount) {
+        this.memberCount = memberCount;
+    }
+
+    public String getCurrentUserRole() {
+        return currentUserRole;
+    }
+
+    public void setCurrentUserRole(String currentUserRole) {
+        this.currentUserRole = currentUserRole;
     }
 
 }

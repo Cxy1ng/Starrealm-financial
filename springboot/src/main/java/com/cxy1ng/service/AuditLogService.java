@@ -353,6 +353,13 @@ public class AuditLogService {
     private void rollbackPlan(AuditLog entry, String action, Account actor, Date now) {
         if ("DELETE".equals(action) || "BATCH_DELETE".equals(action)) {
             for (Integer id : collectTargetIds(entry)) {
+                List<Integer> deletedBillIds = planDetailMapper.selectDistinctDeletedBillIdsByPlanId(id);
+                if (deletedBillIds != null && !deletedBillIds.isEmpty()) {
+                    List<Integer> conflicts = planDetailMapper.selectBoundBillIds(deletedBillIds);
+                    if (conflicts != null && !conflicts.isEmpty()) {
+                        throw new CustomException(409, "计划关联的账单 #" + conflicts.get(0) + " 已被其他存钱明细占用，无法恢复该计划");
+                    }
+                }
                 planMapper.restoreDeletedById(id);
                 planDetailMapper.restoreDeletedByPlanId(id);
             }
@@ -379,6 +386,10 @@ public class AuditLogService {
             p.setStart(snap.getStr("start"));
             p.setEnd(snap.getStr("end"));
             p.setDate(snap.getStr("date"));
+            if (snap.getStr("planMode") != null) p.setPlanMode(snap.getStr("planMode"));
+            if (snap.getStr("inviteCode") != null) p.setInviteCode(snap.getStr("inviteCode"));
+            if (snap.getInt("maxMembers") != null) p.setMaxMembers(snap.getInt("maxMembers"));
+            if (snap.getStr("joinPolicy") != null) p.setJoinPolicy(snap.getStr("joinPolicy"));
             planMapper.updateById(p);
         } else if ("CREATE".equals(action)) {
             for (Integer id : collectTargetIds(entry)) {
@@ -391,14 +402,21 @@ public class AuditLogService {
     private void rollbackPlanDetail(AuditLog entry, String action, Date now) {
         Set<Integer> affectedPlanIds = new LinkedHashSet<>();
         if ("DELETE".equals(action) || "BATCH_DELETE".equals(action)) {
+            List<PlanDetail> toRestore = new ArrayList<>();
             for (Integer id : collectTargetIds(entry)) {
                 PlanDetail d = planDetailMapper.selectByIdIncludeDeleted(id);
                 if (d != null) {
-                    planDetailMapper.restoreDeletedById(id);
-                    if (d.getPlanId() != null) affectedPlanIds.add(d.getPlanId());
+                    if (d.getBillId() != null && planDetailMapper.countActiveByBillId(d.getBillId()) > 0) {
+                        throw new CustomException(409, "关联账单 #" + d.getBillId() + " 已被其他存钱明细占用，无法撤回恢复");
+                    }
+                    toRestore.add(d);
                 }
             }
-        } else if ("CREATE".equals(action)) {
+            for (PlanDetail d : toRestore) {
+                planDetailMapper.restoreDeletedById(d.getId());
+                if (d.getPlanId() != null) affectedPlanIds.add(d.getPlanId());
+            }
+        } else if ("CREATE".equals(action) || "BATCH_CREATE".equals(action)) {
             for (Integer id : collectTargetIds(entry)) {
                 PlanDetail d = planDetailMapper.selectByIdIncludeDeleted(id);
                 if (d != null) {
@@ -539,6 +557,10 @@ public class AuditLogService {
                 .set("hiddenBy", p.getHiddenBy())
                 .set("hiddenTimeMs", p.getHiddenTime() != null ? p.getHiddenTime().getTime() : null)
                 .set("republishCount", p.getRepublishCount())
+                .set("planMode", p.getPlanMode())
+                .set("inviteCode", p.getInviteCode())
+                .set("maxMembers", p.getMaxMembers())
+                .set("joinPolicy", p.getJoinPolicy())
                 .toString();
     }
 

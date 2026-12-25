@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cxy1ng.mapper.PlanMemberMapper">
+
+    <insert id="insert" parameterType="com.cxy1ng.entity.PlanMember" useGeneratedKeys="true" keyProperty="id">
+        insert into plan_member (plan_id, user_id, role, status, joined_at)
+        values (#{planId}, #{userId}, #{role}, #{status}, #{joinedAt})
+    </insert>
+
+    <update id="updateStatusAndRole">
+        update plan_member
+        set role = #{role},
+            status = #{status},
+            joined_at = #{joinedAt}
+        where id = #{id}
+    </update>
+
+    <select id="selectByPlanAndUser" resultType="com.cxy1ng.entity.PlanMember">
+        select pm.*, u.username, u.nickname as name, u.avatar
+        from plan_member pm
+        left join user u on pm.user_id = u.id
+        where pm.plan_id = #{planId} and pm.user_id = #{userId}
+        limit 1
+    </select>
+
+    <select id="selectByPlanIdWithContribution" resultType="com.cxy1ng.entity.PlanMember">
+        select
+            pm.*,
+            u.username,
+            u.nickname as name,
+            u.avatar,
+            COALESCE(SUM(CASE WHEN pd.id is not null and pd.deleted_at is null THEN pd.money ELSE 0 END), 0) as contributed_amount,
+            COUNT(CASE WHEN pd.id is not null and pd.deleted_at is null THEN 1 END) as contribution_count
+        from plan_member pm
+        left join user u on pm.user_id = u.id
+        left join plan_detail pd
+               on pd.plan_id = pm.plan_id
+              and pd.contributor_user_id = pm.user_id
+              and pd.deleted_at is null
+        where pm.plan_id = #{planId}
+        group by pm.id, u.username, u.nickname, u.avatar
+        order by case when pm.role = 'OWNER' then 0 else 1 end,
+                 case when pm.status = 'ACTIVE' then 0 when pm.status = 'PENDING' then 1 else 2 end,
+                 contributed_amount desc,
+                 pm.id asc
+    </select>
+
+    <select id="countActiveByPlanId" resultType="int">
+        select count(*)
+        from plan_member
+        where plan_id = #{planId} and status = 'ACTIVE'
+    </select>
+
+    <delete id="deleteByPlanId">
+        delete from plan_member where plan_id = #{planId}
+    </delete>
+
+    <delete id="deleteByUserId">
+        delete from plan_member where user_id = #{userId}
+    </delete>
+
+</mapper>
