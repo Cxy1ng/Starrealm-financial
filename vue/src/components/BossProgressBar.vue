@@ -3,7 +3,7 @@
     <div
       class="boss-bar-track"
       :class="[
-        'stage-glow-' + activeStage,
+        displayPct > 0 ? 'stage-glow-' + activeStage : '',
         { 'is-500-max': displayPct >= 500 }
       ]"
       ref="trackRef"
@@ -12,6 +12,7 @@
       <div class="boss-bar-clip">
         <!-- 第 1 层：系统主题蓝 (0% ~ 100%) -->
         <div
+          v-if="displayPct > 0"
           class="boss-bar-layer layer-theme"
           :style="{ width: stage1Width + '%' }"
         ></div>
@@ -877,20 +878,27 @@ onBeforeUnmount(() => {
   margin: 14px 0 10px;
 }
 
-/* 进度条轨道：无外圈杂色粗边框，纯净内嵌质感 */
+/* 进度条轨道：浅色模式柔和银灰底，深色模式沉稳深空底 */
 .boss-bar-track {
   position: relative;
   flex: 1;
   min-width: 72px;
   height: 12px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(8, 13, 26, 0.92) 0%, rgba(15, 23, 42, 0.78) 100%);
+  background: linear-gradient(180deg, #e2e8f0 0%, #f1f5f9 100%);
   overflow: visible;
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.1),
+    inset 0 0 0 1px rgba(148, 163, 184, 0.32);
+  transition: background 0.3s ease, box-shadow 0.35s ease;
+}
+
+html.dark .boss-bar-track {
+  background: linear-gradient(180deg, rgba(8, 13, 26, 0.92) 0%, rgba(15, 23, 42, 0.78) 100%);
   box-shadow:
     inset 0 2px 5px rgba(0, 0, 0, 0.75),
     inset 0 0 0 1px rgba(255, 255, 255, 0.08),
     0 1px 0 rgba(255, 255, 255, 0.05);
-  transition: box-shadow 0.35s ease;
 }
 
 .boss-progress-row.is-large .boss-bar-track {
@@ -952,6 +960,11 @@ onBeforeUnmount(() => {
 }
 .boss-bar-track.stage-glow-1 {
   box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.08),
+    0 0 10px rgba(56, 189, 248, 0.24);
+}
+html.dark .boss-bar-track.stage-glow-1 {
+  box-shadow:
     inset 0 2px 5px rgba(0, 0, 0, 0.7),
     0 0 14px rgba(56, 189, 248, 0.32);
 }
@@ -962,6 +975,11 @@ onBeforeUnmount(() => {
   z-index: 2;
 }
 .boss-bar-track.stage-glow-2 {
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.08),
+    0 0 12px rgba(168, 85, 247, 0.28);
+}
+html.dark .boss-bar-track.stage-glow-2 {
   box-shadow:
     inset 0 2px 5px rgba(0, 0, 0, 0.7),
     0 0 16px rgba(168, 85, 247, 0.48);
@@ -974,6 +992,11 @@ onBeforeUnmount(() => {
 }
 .boss-bar-track.stage-glow-3 {
   box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.08),
+    0 0 14px rgba(239, 68, 68, 0.34);
+}
+html.dark .boss-bar-track.stage-glow-3 {
+  box-shadow:
     inset 0 2px 5px rgba(0, 0, 0, 0.7),
     0 0 18px rgba(239, 68, 68, 0.58);
 }
@@ -984,6 +1007,11 @@ onBeforeUnmount(() => {
   z-index: 4;
 }
 .boss-bar-track.stage-glow-4 {
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.08),
+    0 0 16px rgba(245, 158, 11, 0.42);
+}
+html.dark .boss-bar-track.stage-glow-4 {
   box-shadow:
     inset 0 2px 5px rgba(0, 0, 0, 0.7),
     0 0 22px rgba(245, 158, 11, 0.7);
@@ -1018,12 +1046,24 @@ onBeforeUnmount(() => {
 
 .boss-bar-track.stage-glow-5 {
   box-shadow:
+    0 0 14px rgba(56, 189, 248, 0.35),
+    0 0 24px rgba(192, 132, 252, 0.24),
+    inset 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+html.dark .boss-bar-track.stage-glow-5 {
+  box-shadow:
     0 0 18px rgba(56, 189, 248, 0.5),
     0 0 30px rgba(192, 132, 252, 0.32),
     inset 0 2px 5px rgba(0, 0, 0, 0.65);
 }
 
 .boss-bar-track.is-500-max {
+  box-shadow:
+    0 0 18px rgba(56, 189, 248, 0.44),
+    0 0 30px rgba(244, 114, 182, 0.3),
+    inset 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+html.dark .boss-bar-track.is-500-max {
   box-shadow:
     0 0 24px rgba(56, 189, 248, 0.65),
     0 0 42px rgba(244, 114, 182, 0.45),
@@ -1083,7 +1123,8 @@ onBeforeUnmount(() => {
   position: relative;
 }
 
-.label-stage-1 { color: #38bdf8; }
+.label-stage-1 { color: #0284c7; }
+html.dark .label-stage-1 { color: #38bdf8; }
 .label-stage-1 .stage-tag {
   background: linear-gradient(135deg, #0284c7, #38bdf8);
   box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
