@@ -168,42 +168,13 @@
       </div>
     </el-card>
 
-    <!-- 用户整改重发：存钱计划编辑弹窗 -->
-    <el-dialog
+    <!-- 用户整改重发：与主页面共用的现代化存钱计划弹窗 -->
+    <PlanFormDialog
       v-model="planEditVisible"
-      title="修改并重发存钱计划"
-      width="min(calc(540px * var(--app-font-scale, 1)), 92vw)"
-      :close-on-click-modal="false"
-      append-to-body
-      destroy-on-close
-    >
-      <el-alert
-        v-if="planForm.hideReason"
-        type="warning"
-        :closable="false"
-        show-icon
-        style="margin-bottom: 12px"
-        :title="`隐藏原因：${planForm.hideReason}`"
-      />
-      <el-form ref="planFormRef" :model="planForm" :rules="planRules" label-width="auto">
-        <el-form-item label="计划名称" prop="name">
-          <el-input v-model="planForm.name" />
-        </el-form-item>
-        <el-form-item label="总金额" prop="money">
-          <el-input v-model="planForm.money" />
-        </el-form-item>
-        <el-form-item label="开始日期" prop="start">
-          <el-date-picker value-format="YYYY-MM-DD" v-model="planForm.start" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="结束日期" prop="end">
-          <el-date-picker value-format="YYYY-MM-DD" v-model="planForm.end" style="width: 100%" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="planEditVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitRepublishPlan">确认重发</el-button>
-      </template>
-    </el-dialog>
+      mode="republish"
+      :initial-plan="planForm"
+      @saved="loadPlans"
+    />
 
     <!-- 正文只读预览弹窗 -->
     <el-dialog v-model="previewVisible" :title="previewTitle" width="min(calc(820px * var(--app-font-scale, 1)), 92vw)" append-to-body destroy-on-close>
@@ -230,6 +201,7 @@ import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import { getRemainingRepublishes, promptGovernanceReason } from '@/utils/governance.js'
 import BlogRichViewer from '@/components/blog/BlogRichViewer.vue'
+import PlanFormDialog from '@/components/plan/PlanFormDialog.vue'
 
 const router = useRouter()
 const currentUser = ref(getStoredLoginUser())
@@ -248,17 +220,7 @@ const blogTotal = ref(0)
 const blogPage = reactive({ pageNum: 1, pageSize: 10 })
 
 const planEditVisible = ref(false)
-const planFormRef = ref()
-const planForm = reactive({})
-const planRules = {
-  name: [{ required: true, message: '请输入计划名称', trigger: 'blur' }],
-  money: [
-    { required: true, message: '请输入总金额', trigger: 'blur' },
-    { pattern: /^(0|[1-9]\d*)(\.\d{1,2})?$/, message: '请输入最多两位小数的正数', trigger: 'blur' },
-  ],
-  start: [{ required: true, message: '请选择开始日期', trigger: 'change' }],
-  end: [{ required: true, message: '请选择结束日期', trigger: 'change' }],
-}
+const planForm = ref({})
 
 const previewVisible = ref(false)
 const previewTitle = ref('博客正文预览')
@@ -329,28 +291,8 @@ const resetFilters = () => {
 }
 
 const openRepublishPlan = (row) => {
-  Object.assign(planForm, JSON.parse(JSON.stringify(row)))
+  planForm.value = JSON.parse(JSON.stringify(row || {}))
   planEditVisible.value = true
-}
-
-const submitRepublishPlan = () => {
-  planFormRef.value.validate(async (valid) => {
-    if (!valid) return
-    const res = await request.put(`/plans/${planForm.id}/republish`, {
-      name: planForm.name,
-      cover: planForm.cover,
-      money: planForm.money,
-      start: planForm.start,
-      end: planForm.end,
-    })
-    if (res.code === 200) {
-      ElMessage.success('修改并重发成功')
-      planEditVisible.value = false
-      loadPlans()
-    } else {
-      ElMessage.error(res.msg || '重发失败')
-    }
-  })
 }
 
 const openRepublishBlog = (row) => {

@@ -1,104 +1,422 @@
 <template>
-  <div>
-    <div class="plan-card">
-      <div class="plan-header">
-        <el-tag
-            v-if="data.plan.status"
-            :type="statusTagType[data.plan.status]"
-            class="status-tag"
-        >
-          {{ data.plan.status }}
-        </el-tag>
-        <div class="plan-title">
-          {{ data.plan.name }}
-          <span class="plan-money num-font">目标 ￥{{ data.plan.money }}</span>
-          <el-button
-              v-if="data.user.role === 'USER'"
-              type="primary"
-              size="small"
-              class="plan-button"
-              :disabled="isExpired"
-              :title="isExpired ? '该存钱计划已到期' : '存入一笔金额'"
-              @click="addPlanDetail(data.planId)"
-          >
-            {{ isExpired ? '计划已结束' : '存一笔' }}
-          </el-button>
-        </div>
-        <div class="plan-end num-font">
-          截止日期：{{ data.plan.end }}
-        </div>
+  <div class="plan-detail-page" v-loading="pageLoading">
+    <!-- 无任何存钱计划的空态引导 -->
+    <el-card v-if="!pageLoading && !data.plan?.id" class="empty-placeholder-card" shadow="never">
+      <div class="empty-card-inner">
+        <div class="empty-card-title">未找到对应存钱计划</div>
+        <div class="empty-card-sub">您可以返回存钱计划列表选择具体计划查看或新建储蓄目标</div>
+        <el-button type="primary" style="margin-top: 10px" @click="goBackToPlans">返回存钱计划</el-button>
       </div>
+    </el-card>
 
-      <BossProgressBar
-          :percent="realPercent"
-          :from-percent="animFromPct"
-          :animate-trigger="animTrigger"
-          large
-      />
-    </div>
+    <template v-else>
+      <!-- 顶部沉浸式计划汇总 Hero 卡片 -->
+      <section class="plan-hero-card">
+        <div class="hero-top-bar">
+          <div class="hero-nav-left">
+            <el-button :icon="ArrowLeft" plain size="small" @click="goBackToPlans">返回</el-button>
+            <span class="hero-period num-font">
+              <el-icon><Calendar /></el-icon>
+              <span>{{ data.plan.start || '-' }} 至 {{ data.plan.end || '-' }}</span>
+            </span>
+          </div>
 
-    <div class="record-list">
-      <el-row :gutter="16" v-if="data.tableData.length">
-        <el-col
-            v-for="item in data.tableData"
-            :key="item.id"
-            :xs="24"
-            :sm="12"
-            :md="8"
-            :lg="8"
-            :xl="6"
-        >
-          <div class="record-card">
-            <div class="record-header">
-              <div class="record-money num-font">存入 ￥{{ item.money }}</div>
-              <div class="record-sum num-font">累计 <span class="record-sum-amount">￥{{ item.sum }}</span></div>
+          <div class="hero-actions-right" v-if="data.user.role === 'USER'">
+            <el-button
+              size="small"
+              plain
+              :icon="Edit"
+              :disabled="Number(data.plan.isHidden || 0) === 1"
+              @click="editDialogVisible = true"
+            >
+              编辑计划
+            </el-button>
+            <el-button
+              size="small"
+              type="primary"
+              :icon="Plus"
+              :disabled="isReadonlyPlan"
+              :title="depositDisabledHint"
+              @click="openDepositModal"
+            >
+              {{ metrics.isExpired ? '计划已结束' : '从账单存一笔' }}
+            </el-button>
+          </div>
+        </div>
+
+        <div class="hero-main-grid">
+          <div class="hero-cover-box">
+            <el-image
+              :key="data.plan.cover || 'plan-hero-' + data.plan.id"
+              :src="resolvePlanCoverSrc(data.plan.cover)"
+              fit="cover"
+              class="hero-cover-img"
+            >
+              <template #error>
+                <img :src="fallbackCoverSrc" alt="封面加载失败占位图" class="hero-cover-fallback" />
+              </template>
+            </el-image>
+          </div>
+
+          <div class="hero-info-col">
+            <div class="hero-title-row">
+              <h1 class="hero-plan-name">{{ data.plan.name }}</h1>
+              <el-tag :type="statusTagType(data.plan.status)" size="small">{{ data.plan.status || '进行中' }}</el-tag>
+              <span v-if="periodBadgeText" class="period-countdown-pill num-font">{{ periodBadgeText }}</span>
             </div>
-            <div class="record-footer">
-              <div class="record-date num-font">{{ item.date }}</div>
-              <el-button
-                  v-if="data.user.role === 'USER'"
-                  @click="del(item.id)"
-                  :icon="Delete"
-                  size="small"
-                  type="danger"
-                  :disabled="isExpired"
-                  :title="isExpired ? '该存钱计划已到期，不可删除记录' : '删除此笔存钱记录'"
-              >
-                删除
-              </el-button>
+
+            <div class="hero-kpi-grid num-font">
+              <div class="kpi-tile">
+                <span class="kpi-label">已累计净攒</span>
+                <strong class="kpi-value is-primary">¥{{ formatMoneyNumber(metrics.saved) }}</strong>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-label">目标金额</span>
+                <strong class="kpi-value">¥{{ formatMoneyNumber(metrics.target) }}</strong>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-label">{{ metrics.exceeded > 0 ? '已超额完成' : '距目标还差' }}</span>
+                <strong class="kpi-value" :class="metrics.exceeded > 0 ? 'is-success' : 'is-amber'">
+                  {{ metrics.exceeded > 0 ? `+¥${formatMoneyNumber(metrics.exceeded)}` : `¥${formatMoneyNumber(metrics.remaining)}` }}
+                </strong>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-label">入账笔数</span>
+                <strong class="kpi-value">{{ allDetails.length }} 笔</strong>
+              </div>
+            </div>
+
+            <div class="hero-progress-wrap">
+              <BossProgressBar
+                :percent="metrics.percent"
+                :from-percent="animFromPct"
+                :animate-trigger="animTrigger"
+                large
+              />
             </div>
           </div>
-        </el-col>
-      </el-row>
-
-      <div v-else class="record-empty-card">
-        <div class="record-empty-title">暂无存钱打卡记录</div>
-        <div class="record-empty-sub">
-          {{ isExpired ? '该存钱计划已结束，期间未产生存钱记录' : '当前还没有任何存入明细，点击右上方「存一笔」记录您的第一笔储蓄吧' }}
         </div>
-        <el-button
-            v-if="data.user.role === 'USER' && !isExpired"
-            type="primary"
-            size="small"
-            style="margin-top: 6px"
-            @click="addPlanDetail(data.planId)"
-        >
-          立即存一笔
-        </el-button>
-      </div>
-    </div>
+      </section>
 
-    <el-dialog title="存钱" v-model="data.detailFromVisible" width="min(calc(440px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
-      <el-form :model="data.detailForm" label-width="auto" style="padding: 8px 20px 0 12px" :rules="data.rules" ref="formRef">
-        <el-form-item label="金额" prop="money">
-          <el-input v-model="data.detailForm.money" placeholder="金额"></el-input>
-        </el-form-item>
-      </el-form>
+      <!-- 类 GitHub 每日攒钱活跃点阵图 -->
+      <PlanSavingsHeatmap
+        :details="allDetails"
+        :selected-date="filters.heatmapDate"
+        @select-date="handleSelectHeatmapDate"
+      />
+
+      <!-- 明细筛选、日期定位与批量清理栏（1s 自动搜索 + 框内查询；宽屏单行 / 窄屏两行） -->
+      <section class="detail-toolbar-card">
+        <div class="detail-toolbar-inner">
+          <div class="detail-filter-inputs">
+          <el-input
+            v-model="filters.keyword"
+            class="detail-search-input"
+            placeholder="搜索分类、商户或金额"
+            clearable
+            :prefix-icon="Search"
+            @input="scheduleAutoSearch"
+            @keydown.enter.prevent="handleImmediateFilter"
+            @clear="handleImmediateFilter"
+          >
+            <template #suffix>
+              <button
+                type="button"
+                class="inline-search-btn"
+                title="立即查询"
+                @click.stop="handleImmediateFilter"
+              >
+                查询
+              </button>
+            </template>
+          </el-input>
+          <el-date-picker
+            v-model="filters.dateRange"
+            type="daterange"
+            range-separator="至"
+            start-placeholder="开始日期"
+            end-placeholder="结束日期"
+            value-format="YYYY-MM-DD"
+            class="detail-daterange"
+            clearable
+            @change="handleDateRangeChange"
+          />
+        </div>
+
+        <div class="detail-meta-bar">
+          <div class="detail-meta-left">
+            <template v-if="canBatchOperate">
+              <el-checkbox
+                v-if="deletableVisibleIds.length > 0"
+                :model-value="isAllVisibleSelected"
+                :indeterminate="isVisibleIndeterminate"
+                @change="toggleSelectAllVisible"
+              >
+                全选当前 ({{ deletableVisibleIds.length }})
+              </el-checkbox>
+              <el-button
+                v-if="selectedIds.length > 0"
+                type="danger"
+                size="small"
+                :icon="Delete"
+                @click="handleBatchDelete"
+              >
+                批量移除 ({{ selectedIds.length }})
+              </el-button>
+            </template>
+            <el-tag
+              v-if="filters.heatmapDate"
+              closable
+              type="success"
+              effect="light"
+              @close="handleSelectHeatmapDate('')"
+            >
+              定位日期：{{ filters.heatmapDate }}
+            </el-tag>
+          </div>
+
+          <span class="filter-count-text num-font">
+            展示 {{ visibleDetails.length }} 笔 · 小计 {{ formatSignedMoney(visibleNetSum) }}
+          </span>
+        </div>
+        </div>
+      </section>
+
+      <!-- 手机照片 App 式按日分组明细时间线 -->
+      <section v-if="timelineGroups.length > 0" class="photos-timeline-wrap">
+        <div
+          v-for="group in timelineGroups"
+          :key="group.date"
+          class="timeline-day-section"
+        >
+          <div class="day-section-header">
+            <div class="day-header-left">
+              <span class="day-dot"></span>
+              <span class="day-title">{{ group.title }}</span>
+              <span class="day-count num-font">{{ group.count }} 笔</span>
+            </div>
+            <div class="day-header-right num-font">
+              <span v-if="group.grossDeposit > 0" class="day-plus">存入 +¥{{ formatMoneyNumber(group.grossDeposit) }}</span>
+              <span v-if="group.grossDeduction > 0" class="day-minus">扣减 -¥{{ formatMoneyNumber(group.grossDeduction) }}</span>
+              <span class="day-net" :class="group.netAmount >= 0 ? 'is-plus' : 'is-minus'">
+                净 {{ formatSignedMoney(group.netAmount) }}
+              </span>
+            </div>
+          </div>
+
+          <div class="day-cards-grid">
+            <article
+              v-for="item in group.items"
+              :key="item.id"
+              class="bill-trace-card"
+              :class="{ 'is-selected': selectedSet.has(item.id) }"
+              @click="openBillPreview(item)"
+            >
+              <div class="trace-card-top">
+                <div class="trace-top-left">
+                  <el-checkbox
+                    v-if="canDeleteDetail(item)"
+                    :model-value="selectedSet.has(item.id)"
+                    @click.stop
+                    @change="(val) => setDetailSelected(item.id, val)"
+                  />
+                  <span
+                    class="trace-amount num-font"
+                    :class="Number(item.money) < 0 ? 'is-minus' : 'is-plus'"
+                  >
+                    {{ formatSignedMoney(item.money) }}
+                  </span>
+                </div>
+
+                <span
+                  v-if="item.billId"
+                  class="plan-cat-pill"
+                  :class="getCategoryPillClass(item.billCategory)"
+                >
+                  {{ item.billCategory || '其他' }}
+                </span>
+                <el-tag v-else size="small" type="info" effect="plain">历史手工记录</el-tag>
+              </div>
+
+              <div class="trace-card-body">
+                <div class="trace-payee" :title="item.billPayee || ''">
+                  {{ item.billPayee || (item.billId ? `关联账单 #${item.billId}` : '历史手工存钱明细') }}
+                </div>
+                <div class="trace-desc" :title="item.billDetail || ''">
+                  {{ item.billDetail || (item.billId ? `${item.billType || '收支'}入账` : '早先手工记录（无关联原账单）') }}
+                </div>
+                <div class="trace-meta-row num-font">
+                  <span v-if="item.billPayment" class="meta-pill">{{ item.billPayment }}</span>
+                  <span v-if="item.billTime">{{ formatBillTime(item.billTime) }}</span>
+                  <span v-else>{{ item.date }}</span>
+                </div>
+              </div>
+
+              <div class="trace-card-footer">
+                <span class="trace-running-sum num-font">
+                  当时累计 <strong>¥{{ formatMoneyNumber(item.sum) }}</strong>
+                </span>
+                <div class="trace-card-ops" @click.stop>
+                  <el-button
+                    v-if="item.billId"
+                    link
+                    size="small"
+                    type="primary"
+                    :icon="Tickets"
+                    @click="openBillPreview(item)"
+                  >
+                    原账单
+                  </el-button>
+                  <el-button
+                    v-if="canDeleteDetail(item)"
+                    link
+                    size="small"
+                    type="danger"
+                    :icon="Delete"
+                    @click="delSingle(item)"
+                  >
+                    移除
+                  </el-button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 空数据引导（区分“确实零明细” vs “筛选无匹配”） -->
+      <el-card v-else class="empty-placeholder-card" shadow="never">
+        <div class="empty-card-inner">
+          <div class="empty-card-title">
+            {{ allDetails.length === 0 ? '暂无存钱明细记录' : '当前筛选条件下暂无匹配明细' }}
+          </div>
+          <div class="empty-card-sub">
+            <template v-if="allDetails.length === 0">
+              {{
+                isReadonlyPlan
+                  ? '该计划已结束或仅支持只读查看'
+                  : '点击下方按钮从本人真实账单选取资金入账；若尚无账单可先前往账单页面记账或导入'
+              }}
+            </template>
+            <template v-else>
+              可调整检索关键词或清空热力图日期定位后再试
+            </template>
+          </div>
+          <div class="empty-actions-row">
+            <el-button
+              v-if="allDetails.length === 0 && data.user.role === 'USER' && !isReadonlyPlan"
+              type="primary"
+              size="small"
+              :icon="Plus"
+              @click="openDepositModal"
+            >
+              从账单存一笔
+            </el-button>
+            <el-button
+              v-if="allDetails.length === 0 && data.user.role === 'USER'"
+              size="small"
+              plain
+              @click="router.push('/main/bill')"
+            >
+              前往账单页面
+            </el-button>
+            <el-button
+              v-if="allDetails.length > 0"
+              size="small"
+              type="primary"
+              plain
+              @click="resetFilters"
+            >
+              查看全部明细
+            </el-button>
+          </div>
+        </div>
+      </el-card>
+    </template>
+
+    <!-- 现代计划编辑弹窗 -->
+    <PlanFormDialog
+      v-model="editDialogVisible"
+      mode="edit"
+      :initial-plan="data.plan"
+      @saved="loadPlanAndDetails(false)"
+    />
+
+    <!-- 从真实账单批量选择入账弹窗 -->
+    <PlanDepositModal
+      v-model="depositDialogVisible"
+      :plan="data.plan"
+      :current-saved-amount="metrics.saved"
+      @deposited="handleDeposited"
+    />
+
+    <!-- 原账单摘要只读详情弹窗 -->
+    <el-dialog
+      v-model="billPreviewVisible"
+      :title="activePreviewDetail?.billId ? `关联账单摘要 #${activePreviewDetail.billId}` : '存钱明细摘要'"
+      width="min(calc(520px * var(--app-font-scale, 1)), 92vw)"
+      append-to-body
+      destroy-on-close
+    >
+      <div v-if="activePreviewDetail" class="bill-summary-sheet">
+        <div class="sheet-amount-banner">
+          <span class="sheet-type-tag">
+            {{ activePreviewDetail.billId ? `${activePreviewDetail.billType || '收入'}入账` : '历史手工记录' }}
+          </span>
+          <strong
+            class="sheet-amount-val num-font"
+            :class="Number(activePreviewDetail.money) < 0 ? 'is-minus' : 'is-plus'"
+          >
+            {{ formatSignedMoney(activePreviewDetail.money) }}
+          </strong>
+        </div>
+
+        <div class="sheet-grid">
+          <div class="sheet-row">
+            <span class="sheet-k">入账日期</span>
+            <span class="sheet-v num-font">{{ activePreviewDetail.date || '-' }}</span>
+          </div>
+          <div class="sheet-row">
+            <span class="sheet-k">当时累计</span>
+            <span class="sheet-v num-font">¥{{ formatMoneyNumber(activePreviewDetail.sum) }}</span>
+          </div>
+          <div class="sheet-row">
+            <span class="sheet-k">原交易分类</span>
+            <span class="sheet-v">
+              <span
+                v-if="activePreviewDetail.billCategory"
+                class="plan-cat-pill"
+                :class="getCategoryPillClass(activePreviewDetail.billCategory)"
+              >
+                {{ activePreviewDetail.billCategory }}
+              </span>
+              <span v-else>-</span>
+            </span>
+          </div>
+          <div class="sheet-row">
+            <span class="sheet-k">收款方 / 商户</span>
+            <span class="sheet-v">{{ activePreviewDetail.billPayee || '-' }}</span>
+          </div>
+          <div class="sheet-row">
+            <span class="sheet-k">商品 / 交易说明</span>
+            <span class="sheet-v">{{ activePreviewDetail.billDetail || '-' }}</span>
+          </div>
+          <div class="sheet-row">
+            <span class="sheet-k">收付款方式</span>
+            <span class="sheet-v">{{ activePreviewDetail.billPayment || '-' }}</span>
+          </div>
+          <div class="sheet-row">
+            <span class="sheet-k">原账单时间</span>
+            <span class="sheet-v num-font">{{ formatBillTime(activePreviewDetail.billTime) || '-' }}</span>
+          </div>
+        </div>
+      </div>
+
       <template #footer>
-        <div class="dialog-footer">
-          <el-button @click="data.detailFromVisible = false">取消</el-button>
-          <el-button type="primary" @click="savePlanDetail">
-            保存
+        <div class="sheet-footer">
+          <el-button @click="billPreviewVisible = false">关闭</el-button>
+          <el-button v-if="activePreviewDetail?.billId" type="primary" plain @click="goBillManager">
+            前往收支账单页
           </el-button>
         </div>
       </template>
@@ -107,670 +425,993 @@
 </template>
 
 <script setup>
-import {reactive, ref, computed} from "vue";
-const formRef = ref()
-import request from "@/utils/request.js";
-import {ElMessage, ElMessageBox} from "element-plus";
-import { useRoute } from 'vue-router'
-import {Delete} from "@element-plus/icons-vue";
-import BossProgressBar from "@/components/BossProgressBar.vue";
-import { getStoredLoginUser } from "@/utils/auth.js";
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  ArrowLeft,
+  Calendar,
+  Delete,
+  Edit,
+  Plus,
+  Search,
+  Tickets,
+} from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import dayjs from 'dayjs'
+import request from '@/utils/request.js'
+import { getStoredLoginUser } from '@/utils/auth.js'
+import { createDebouncedTask, getCategoryPillClass } from '@/utils/billFilter.js'
+import {
+  computePlanMetrics,
+  formatMoneyNumber,
+  formatSignedMoney,
+  groupDetailsByDate,
+} from '@/utils/planMedia.js'
+import { getPlanCoverFallbackSrc, resolvePlanCoverSrc } from '@/utils/planMediaAssets.js'
+import BossProgressBar from '@/components/BossProgressBar.vue'
+import PlanFormDialog from '@/components/plan/PlanFormDialog.vue'
+import PlanDepositModal from '@/components/plan/PlanDepositModal.vue'
+import PlanSavingsHeatmap from '@/components/plan/PlanSavingsHeatmap.vue'
+import '@/assets/category-pills.css'
 
 const route = useRoute()
+const router = useRouter()
+const fallbackCoverSrc = getPlanCoverFallbackSrc()
+
+const pageLoading = ref(false)
+const editDialogVisible = ref(false)
+const depositDialogVisible = ref(false)
+const billPreviewVisible = ref(false)
+const activePreviewDetail = ref(null)
+
 const data = reactive({
   user: getStoredLoginUser(),
   plan: {},
-  planId: route.query.planId,
-  detailForm: {},
-  tableData: [],
-  detailFromVisible: false,
-  rules: {
-    money: [
-      { required: true, message: '请输入金额', trigger: 'blur'},
-      { pattern: /^\d+$/, message: '请输入正整数', trigger: 'blur'},
-    ],
-  }
+  planId: route.query.planId ? Number(route.query.planId) : null,
 })
 
-// 实时根据当前明细列表汇总累计存入金额，计算超过 100% 的真实百分比
-const totalSaved = computed(() => {
-  if (!Array.isArray(data.tableData) || data.tableData.length === 0) return 0
-  return data.tableData.reduce((acc, item) => acc + (Number(item.money) || 0), 0)
+const allDetails = ref([])
+const filteredDetails = ref(null) // null 表示直接复用 allDetails，避免重复请求；有筛选条件时存储筛选结果
+const filters = reactive({
+  keyword: '',
+  dateRange: [],
+  heatmapDate: '',
 })
 
-const realPercent = computed(() => {
-  const target = Number(data.plan?.money) || 0
-  if (target > 0) {
-    return Math.max(0, Math.round((totalSaved.value * 100) / target))
-  }
-  return Math.max(0, Number(data.plan?.percent) || 0)
-})
-
+const selectedSet = reactive(new Set())
 const animFromPct = ref(0)
 const animTrigger = ref(0)
 
-const load = (shouldAnimate = false, prevPct = 0) => {
-  Promise.all([
-    request.get('/plans/' + data.planId),
-    request.get('/plan-details/all', { params: { planId: data.planId } })
-  ]).then(([planRes, detailRes]) => {
-    data.plan = planRes.data || {}
-    const list = detailRes.data || []
-    let running = 0
-    for (let i = list.length - 1; i >= 0; i--) {
-      running += Number(list[i].money) || 0
-      list[i].sum = running.toFixed(2).replace(/\.00$/, '')
-    }
-    data.tableData = list
-    if (shouldAnimate) {
-      animFromPct.value = prevPct
-      animTrigger.value++
-    } else {
-      animFromPct.value = realPercent.value
-    }
-  })
-}
-load()
-
-const isExpired = computed(() => {
-  const p = data.plan
-  if (!p) return false
-  if (p.status === '已结束') return true
-  if (!p.end) return false
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const endDate = new Date(String(p.end).replace(/-/g, '/'))
-  endDate.setHours(0, 0, 0, 0)
-  return endDate.getTime() < today.getTime()
+const visibleDetails = computed(() => {
+  const base = filteredDetails.value !== null ? filteredDetails.value : allDetails.value
+  if (filters.heatmapDate) {
+    return base.filter((d) => String(d.date || '').slice(0, 10) === filters.heatmapDate)
+  }
+  return base
 })
 
-const addPlanDetail = (planId) => {
-  if (isExpired.value) {
-    ElMessage.warning('该存钱计划已结束过期，已停止存钱功能')
-    return
-  }
-  data.detailFromVisible = true;
-  data.detailForm = { planId }
+const metrics = computed(() => computePlanMetrics(data.plan, allDetails.value))
+
+const isReadonlyPlan = computed(
+  () => metrics.value.isExpired || Number(data.plan?.isHidden || 0) === 1
+)
+
+const depositDisabledHint = computed(() => {
+  if (Number(data.plan?.isHidden || 0) === 1) return '该计划正在小黑屋整改中，暂不可变更明细'
+  if (metrics.value.isExpired) return '该存钱计划已结束过期，已停止存钱功能'
+  return '从真实账单选取资金入账'
+})
+
+const periodBadgeText = computed(() => {
+  if (metrics.value.isExpired) return '已结束'
+  const days = metrics.value.remainingDays
+  if (days === null) return ''
+  if (days === 0) return '今日截止'
+  if (days > 0) return `剩余 ${days} 天`
+  return ''
+})
+
+const timelineGroups = computed(() => groupDetailsByDate(visibleDetails.value))
+
+const visibleNetSum = computed(() =>
+  visibleDetails.value.reduce((acc, d) => acc + (Number(d.money) || 0), 0)
+)
+
+const canDeleteDetail = (item) => {
+  if (!item || data.user.role !== 'USER' || isReadonlyPlan.value) return false
+  return (
+    Number(data.plan?.userId) === Number(data.user.id) ||
+    Number(item.contributorUserId) === Number(data.user.id)
+  )
 }
 
-const savePlanDetail = () => {
-  if (isExpired.value) {
-    ElMessage.warning('该存钱计划已结束过期，已停止存钱功能')
+const canBatchOperate = computed(() => data.user.role === 'USER' && !isReadonlyPlan.value)
+
+const deletableVisibleIds = computed(() =>
+  visibleDetails.value.filter(canDeleteDetail).map((item) => item.id)
+)
+
+const selectedIds = computed(() => Array.from(selectedSet))
+
+const isAllVisibleSelected = computed(
+  () =>
+    deletableVisibleIds.value.length > 0 &&
+    deletableVisibleIds.value.every((id) => selectedSet.has(id))
+)
+
+const isVisibleIndeterminate = computed(() => {
+  const count = deletableVisibleIds.value.filter((id) => selectedSet.has(id)).length
+  return count > 0 && count < deletableVisibleIds.value.length
+})
+
+const formatBillTime = (t) => (t ? dayjs(t).format('YYYY-MM-DD HH:mm:ss') : '')
+
+const resolveActivePlanId = async () => {
+  const qid = route.query.planId ? Number(route.query.planId) : null
+  if (qid && Number.isFinite(qid)) {
+    data.planId = qid
+    return qid
+  }
+  const res = await request.get('/plans', { params: { pageNum: 1, pageSize: 1 } })
+  const first = res.data?.list?.[0]
+  if (first?.id) {
+    data.planId = first.id
+    router.replace({ path: '/main/planDetail', query: { planId: first.id } }).catch(() => {})
+    return first.id
+  }
+  data.planId = null
+  return null
+}
+
+const loadFilteredOnly = async () => {
+  if (!data.planId) return
+  const kw = filters.keyword.trim()
+  const hasRange = Array.isArray(filters.dateRange) && filters.dateRange.length === 2
+  if (!kw && !hasRange) {
+    filteredDetails.value = null
     return
   }
-  const executeSave = () => {
-    const prevPct = realPercent.value
-    request.post('/plan-details', data.detailForm).then(res => {
-      if (res.code === 200) {
-        ElMessage.success('存入成功，正在充能进度条...')
-        load(true, prevPct)
-        data.detailFromVisible = false
-      } else {
-        ElMessage.error(res.msg)
-      }
-    })
+  const res = await request.get('/plan-details/all', {
+    params: {
+      planId: data.planId,
+      keyword: kw || undefined,
+      start: hasRange ? filters.dateRange[0] : undefined,
+      end: hasRange ? filters.dateRange[1] : undefined,
+    },
+  })
+  filteredDetails.value = res.code === 200 && Array.isArray(res.data) ? res.data : []
+}
+
+const loadPlanAndDetails = async (shouldAnimate = false, prevPct = 0) => {
+  pageLoading.value = true
+  try {
+    const pid = await resolveActivePlanId()
+    if (!pid) {
+      data.plan = {}
+      allDetails.value = []
+      return
+    }
+    const [planRes, detailRes] = await Promise.all([
+      request.get('/plans/' + pid),
+      request.get('/plan-details/all', { params: { planId: pid } }),
+    ])
+    if (planRes.code !== 200) {
+      ElMessage.error(planRes.msg || '加载存钱计划失败')
+    }
+    if (detailRes.code !== 200) {
+      ElMessage.error(detailRes.msg || '加载存钱明细失败')
+    }
+    data.plan = planRes.data || {}
+    allDetails.value = detailRes.code === 200 && Array.isArray(detailRes.data) ? detailRes.data : []
+    selectedSet.clear()
+    await loadFilteredOnly()
+    if (shouldAnimate) {
+      animFromPct.value = prevPct
+      animTrigger.value += 1
+    } else {
+      animFromPct.value = metrics.value.percent
+    }
+  } finally {
+    pageLoading.value = false
   }
-  if (typeof formRef.value?.validate === 'function') {
-    formRef.value.validate((valid) => {
-      if (valid) executeSave()
-    })
+}
+
+watch(
+  () => route.query.planId,
+  () => {
+    filters.keyword = ''
+    filters.dateRange = []
+    filters.heatmapDate = ''
+    filteredDetails.value = null
+    loadPlanAndDetails(false)
+  },
+  { immediate: true }
+)
+
+const applyFilter = () => {
+  selectedSet.clear()
+  loadFilteredOnly()
+}
+
+const autoFilterSearch = createDebouncedTask(() => {
+  applyFilter()
+}, 1000)
+
+const scheduleAutoSearch = () => {
+  autoFilterSearch.trigger()
+}
+
+const handleImmediateFilter = () => {
+  autoFilterSearch.cancel()
+  applyFilter()
+}
+
+const handleDateRangeChange = () => {
+  filters.heatmapDate = ''
+  if (!Array.isArray(filters.dateRange) || filters.dateRange.length === 0) {
+    handleImmediateFilter()
+    return
+  }
+  scheduleAutoSearch()
+}
+
+const handleSelectHeatmapDate = (dateStr) => {
+  autoFilterSearch.cancel()
+  filters.heatmapDate = dateStr || ''
+  if (filters.heatmapDate) {
+    filters.dateRange = []
+    filteredDetails.value = null
+  }
+  selectedSet.clear()
+}
+
+const resetFilters = () => {
+  autoFilterSearch.cancel()
+  filters.keyword = ''
+  filters.dateRange = []
+  filters.heatmapDate = ''
+  filteredDetails.value = null
+  selectedSet.clear()
+}
+
+onBeforeUnmount(() => {
+  autoFilterSearch.cancel()
+})
+
+const setDetailSelected = (id, checked) => {
+  if (checked) {
+    selectedSet.add(id)
   } else {
-    executeSave()
+    selectedSet.delete(id)
   }
 }
 
-const del = (id) => {
-  if (isExpired.value) {
-    ElMessage.warning('该存钱计划已结束过期，不可删除历史明细')
+const toggleSelectAllVisible = (checked) => {
+  if (checked) {
+    for (const id of deletableVisibleIds.value) {
+      selectedSet.add(id)
+    }
+  } else {
+    selectedSet.clear()
+  }
+}
+
+const openDepositModal = () => {
+  if (isReadonlyPlan.value) {
+    ElMessage.warning(depositDisabledHint.value)
     return
   }
-  ElMessageBox.confirm('确定删除这笔存钱记录吗？5 分钟内可在「陶片放逐」撤回。','删除确认',{
-    confirmButtonText: '确认',
-    cancelButtonText: '取消',
-    type: 'warning',
-  }).then(() => {
-    request.delete('/plan-details/' + id).then(res=>{
-      if (res.code === 200) {
-        ElMessage.success('操作成功')
-        load()
-      } else {
-        ElMessage.error(res.msg)
-      }
-    })
-  }).catch()
+  depositDialogVisible.value = true
 }
 
-const statusTagType = {
-  '未开始': 'warning',
-  '进行中': 'primary',
-  '已结束': 'danger',
-  '已完成': 'success',
+const handleDeposited = () => {
+  const prevPct = metrics.value.percent
+  loadPlanAndDetails(true, prevPct)
+}
+
+const delSingle = (item) => {
+  if (!canDeleteDetail(item)) return
+  ElMessageBox.confirm(
+    '移除后该记录关联的原账单将重新释放为可选状态，5 分钟内可在「陶片放逐」撤回。确认移除吗？',
+    '移除存钱明细确认',
+    { confirmButtonText: '确认移除', cancelButtonText: '取消', type: 'warning' }
+  )
+    .then(async () => {
+      const prevPct = metrics.value.percent
+      const res = await request.delete('/plan-details/' + item.id)
+      if (res.code === 200) {
+        ElMessage.success('已移除明细并重算累计金额')
+        loadPlanAndDetails(true, prevPct)
+      } else {
+        ElMessage.error(res.msg || '操作失败')
+      }
+    })
+    .catch(() => {})
+}
+
+const handleBatchDelete = () => {
+  if (selectedIds.value.length === 0) return
+  ElMessageBox.confirm(
+    `确认移除选中的 ${selectedIds.value.length} 笔明细吗？移除后原账单将释放，5 分钟内可在「陶片放逐」撤回。`,
+    '批量移除明细确认',
+    { confirmButtonText: '确认移除', cancelButtonText: '取消', type: 'warning' }
+  )
+    .then(async () => {
+      const prevPct = metrics.value.percent
+      const res = await request.delete('/plan-details/batch', { data: selectedIds.value })
+      if (res.code === 200) {
+        ElMessage.success(`已批量移除 ${selectedIds.value.length} 笔明细`)
+        loadPlanAndDetails(true, prevPct)
+      } else {
+        ElMessage.error(res.msg || '批量移除失败')
+      }
+    })
+    .catch(() => {})
+}
+
+const openBillPreview = (item) => {
+  activePreviewDetail.value = item
+  billPreviewVisible.value = true
+}
+
+const goBackToPlans = () => {
+  router.push('/main/plan')
+}
+
+const goBillManager = () => {
+  billPreviewVisible.value = false
+  router.push('/main/bill')
+}
+
+const statusTagType = (status) => {
+  switch (status) {
+    case '未开始':
+      return 'warning'
+    case '进行中':
+      return 'primary'
+    case '已完成':
+      return 'success'
+    case '已结束':
+      return 'danger'
+    default:
+      return 'info'
+  }
 }
 </script>
 
 <style scoped>
-.plan-card {
-  background-color: var(--table-row-bg, #f6f9fe);
+.plan-detail-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.plan-hero-card {
+  container-type: inline-size;
+  container-name: planHero;
+  border-radius: 16px;
   border: 1px solid var(--table-border-color, #d3e1f4);
-  padding: 20px 22px;
-  border-radius: 12px;
-  margin-bottom: 20px;
-  transition: background-color 0.25s ease, border-color 0.25s ease;
+  background: var(--table-row-bg, #ffffff);
+  padding: 18px 22px;
+  box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.08);
 }
 
-html.dark .plan-card {
-  background-color: var(--table-row-bg, #0c1322);
+html.dark .plan-hero-card {
+  background: var(--table-row-bg, #0c1322);
   border-color: var(--table-border-color, #1e2c46);
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.55);
 }
 
-.plan-header {
+.hero-top-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 10px 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.16));
+  margin-bottom: 16px;
 }
 
-.status-tag {
-  min-width: 60px;
-  text-align: center;
-}
-
-.plan-title {
-  font-size: 19px;
-  font-weight: 700;
-  color: var(--el-text-color-primary);
-  display: flex;
+.hero-nav-left {
+  display: inline-flex;
   align-items: center;
-  flex: 1;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
 }
 
-.plan-money {
-  color: var(--el-color-primary);
-  font-size: 15px;
-  font-weight: 600;
-  padding: 2px 10px;
-  border-radius: 6px;
-  background-color: var(--table-head-bg, #e4eefb);
-}
-
-.plan-button {
+.hero-actions-right {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   margin-left: auto;
 }
 
-.plan-end {
+.hero-period {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
   color: var(--el-text-color-secondary);
-  font-size: 13px;
   white-space: nowrap;
 }
 
-/* 四层 Boss 充能血条及双模态（即时推进电弧 + 持续均匀环绕粒子）特效系统 */
-.boss-progress-row {
+@container planHero (max-width: 600px) {
+  .hero-top-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero-actions-right {
+    margin-left: 0;
+    justify-content: flex-end;
+  }
+}
+
+.hero-title-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 6px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
 }
 
-.boss-bar-track {
-  position: relative;
-  flex: 1;
-  height: 12px;
-  border-radius: 999px;
-  background-color: var(--table-head-bg, #e4eefb);
-  overflow: visible;
-}
-
-html.dark .boss-bar-track {
-  background-color: rgba(255, 255, 255, 0.1);
-}
-
-.boss-bar-layer {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  border-radius: 999px;
-  overflow: visible;
-}
-
-/* 第 1 层：系统主题色 */
-.layer-theme {
-  background: linear-gradient(90deg, var(--el-color-primary-dark-2, var(--el-color-primary)) 0%, var(--el-color-primary) 70%, var(--el-color-primary-light-3, var(--el-color-primary)) 100%);
-  box-shadow: 0 0 10px rgba(var(--theme-rgb, 22, 119, 255), 0.45);
-  z-index: 1;
-}
-
-/* 第 2 层：星云紫 */
-.layer-purple {
-  background: linear-gradient(90deg, #7e22ce 0%, #a855f7 65%, #d8b4fe 100%);
-  box-shadow: 0 0 14px rgba(168, 85, 247, 0.65);
-  z-index: 2;
-}
-
-/* 第 3 层：烈焰红 */
-.layer-red {
-  background: linear-gradient(90deg, #b91c1c 0%, #ef4444 65%, #fca5a5 100%);
-  box-shadow: 0 0 16px rgba(239, 68, 68, 0.78);
-  z-index: 3;
-}
-
-/* 第 4 层：流光金（强电雷霆） */
-.layer-gold {
-  background: linear-gradient(90deg, #d97706 0%, #f59e0b 45%, #fde047 85%, #ffffff 100%);
-  box-shadow: 0 0 20px rgba(250, 204, 21, 0.9), 0 0 8px rgba(255, 255, 255, 0.8);
-  z-index: 4;
-}
-
-/* ==================== 模态 A：已充能区域持续均匀分布的环绕粒子与雷电动画 ==================== */
-.ambient-field {
-  position: absolute;
-  inset: -4px 0;
-  pointer-events: none;
-  overflow: visible;
-}
-
-.ambient-node {
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-/* 紫色层已充能区：均匀分布的紫色点状微粒向上下发散 + 细微电弧环绕 */
-.purple-field .ambient-node {
-  width: 4.5px;
-  height: 4.5px;
-  border-radius: 50%;
-  background: #e9d5ff;
-  box-shadow: 0 0 6px #a855f7, 0 0 10px #c084fc;
-  animation: ambientPurpleFloat 2.1s ease-in-out infinite;
-}
-.purple-field .ambient-node:nth-child(even) {
-  animation-name: ambientPurpleFloatAlt;
-}
-.purple-field .ambient-node::after {
-  content: '';
-  position: absolute;
-  left: -3px;
-  top: -2px;
-  width: 10px;
-  height: 8px;
-  border-top: 1.3px solid rgba(216, 180, 254, 0.85);
-  border-radius: 50%;
-  animation: miniArcFlicker 0.9s steps(2, start) infinite;
-}
-
-/* 红色层已充能区：均匀分布的赤红能量粒子发散 + 跃动小电弧围绕 */
-.red-field .ambient-node {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #fecaca;
-  box-shadow: 0 0 8px #ef4444, 0 0 14px #f87171;
-  animation: ambientRedFloat 1.6s ease-in-out infinite;
-}
-.red-field .ambient-node:nth-child(even) {
-  animation-name: ambientRedFloatAlt;
-}
-.red-field .ambient-node::before,
-.red-field .ambient-node::after {
-  content: '';
-  position: absolute;
-  left: -5px;
-  top: -4px;
-  width: 14px;
-  height: 12px;
-  border-top: 1.5px solid #fca5a5;
-  border-bottom: 1.5px solid #ef4444;
-  border-radius: 45%;
-  filter: drop-shadow(0 0 4px #ef4444);
-  animation: redArcOrbit 0.65s linear infinite;
-}
-
-/* 金色层已充能区：模拟强电雷电色电弧沿着已充能进度条全身环绕游走 */
-.gold-field {
-  inset: -7px 0;
-}
-.gold-lightning-svg {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.bolt-line {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.bolt-1 {
-  stroke: #fef08a;
-  stroke-width: 1.8;
-  filter: drop-shadow(0 0 5px #f59e0b) drop-shadow(0 0 10px #fde047);
-  stroke-dasharray: 20 10;
-  animation: thunderBoltCrawl 0.55s linear infinite;
-}
-.bolt-2 {
-  stroke: #ffffff;
-  stroke-width: 1.3;
-  filter: drop-shadow(0 0 6px #fbbf24);
-  stroke-dasharray: 14 16;
-  animation: thunderBoltCrawlReverse 0.42s linear infinite;
-}
-.gold-field .ambient-node {
-  width: 5.5px;
-  height: 5.5px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0 8px #fde047, 0 0 16px #f59e0b;
-  animation: goldSparkPulse 0.8s ease-in-out infinite alternate;
-}
-
-/* ==================== 模态 B：存一笔后的即时推进电火花（跟随充能前端移动） ==================== */
-.spark-emitter {
-  position: absolute;
-  top: 50%;
-  width: 26px;
-  height: 26px;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  z-index: 12;
-}
-
-.spark-core {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 8px;
-  height: 8px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: #ffffff;
-}
-
-.spark-burst {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  border-radius: 50%;
-}
-
-.tip-arc-svg {
-  position: absolute;
-  left: -11px;
-  top: -11px;
-  width: 48px;
-  height: 48px;
-  overflow: visible;
-}
-
-.tip-arc-path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  animation: tipArcJitter 0.14s steps(2, start) infinite;
-}
-.tip-arc-path.a-2 { animation-delay: 0.04s; }
-.tip-arc-path.a-3 { animation-delay: 0.08s; }
-.tip-arc-path.a-4 { animation-delay: 0.11s; }
-
-/* 第 1 层推进特效：主题色点状粒子喷射 */
-.spark-stage-1 .spark-core {
-  box-shadow: 0 0 10px var(--el-color-primary), 0 0 18px var(--el-color-primary);
-}
-.spark-stage-1 .spark-burst {
-  width: 4px;
-  height: 4px;
-  background: var(--el-color-primary);
-  box-shadow: 0 0 6px var(--el-color-primary);
-}
-
-/* 第 2 层推进特效：紫色小电弧 + 紫光粒子 */
-.spark-stage-2 .spark-core {
-  box-shadow: 0 0 12px #d8b4fe, 0 0 22px #a855f7;
-}
-.spark-stage-2 .spark-burst {
-  width: 4.5px;
-  height: 4.5px;
-  background: #e9d5ff;
-  box-shadow: 0 0 8px #a855f7;
-}
-.spark-stage-2 .tip-arc-path {
-  stroke: #e9d5ff;
-  stroke-width: 1.6;
-  filter: drop-shadow(0 0 4px #a855f7);
-  transform: scale(0.7);
-}
-
-/* 第 3 层推进特效：红色中电弧 + 烈焰火花 */
-.spark-stage-3 .spark-core {
-  box-shadow: 0 0 14px #fca5a5, 0 0 26px #ef4444;
-}
-.spark-stage-3 .spark-burst {
-  width: 5px;
-  height: 5px;
-  background: #fecaca;
-  box-shadow: 0 0 10px #ef4444;
-}
-.spark-stage-3 .tip-arc-path {
-  stroke: #fecaca;
-  stroke-width: 2.1;
-  filter: drop-shadow(0 0 6px #ef4444);
-  transform: scale(0.92);
-}
-
-/* 第 4 层推进特效：金色强雷电大电弧 */
-.spark-stage-4 .spark-core {
-  width: 10px;
-  height: 10px;
-  box-shadow: 0 0 16px #ffffff, 0 0 28px #fde047, 0 0 40px #f59e0b;
-}
-.spark-stage-4 .spark-burst {
-  width: 6px;
-  height: 6px;
-  background: #fef08a;
-  box-shadow: 0 0 12px #f59e0b;
-}
-.spark-stage-4 .tip-arc-path {
-  stroke: #fef08a;
-  stroke-width: 2.6;
-  filter: drop-shadow(0 0 8px #f59e0b) drop-shadow(0 0 14px #fde047);
-  transform: scale(1.18);
-}
-
-.b-1 { animation: burstFly1 0.42s ease-out infinite; }
-.b-2 { animation: burstFly2 0.46s ease-out infinite 0.08s; }
-.b-3 { animation: burstFly3 0.38s ease-out infinite 0.15s; }
-.b-4 { animation: burstFly4 0.44s ease-out infinite 0.22s; }
-
-@keyframes burstFly1 {
-  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-  100% { transform: translate(-16px, -11px) scale(0.1); opacity: 0; }
-}
-@keyframes burstFly2 {
-  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-  100% { transform: translate(-14px, 11px) scale(0.1); opacity: 0; }
-}
-@keyframes burstFly3 {
-  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-  100% { transform: translate(10px, -12px) scale(0.1); opacity: 0; }
-}
-@keyframes burstFly4 {
-  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-  100% { transform: translate(11px, 12px) scale(0.1); opacity: 0; }
-}
-
-@keyframes tipArcJitter {
-  0% { transform: rotate(0deg) scale(0.95); opacity: 0.95; }
-  50% { transform: rotate(18deg) scale(1.08); opacity: 1; }
-  100% { transform: rotate(-16deg) scale(0.9); opacity: 0.8; }
-}
-
-@keyframes ambientPurpleFloat {
-  0%, 100% { transform: translate(-50%, -50%) translateY(-5px) scale(0.85); opacity: 0.45; }
-  50% { transform: translate(-50%, -50%) translateY(5px) scale(1.15); opacity: 1; }
-}
-@keyframes ambientPurpleFloatAlt {
-  0%, 100% { transform: translate(-50%, -50%) translateY(5px) scale(0.85); opacity: 0.45; }
-  50% { transform: translate(-50%, -50%) translateY(-5px) scale(1.15); opacity: 1; }
-}
-@keyframes miniArcFlicker {
-  0%, 100% { transform: rotate(-18deg) scaleX(0.85); opacity: 0.35; }
-  50% { transform: rotate(22deg) scaleX(1.15); opacity: 0.95; }
-}
-
-@keyframes ambientRedFloat {
-  0%, 100% { transform: translate(-50%, -50%) translateY(-6px) scale(0.9); opacity: 0.55; }
-  50% { transform: translate(-50%, -50%) translateY(6px) scale(1.25); opacity: 1; }
-}
-@keyframes ambientRedFloatAlt {
-  0%, 100% { transform: translate(-50%, -50%) translateY(6px) scale(0.9); opacity: 0.55; }
-  50% { transform: translate(-50%, -50%) translateY(-6px) scale(1.25); opacity: 1; }
-}
-@keyframes redArcOrbit {
-  0% { transform: rotate(0deg) scale(0.92); }
-  50% { transform: rotate(180deg) scale(1.12); }
-  100% { transform: rotate(360deg) scale(0.92); }
-}
-
-@keyframes thunderBoltCrawl {
-  0% { stroke-dashoffset: 0; opacity: 0.95; }
-  50% { opacity: 0.65; }
-  100% { stroke-dashoffset: -56; opacity: 1; }
-}
-@keyframes thunderBoltCrawlReverse {
-  0% { stroke-dashoffset: 0; opacity: 0.85; }
-  100% { stroke-dashoffset: 56; opacity: 1; }
-}
-@keyframes goldSparkPulse {
-  0% { transform: translate(-50%, -50%) scale(0.75); opacity: 0.55; }
-  100% { transform: translate(-50%, -50%) scale(1.3); opacity: 1; }
-}
-
-.boss-bar-label {
-  font-size: 14px;
-  font-weight: 700;
-  min-width: 62px;
-  text-align: right;
+.period-countdown-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: calc(12px * var(--app-font-scale, 1));
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+  background: var(--table-head-bg, #eef4ff);
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.2));
+  white-space: nowrap;
 }
 
-.stage-tag {
-  font-size: 10px;
-  padding: 1px 4px;
-  border-radius: 4px;
-  color: #fff;
-  line-height: 1.2;
+html.dark .period-countdown-pill {
+  background: rgba(15, 23, 42, 0.68);
 }
 
-.label-stage-1 { color: var(--el-color-primary); }
-.label-stage-2 { color: #a855f7; }
-.label-stage-2 .stage-tag { background: #9333ea; }
-.label-stage-3 { color: #ef4444; }
-.label-stage-3 .stage-tag { background: #dc2626; }
-.label-stage-4 { color: #f59e0b; text-shadow: 0 0 6px rgba(245, 158, 11, 0.4); }
-.label-stage-4 .stage-tag { background: linear-gradient(90deg, #d97706, #f59e0b); }
-
-.record-list {
-  margin-top: 10px;
+.hero-main-grid {
+  display: grid;
+  grid-template-columns: clamp(176px, 22%, 220px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
 }
 
-.record-card {
-  background-color: var(--table-row-alt-bg, #eef4fc);
+@container planHero (max-width: 680px) {
+  .hero-main-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.hero-cover-box {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  overflow: hidden;
   border: 1px solid var(--table-border-color, #d3e1f4);
-  padding: 14px 16px;
-  border-radius: 10px;
-  margin-bottom: 16px;
+  background: #0b1120;
+}
+
+.hero-cover-img,
+.hero-cover-fallback {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.hero-info-col {
+  container-type: inline-size;
+  container-name: heroInfo;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  min-width: 0;
 }
 
-.record-card:hover {
-  background-color: var(--table-hover-bg, #dbe8fa);
+.hero-plan-name {
+  margin: 0;
+  font-size: calc(22px * var(--app-font-scale, 1));
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+  line-height: 1.3;
+  word-break: break-word;
 }
 
-html.dark .record-card {
-  background-color: var(--table-row-alt-bg, #101829);
+.hero-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@container heroInfo (max-width: 600px) {
+  .hero-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container heroInfo (max-width: 300px) {
+  .hero-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kpi-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--table-head-bg, #f1f5f9);
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.16));
+  min-width: 0;
+}
+
+html.dark .kpi-tile {
+  background: rgba(15, 23, 42, 0.68);
+}
+
+.kpi-label {
+  font-size: calc(11.5px * var(--app-font-scale, 1));
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+}
+
+.kpi-value {
+  font-size: clamp(13px, calc(15px * var(--app-font-scale, 1)), 19px);
+  color: var(--el-text-color-primary);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.kpi-value.is-primary {
+  color: var(--el-color-primary);
+}
+
+.kpi-value.is-success {
+  color: #10b981;
+}
+
+.kpi-value.is-amber {
+  color: #f59e0b;
+}
+
+.hero-progress-wrap {
+  padding-top: 2px;
+}
+
+.detail-toolbar-card {
+  container-type: inline-size;
+  container-name: detailToolbar;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--table-border-color, #d3e1f4);
+  background: var(--table-row-bg, #ffffff);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+html.dark .detail-toolbar-card {
+  background: var(--table-row-bg, #0c1322);
   border-color: var(--table-border-color, #1e2c46);
 }
 
-html.dark .record-card:hover {
-  background-color: var(--table-hover-bg, #18243c);
+/* @container 不能匹配容器自身，由内层 wrapper 承担宽屏单行 / 窄屏两行切换 */
+.detail-toolbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  width: 100%;
+  min-width: 0;
 }
 
-.record-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px 10px;
+.detail-filter-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.detail-search-input {
+  width: 100%;
+  min-width: 0;
+}
+
+:deep(.detail-search-input .el-input__wrapper) {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.detail-daterange,
+:deep(.detail-daterange.el-date-editor.el-date-editor--daterange) {
+  min-width: 0;
+  width: 100% !important;
+  max-width: 100%;
+  box-sizing: border-box;
+  --el-date-editor-daterange-width: 100%;
+}
+
+:deep(.detail-daterange .el-range-input) {
+  min-width: 0;
+  width: 0;
+  flex: 1 1 0;
+}
+
+:deep(.detail-daterange .el-range-separator) {
+  flex: 0 0 auto;
+  padding: 0 4px;
+}
+
+.inline-search-btn {
+  order: 2;
+  height: calc(24px * var(--app-font-scale, 1));
+  padding: 0 calc(9px * var(--app-font-scale, 1));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--theme-grad-start, #3b82f6) 0%, var(--theme-grad-end, #1d4ed8) 100%);
+  color: #ffffff;
+  font-size: calc(12px * var(--app-font-scale, 1));
   font-weight: 600;
+  cursor: pointer;
+  line-height: 1;
+  transition: filter 0.16s ease, transform 0.12s ease;
+}
+
+.inline-search-btn:hover {
+  filter: brightness(1.08);
+}
+
+.inline-search-btn:active {
+  transform: scale(0.97);
+}
+
+.detail-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.detail-meta-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.filter-count-text {
+  margin-left: auto;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+}
+
+@container detailToolbar (max-width: 900px) {
+  .detail-toolbar-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .detail-filter-inputs {
+    flex: none;
+    width: 100%;
+  }
+
+  .detail-meta-bar {
+    width: 100%;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border-subtle, rgba(148, 163, 184, 0.2));
+  }
+}
+
+/* 手机照片 App 式按日分组时间线 */
+.photos-timeline-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.timeline-day-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.day-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--table-head-bg, #eef4ff);
+  border: 1px solid var(--table-border-color, #d3e1f4);
+}
+
+html.dark .day-section-header {
+  background: rgba(15, 23, 42, 0.78);
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+.day-header-left,
+.day-header-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.day-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.55);
+}
+
+.day-title {
+  font-size: calc(14px * var(--app-font-scale, 1));
+  font-weight: 700;
   color: var(--el-text-color-primary);
 }
 
-.record-money {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: calc(14px * var(--app-font-scale, 1));
-}
-
-.record-sum {
-  font-size: calc(12.5px * var(--app-font-scale, 1));
+.day-count {
+  font-size: calc(12px * var(--app-font-scale, 1));
   color: var(--el-text-color-secondary);
-  white-space: nowrap;
 }
 
-.record-sum-amount {
-  color: var(--el-color-primary);
-  font-size: calc(16px * var(--app-font-scale, 1));
+.day-header-right {
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+}
+
+.day-plus {
+  color: #10b981;
+}
+
+.day-minus {
+  color: #f59e0b;
+}
+
+.day-net {
   font-weight: 700;
-  margin-left: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
 }
 
-.record-footer {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  font-size: calc(12.5px * var(--app-font-scale, 1));
-  color: var(--el-text-color-secondary);
-  align-items: center;
+.day-net.is-minus {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
 }
 
-.record-empty-card {
-  background-color: var(--table-row-alt-bg, #eef4fc);
-  border: 1px dashed var(--table-border-color, #d3e1f4);
-  border-radius: 12px;
-  padding: 40px 16px;
+html.dark .day-net {
+  color: #34d399;
+}
+
+html.dark .day-net.is-minus {
+  color: #fbbf24;
+}
+
+.day-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(295px * var(--app-font-scale, 1))), 1fr));
+  gap: 12px;
+}
+
+.bill-trace-card {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-align: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--table-border-color, #d3e1f4);
+  background: var(--table-row-bg, #ffffff);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-html.dark .record-empty-card {
-  background-color: var(--table-row-alt-bg, #101829);
+html.dark .bill-trace-card {
+  background: var(--table-row-bg, #0c1322);
   border-color: var(--table-border-color, #1e2c46);
 }
 
-.record-empty-title {
-  font-size: 15px;
+.bill-trace-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--el-color-primary, #1677ff);
+  box-shadow: 0 10px 24px -10px rgba(var(--theme-rgb, 22, 119, 255), 0.25);
+}
+
+.bill-trace-card.is-selected {
+  border-color: var(--el-color-primary, #1677ff);
+  background: rgba(var(--theme-rgb, 22, 119, 255), 0.06);
+}
+
+.trace-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.trace-top-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trace-amount {
+  font-size: calc(18px * var(--app-font-scale, 1));
+  font-weight: 700;
+}
+
+.trace-amount.is-plus {
+  color: #10b981;
+}
+
+.trace-amount.is-minus {
+  color: #f59e0b;
+}
+
+.trace-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.trace-payee {
+  font-size: calc(14px * var(--app-font-scale, 1));
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trace-desc {
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trace-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: calc(11.5px * var(--app-font-scale, 1));
+  color: var(--el-text-color-secondary);
+  margin-top: 2px;
+}
+
+.meta-pill {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--table-head-bg, #eef4ff);
+}
+
+html.dark .meta-pill {
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.trace-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle, rgba(148, 163, 184, 0.22));
+}
+
+.trace-running-sum {
+  font-size: calc(12px * var(--app-font-scale, 1));
+  color: var(--el-text-color-secondary);
+}
+
+.trace-running-sum strong {
+  color: var(--el-text-color-primary);
+}
+
+.trace-card-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.empty-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.bill-summary-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sheet-amount-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--table-head-bg, #eef4ff);
+}
+
+html.dark .sheet-amount-banner {
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.sheet-type-tag {
+  font-size: calc(13px * var(--app-font-scale, 1));
   font-weight: 600;
   color: var(--el-text-color-regular);
 }
 
-.record-empty-sub {
-  font-size: 13px;
+.sheet-amount-val {
+  font-size: calc(22px * var(--app-font-scale, 1));
+  font-weight: 700;
+}
+
+.sheet-amount-val.is-plus {
+  color: #10b981;
+}
+
+.sheet-amount-val.is-minus {
+  color: #f59e0b;
+}
+
+.sheet-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sheet-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.14));
+}
+
+.sheet-k {
+  font-size: calc(12.5px * var(--app-font-scale, 1));
   color: var(--el-text-color-secondary);
+  flex-shrink: 0;
+}
+
+.sheet-v {
+  font-size: calc(13px * var(--app-font-scale, 1));
+  color: var(--el-text-color-primary);
+  text-align: right;
+  word-break: break-word;
+}
+
+.sheet-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 </style>

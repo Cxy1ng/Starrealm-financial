@@ -1274,11 +1274,13 @@ html.dark .el-pagination.is-background .el-pager li.is-active {
   color: #ffffff !important;
 }
 
-/* 弹窗与抽屉主题色联动及全站安全宽度兜底 */
+/* 弹窗、消息框与抽屉主题色联动及全站安全宽度兜底 */
 .el-dialog,
-.el-drawer {
+.el-drawer,
+.el-message-box {
   border-radius: 16px !important;
   --el-dialog-bg-color: var(--table-row-bg, #f6f9fe);
+  --el-messagebox-bg-color: var(--table-row-bg, #f6f9fe);
   background: var(--table-row-bg, #f6f9fe) !important;
   background-color: var(--table-row-bg, #f6f9fe) !important;
   backdrop-filter: none !important;
@@ -1293,8 +1295,10 @@ html.dark .el-pagination.is-background .el-pager li.is-active {
 }
 
 html.dark .el-dialog,
-html.dark .el-drawer {
+html.dark .el-drawer,
+html.dark .el-message-box {
   --el-dialog-bg-color: var(--table-row-bg, #0c1322);
+  --el-messagebox-bg-color: var(--table-row-bg, #0c1322);
   background: var(--table-row-bg, #0c1322) !important;
   background-color: var(--table-row-bg, #0c1322) !important;
   border: 1px solid var(--table-border-color, #1e2c46) !important;

@@ -1,0 +1,55 @@
+/* 统一账单交易分类胶囊样式（复用于存钱明细与账单选钱弹窗，保持明暗主题对比度一致） */
+.plan-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(2px * var(--app-font-scale, 1)) calc(8px * var(--app-font-scale, 1));
+  border-radius: 999px;
+  font-size: calc(12px * var(--app-font-scale, 1));
+  font-weight: 500;
+  line-height: 1.4;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--el-text-color-regular, #334155);
+  max-width: 100%;
+}
+
+.plan-cat-pill.cat-food { background: rgba(249, 115, 22, 0.11); color: #fb923c; border-color: rgba(249, 115, 22, 0.22); }
+.plan-cat-pill.cat-transport { background: rgba(14, 165, 233, 0.11); color: #38bdf8; border-color: rgba(14, 165, 233, 0.22); }
+.plan-cat-pill.cat-shopping { background: rgba(236, 72, 153, 0.11); color: #f472b6; border-color: rgba(236, 72, 153, 0.22); }
+.plan-cat-pill.cat-finance { background: rgba(16, 185, 129, 0.11); color: #34d399; border-color: rgba(16, 185, 129, 0.22); }
+.plan-cat-pill.cat-health { background: rgba(244, 63, 94, 0.11); color: #fb7185; border-color: rgba(244, 63, 94, 0.22); }
+.plan-cat-pill.cat-utility { background: rgba(99, 102, 241, 0.11); color: #818cf8; border-color: rgba(99, 102, 241, 0.22); }
+.plan-cat-pill.cat-tech { background: rgba(6, 182, 212, 0.11); color: #22d3ee; border-color: rgba(6, 182, 212, 0.22); }
+.plan-cat-pill.cat-culture { background: rgba(139, 92, 246, 0.12); color: #a78bfa; border-color: rgba(139, 92, 246, 0.24); }
+.plan-cat-pill.cat-secondhand { background: rgba(132, 204, 22, 0.12); color: #a3e635; border-color: rgba(132, 204, 22, 0.24); }
+.plan-cat-pill.cat-transfer { background: rgba(168, 85, 247, 0.12); color: #c084fc; border-color: rgba(168, 85, 247, 0.24); }
+.plan-cat-pill.cat-refund { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border-color: rgba(245, 158, 11, 0.24); }
+.plan-cat-pill.cat-ext-0 { background: rgba(20, 184, 166, 0.12); color: #2dd4bf; border-color: rgba(20, 184, 166, 0.24); }
+.plan-cat-pill.cat-ext-1 { background: rgba(59, 130, 246, 0.12); color: #60a5fa; border-color: rgba(59, 130, 246, 0.24); }
+.plan-cat-pill.cat-ext-2 { background: rgba(234, 179, 8, 0.12); color: #facc15; border-color: rgba(234, 179, 8, 0.24); }
+.plan-cat-pill.cat-ext-3 { background: rgba(217, 70, 239, 0.12); color: #e879f9; border-color: rgba(217, 70, 239, 0.24); }
+.plan-cat-pill.cat-ext-4 { background: rgba(249, 115, 22, 0.12); color: #fdba74; border-color: rgba(249, 115, 22, 0.24); }
+.plan-cat-pill.cat-ext-5 { background: rgba(34, 197, 94, 0.12); color: #4ade80; border-color: rgba(34, 197, 94, 0.24); }
+.plan-cat-pill.cat-ext-6 { background: rgba(244, 63, 94, 0.12); color: #fda4af; border-color: rgba(244, 63, 94, 0.24); }
+.plan-cat-pill.cat-ext-7 { background: rgba(14, 165, 233, 0.12); color: #7dd3fc; border-color: rgba(14, 165, 233, 0.24); }
+
+html:not(.dark) .plan-cat-pill.cat-food { color: #ea580c; }
+html:not(.dark) .plan-cat-pill.cat-transport { color: #0284c7; }
+html:not(.dark) .plan-cat-pill.cat-shopping { color: #db2777; }
+html:not(.dark) .plan-cat-pill.cat-finance { color: #059669; }
+html:not(.dark) .plan-cat-pill.cat-health { color: #e11d48; }
+html:not(.dark) .plan-cat-pill.cat-utility { color: #4f46e5; }
+html:not(.dark) .plan-cat-pill.cat-tech { color: #0891b2; }
+html:not(.dark) .plan-cat-pill.cat-culture { color: #7c3aed; }
+html:not(.dark) .plan-cat-pill.cat-secondhand { color: #4d7c0f; }
+html:not(.dark) .plan-cat-pill.cat-transfer { color: #9333ea; }
+html:not(.dark) .plan-cat-pill.cat-refund { color: #d97706; }
+html:not(.dark) .plan-cat-pill.cat-ext-0 { color: #0f766e; }
+html:not(.dark) .plan-cat-pill.cat-ext-1 { color: #2563eb; }
+html:not(.dark) .plan-cat-pill.cat-ext-2 { color: #a16207; }
+html:not(.dark) .plan-cat-pill.cat-ext-3 { color: #a21caf; }
+html:not(.dark) .plan-cat-pill.cat-ext-4 { color: #c2410c; }
+html:not(.dark) .plan-cat-pill.cat-ext-5 { color: #15803d; }
+html:not(.dark) .plan-cat-pill.cat-ext-6 { color: #be123c; }
+html:not(.dark) .plan-cat-pill.cat-ext-7 { color: #0369a1; }

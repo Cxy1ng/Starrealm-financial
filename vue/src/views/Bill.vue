@@ -652,6 +652,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { Delete, Edit, Search, Refresh, Plus, Download, Upload, ArrowDown, CircleClose } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { request } from "@/utils/request.js";
@@ -681,6 +682,8 @@ import {
 
 const detailVisible = ref(false);
 const detailRow = ref({});
+const route = useRoute();
+const router = useRouter();
 
 const importModalVisible = ref(false);
 const billPageWrapRef = ref(null);
@@ -1050,6 +1053,17 @@ onMounted(() => {
     }
   }
   window.addEventListener('font-size-change', handleFontSizeChange);
+  const intent = String(route.query?.intent || '').trim();
+  if (intent === 'create' || intent === 'import') {
+    nextTick(() => {
+      if (intent === 'create') {
+        handleAdd();
+      } else {
+        importModalVisible.value = true;
+      }
+      router.replace({ path: '/main/bill' }).catch(() => {});
+    });
+  }
 });
 
 onBeforeUnmount(() => {
