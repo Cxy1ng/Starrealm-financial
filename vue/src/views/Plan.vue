@@ -2,27 +2,45 @@
   <div class="plan-page-wrap">
     <!-- 顶部检索与新建控制栏 -->
     <el-card class="plan-toolbar-card">
-      <div class="table-search-row plan-search-bar">
-        <el-input
-          v-model="data.name"
-          class="search-input"
-          placeholder="搜索存钱计划名称"
-          clearable
-          :prefix-icon="Search"
-          @keydown.enter.prevent="handleSearch"
-          @clear="handleSearch"
-        />
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
-        <el-button
-          v-if="data.user.role === 'USER'"
-          type="success"
-          :icon="Plus"
-          class="btn-create-plan"
-          @click="handleAdd"
-        >
-          新建计划
-        </el-button>
+      <div class="plan-toolbar-wrap">
+        <div class="plan-toolbar-inner">
+          <div class="plan-toolbar-left">
+            <el-input
+              v-model="data.name"
+              class="plan-search-input"
+              placeholder="搜索存钱计划名称"
+              clearable
+              :prefix-icon="Search"
+              @input="scheduleAutoSearch"
+              @keydown.enter.prevent="handleSearch"
+              @clear="handleSearch"
+            >
+              <template #suffix>
+                <button
+                  type="button"
+                  class="inline-search-btn"
+                  title="查询"
+                  @click.stop="handleSearch"
+                >
+                  查询
+                </button>
+              </template>
+            </el-input>
+          </div>
+
+          <div class="plan-toolbar-right">
+            <span class="plan-total-pill num-font">共 {{ data.total }} 项</span>
+            <el-button
+              v-if="data.user.role === 'USER'"
+              type="success"
+              :icon="Plus"
+              class="btn-create-plan"
+              @click="handleAdd"
+            >
+              新建计划
+            </el-button>
+          </div>
+        </div>
       </div>
     </el-card>
 
@@ -53,13 +71,13 @@
 
             <div class="plan-content">
               <div class="plan-header-row">
-                <div class="plan-title" :title="item.name">{{ item.name }}</div>
-                <div class="plan-header-meta">
-                  <el-tag :type="statusTagType(item.status)" size="small">{{ item.status }}</el-tag>
-                  <div class="plan-date num-font" :title="`执行周期 ${item.start || '-'} 至 ${item.end || '-'}`">
-                    <el-icon><Calendar /></el-icon>
-                    <span>截止 {{ item.end }}</span>
-                  </div>
+                <div class="plan-title-group">
+                  <div class="plan-title" :title="item.name">{{ item.name }}</div>
+                  <el-tag :type="statusTagType(item.status)" size="small" class="plan-status-tag">{{ item.status }}</el-tag>
+                </div>
+                <div class="plan-date num-font" :title="`执行周期 ${item.start || '-'} 至 ${item.end || '-'}`">
+                  <el-icon><Calendar /></el-icon>
+                  <span>截止 {{ item.end }}</span>
                 </div>
               </div>
 
@@ -67,7 +85,6 @@
                 <span class="saved-val">已攒 ¥{{ formatMoneyNumber(item.savedAmount || 0) }}</span>
                 <span class="metric-sep">/</span>
                 <span class="target-val">目标 ¥{{ formatMoneyNumber(item.money || 0) }}</span>
-                <span class="detail-count-tag" v-if="item.detailCount > 0">· {{ item.detailCount }} 笔明细</span>
               </div>
 
               <BossProgressBar
@@ -181,13 +198,14 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { onBeforeUnmount, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Calendar, Delete, Edit, Plus, Refresh, Search, User } from '@element-plus/icons-vue'
+import { Calendar, Delete, Edit, Plus, Search, User } from '@element-plus/icons-vue'
 import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import { canAdminHideItem, promptGovernanceReason } from '@/utils/governance.js'
+import { createDebouncedTask } from '@/utils/billFilter.js'
 import { formatMoneyNumber } from '@/utils/planMedia.js'
 import { getPlanCoverFallbackSrc, resolvePlanCoverSrc } from '@/utils/planMediaAssets.js'
 import BossProgressBar from '@/components/BossProgressBar.vue'
@@ -269,16 +287,24 @@ const load = (animatePlanId = null, prevPct = null) => {
 
 load()
 
+const autoPlanSearch = createDebouncedTask(() => {
+  data.pageNum = 1
+  load()
+}, 1000)
+
+const scheduleAutoSearch = () => {
+  autoPlanSearch.trigger()
+}
+
 const handleSearch = () => {
+  autoPlanSearch.cancel()
   data.pageNum = 1
   load()
 }
 
-const reset = () => {
-  data.name = ''
-  data.pageNum = 1
-  load()
-}
+onBeforeUnmount(() => {
+  autoPlanSearch.cancel()
+})
 
 const handleAdd = () => {
   formDialogMode.value = 'create'
@@ -382,15 +408,113 @@ const statusTagType = (status) => {
 </script>
 
 <style scoped>
-.plan-search-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 10px;
+.plan-toolbar-card :deep(.el-card__body) {
+  padding: calc(13px * var(--app-font-scale, 1)) calc(16px * var(--app-font-scale, 1));
 }
 
-.plan-search-bar .search-input {
-  width: min(calc(260px * var(--app-font-scale, 1)), 100%);
+.plan-toolbar-wrap {
+  container-type: inline-size;
+  container-name: planToolbar;
+}
+
+.plan-toolbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.plan-toolbar-left {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: calc(320px * var(--app-font-scale, 1));
+}
+
+.plan-search-input {
+  width: 100%;
+}
+
+.plan-search-input :deep(.el-input__wrapper) {
+  padding-right: calc(5px * var(--app-font-scale, 1)) !important;
+}
+
+.plan-search-input :deep(.el-input__suffix-inner) {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4px * var(--app-font-scale, 1));
+}
+
+.plan-search-input :deep(.el-input__clear) {
+  order: 1;
+  margin-left: 0 !important;
+}
+
+.inline-search-btn {
+  order: 2;
+  height: calc(24px * var(--app-font-scale, 1));
+  padding: 0 calc(9px * var(--app-font-scale, 1));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--theme-grad-start, #3b82f6) 0%, var(--theme-grad-end, #1d4ed8) 100%);
+  color: #ffffff;
+  font-size: calc(12px * var(--app-font-scale, 1));
+  font-weight: 600;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: 0 2px 6px -1px rgba(var(--theme-rgb, 37, 99, 235), 0.35);
+  transition: filter 0.16s ease, transform 0.12s ease;
+}
+
+.inline-search-btn:hover {
+  filter: brightness(1.08);
+}
+
+.inline-search-btn:active {
+  transform: scale(0.97);
+}
+
+.plan-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.plan-total-pill {
+  display: inline-flex;
+  align-items: center;
+  height: calc(34px * var(--app-font-scale, 1));
+  padding: 0 calc(12px * var(--app-font-scale, 1));
+  border-radius: calc(9px * var(--app-font-scale, 1));
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  font-weight: 600;
+  color: var(--el-text-color-regular);
+  background: var(--table-head-bg, #f8fafc);
+  border: 1px solid var(--table-border-color, #d3e1f4);
+  white-space: nowrap;
+}
+
+@container planToolbar (max-width: 520px) {
+  .plan-toolbar-inner {
+    flex-wrap: wrap;
+  }
+
+  .plan-toolbar-left {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+
+  .plan-toolbar-right {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
 }
 
 .btn-create-plan {
@@ -472,14 +596,22 @@ const statusTagType = (status) => {
 
 .plan-header-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 6px 12px;
+}
+
+.plan-title-group {
+  display: flex;
+  align-items: center;
+  flex: 1 1 calc(180px * var(--app-font-scale, 1));
+  min-width: 0;
+  gap: 8px;
 }
 
 .plan-title {
-  flex: 1 1 calc(130px * var(--app-font-scale, 1));
+  flex: 0 1 auto;
   min-width: 0;
   font-size: calc(16px * var(--app-font-scale, 1));
   font-weight: 600;
@@ -492,14 +624,21 @@ const statusTagType = (status) => {
   word-break: break-word;
 }
 
-.plan-header-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: calc(22.4px * var(--app-font-scale, 1));
+.plan-status-tag {
   flex-shrink: 0;
-  margin-left: auto;
-  white-space: nowrap;
+}
+
+@container planList (max-width: 480px) {
+  .plan-header-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+
+  .plan-title-group {
+    flex: none;
+    width: 100%;
+  }
 }
 
 .plan-date {
@@ -527,8 +666,7 @@ const statusTagType = (status) => {
 }
 
 .metric-sep,
-.target-val,
-.detail-count-tag {
+.target-val {
   color: var(--el-text-color-secondary);
   white-space: nowrap;
 }
@@ -570,6 +708,13 @@ const statusTagType = (status) => {
   margin-top: 15px;
   display: flex;
   justify-content: flex-end;
+}
+
+.plan-pagination-wrap :deep(.el-pagination) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 100%;
 }
 
 @media (max-width: 768px) {
