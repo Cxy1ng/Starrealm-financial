@@ -1,6 +1,7 @@
 <template>
-  <div v-loading="loading" class="nb-detail-page">
-    <template v-if="blog">
+  <div class="nb-detail-page">
+    <PageSkeleton v-if="showSkeleton" variant="blog-detail" />
+    <template v-else-if="blog">
       <!-- 顶部 Hero 大背景头图区：带标题、作者信息与快捷小工具按钮 -->
       <section
           class="nb-hero-banner"
@@ -216,8 +217,8 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ArrowDown, ArrowLeft, Delete, Edit, Lock, Star, View, Warning } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
@@ -225,6 +226,7 @@ import avatarFallback from '@/assets/avatar.jpg'
 import { IMAGE_FALLBACK_SRC } from '@/utils/imageFallback.js'
 import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
+import { clearBreadcrumbContext, resolveBreadcrumbKey, setBreadcrumbContext } from '@/utils/breadcrumb.js'
 import { canAdminHideItem, promptGovernanceReason } from '@/utils/governance.js'
 import {
   BLOG_SOCIAL_PREVIEW_ENABLED,
@@ -234,6 +236,8 @@ import {
   getVisibilityMeta,
 } from '@/utils/blogMedia.js'
 import { getBlogCoverFallbackSrc, resolveBlogBannerSrc } from '@/utils/blogMediaAssets.js'
+import PageSkeleton from '@/components/PageSkeleton.vue'
+import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import BlogRichViewer from '@/components/blog/BlogRichViewer.vue'
 import BlogReportDialog from '@/components/blog/BlogReportDialog.vue'
 
@@ -249,6 +253,9 @@ const reportDialogVisible = ref(false)
 const previewReturnPath = ref('/main/blog/new')
 
 const isPreviewMode = computed(() => route.name === 'blogPreview')
+const { showSkeleton, beginLoad, endLoad } = useSkeletonBuffer({
+  initialShow: route.name !== 'blogPreview'
+})
 const isAdmin = computed(() => Number(currentUser.value?.perm || 0) >= 10)
 const isFromBlackRoom = computed(() => route.query.from === 'blackroom')
 const isAuthor = computed(() => {
@@ -296,6 +303,7 @@ const loadDetail = async () => {
 
   const id = route.params.id
   if (!id) return
+  const seq = beginLoad({ immediate: !blog.value })
   loading.value = true
   try {
     const res = await request.get(`/blogs/${id}`)
@@ -317,6 +325,7 @@ const loadDetail = async () => {
     router.replace('/main/blog')
   } finally {
     loading.value = false
+    endLoad(seq)
   }
 }
 
@@ -327,6 +336,35 @@ watch(
   },
   { immediate: true }
 )
+
+let lastBreadcrumbKey = ''
+watch(
+  [() => route.name, () => route.params.id, () => blog.value?.title, () => previewReturnPath.value],
+  () => {
+    if (route.name !== 'blogDetail' && route.name !== 'blogPreview') return
+    lastBreadcrumbKey = resolveBreadcrumbKey(route)
+    setBreadcrumbContext({
+      key: lastBreadcrumbKey,
+      title: blog.value?.title || '',
+      previewReturnPath: isPreviewMode.value ? previewReturnPath.value : ''
+    })
+  },
+  { immediate: true }
+)
+
+onBeforeRouteLeave((to) => {
+  if (isPreviewMode.value && to.path === previewReturnPath.value) {
+    const uid = currentUser.value?.id || 'guest'
+    try {
+      sessionStorage.setItem(`sr_blog_preview_returning_u${uid}`, '1')
+    } catch {}
+  }
+  return true
+})
+
+onBeforeUnmount(() => {
+  clearBreadcrumbContext(lastBreadcrumbKey)
+})
 
 const goBack = () => {
   router.push(isFromBlackRoom.value ? '/main/black-room' : '/main/blog')
@@ -342,6 +380,9 @@ const returnFromPreview = () => {
 
 const goEdit = () => {
   if (!blog.value?.id) return
+  if (blog.value.title) {
+    setBreadcrumbContext({ key: `blogEdit:${blog.value.id}`, title: blog.value.title })
+  }
   const query = isFromBlackRoom.value || Number(blog.value.isHidden) === 1 ? { from: 'blackroom' } : {}
   router.push({ path: `/main/blog/${blog.value.id}/edit`, query })
 }

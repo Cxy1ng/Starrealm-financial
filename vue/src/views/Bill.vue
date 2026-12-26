@@ -214,7 +214,10 @@
     </div>
 
     <!-- 3. 无竖线金融账单大表卡片 -->
-    <div ref="tableCardRef" class="surface-card bill-table-card">
+    <div ref="tableCardRef" class="surface-card bill-table-card sr-table-shell">
+      <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
+      <PageSkeleton v-if="showSkeleton" variant="table" :rows="8" :columns="6" />
+      <template v-else>
       <el-table
           :data="data.tableData"
           class="custom-bill-table main-bill-table"
@@ -395,6 +398,7 @@
             size="small"
         />
       </div>
+      </template>
     </div>
 
     <!-- 方案B：只读账单详情悬浮窗 -->
@@ -701,6 +705,8 @@ import { request } from "@/utils/request.js";
 import { buildApiUrl } from "@/utils/apiBase.js";
 import dayjs from "dayjs";
 import BillImportModal from "@/components/BillImportModal.vue";
+import PageSkeleton from "@/components/PageSkeleton.vue";
+import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
 import { getStoredLoginUser } from "@/utils/auth.js";
 import { getChartFontScale } from "@/utils/theme.js";
 import { promptGovernanceReason } from "@/utils/governance.js";
@@ -797,6 +803,13 @@ const getMerchantDisplay = (row) => {
 
   return { title: payee, sub: detail, hasSub: true };
 };
+
+const {
+  showSkeleton,
+  isRefreshing,
+  beginLoad: beginBillLoad,
+  endLoad: endBillLoad,
+} = useSkeletonBuffer();
 
 const data = reactive({
   user: getStoredLoginUser(),
@@ -1033,6 +1046,7 @@ const load = () => {
     endTime: dateValidation.endTime,
   });
 
+  const seq = beginBillLoad();
   request.get('/bills', {
     params: {
       pageNum: data.pageNum,
@@ -1042,6 +1056,8 @@ const load = () => {
   }).then(res => {
     data.tableData = res.data?.list || [];
     data.total = res.data?.total || 0;
+  }).finally(() => {
+    endBillLoad(seq);
   });
 };
 

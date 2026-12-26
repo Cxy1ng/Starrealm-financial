@@ -1,5 +1,10 @@
 <template>
   <div class="home-dashboard">
+    <PageSkeleton
+        v-if="showSkeleton"
+        :variant="data.user.perm >= 10 ? 'admin-dashboard' : 'dashboard'"
+    />
+    <template v-else>
     <!-- 顶部流光欢迎横幅 Banner -->
     <el-card class="hero-banner stagger-1" shadow="never">
       <div class="hero-content">
@@ -191,6 +196,7 @@
       </el-timeline>
       <el-empty v-else description="暂无平台系统公告" :image-size="72" />
     </el-card>
+    </template>
 
     <!-- 初始密码修改弹窗（禁止遮罩点击关闭、禁止ESC关闭） -->
     <el-dialog
@@ -262,12 +268,14 @@
 
 <script setup>
 import { request } from "@/utils/request.js";
-import { reactive, ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
+import { reactive, ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { Plus, MagicStick, Bell, Wallet, TrendCharts, Histogram, Tickets, Memo, Lock, Clock } from "@element-plus/icons-vue";
 import { useDark, useTransition } from '@vueuse/core';
 import * as echarts from "echarts";
+import PageSkeleton from "@/components/PageSkeleton.vue";
+import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
 import { getStoredLoginUser, updateStoredLoginUser } from "@/utils/auth.js";
 import { useAuthTransition } from "@/composables/useAuthTransition.js";
 import { getChartFontScale } from "@/utils/theme.js";
@@ -413,7 +421,9 @@ const handleForcePwdSubmit = () => {
   });
 };
 
-const loadNotice = () => {
+const { showSkeleton, wrapLoad } = useSkeletonBuffer();
+
+const loadNotice = () =>
   request.get('/notices/all').then(res => {
     if (res.code === 200) {
       data.noticeData = (res.data || []).slice(0, 4);
@@ -421,23 +431,19 @@ const loadNotice = () => {
       ElMessage.error(res.msg);
     }
   });
-};
-loadNotice();
 
 const loadAcfun = () => {
-  if (data.user.role === 'USER') {
-    request.get('/acfun/all', {
-      params: { userId: data.user.id }
-    }).then(res => {
-      if (res.code === 200) {
-        data.acfun = res.data?.length ? res.data[0] : {};
-      } else if (res.code !== 401) {
-        ElMessage.error(res.msg);
-      }
-    });
-  }
+  if (data.user.role !== 'USER') return Promise.resolve();
+  return request.get('/acfun/all', {
+    params: { userId: data.user.id }
+  }).then(res => {
+    if (res.code === 200) {
+      data.acfun = res.data?.length ? res.data[0] : {};
+    } else if (res.code !== 401) {
+      ElMessage.error(res.msg);
+    }
+  });
 };
-loadAcfun();
 
 function useAnimatedValue(sourceGetter, duration = 1200) {
   const raw = ref(0);
@@ -515,7 +521,8 @@ const createPieOption = (titleText, dark, dataList) => {
   };
 };
 
-const loadPie = () => {
+const renderPieCharts = () => {
+  if (showSkeleton.value || data.user.role !== 'USER') return;
   const chartDom1 = document.getElementById('pie1');
   const chartDom2 = document.getElementById('pie2');
   if (!chartDom1 || !chartDom2) return;
@@ -524,15 +531,25 @@ const loadPie = () => {
 
   const myChart1 = echarts.init(chartDom1, isDark.value ? 'dark' : null);
   const myChart2 = echarts.init(chartDom2, isDark.value ? 'dark' : null);
+  myChart1.setOption(createPieOption('账户收入结构分布', isDark.value, data.incomeList));
+  myChart2.setOption(createPieOption('账户支出结构分布', isDark.value, data.payList));
+  bindHomeChartObserver();
+};
 
-  request.get('/bills/count', { params: { type: '收入' } }).then(res => {
-    data.incomeList = res.data || [];
-    myChart1.setOption(createPieOption('账户收入结构分布', isDark.value, data.incomeList));
+const loadPieStats = () => {
+  if (data.user.role !== 'USER') return Promise.resolve();
+  return Promise.all([
+    request.get('/bills/count', { params: { type: '收入' } }),
+    request.get('/bills/count', { params: { type: '支出' } })
+  ]).then(([inRes, payRes]) => {
+    data.incomeList = inRes?.data || [];
+    data.payList = payRes?.data || [];
+    renderPieCharts();
   });
-  request.get('/bills/count', { params: { type: '支出' } }).then(res => {
-    data.payList = res.data || [];
-    myChart2.setOption(createPieOption('账户支出结构分布', isDark.value, data.payList));
-  });
+};
+
+const loadPie = () => {
+  loadPieStats();
 };
 
 let chartResizeObserver = null;
@@ -564,13 +581,19 @@ const handleFontSizeChangeForCharts = () => {
   }
 };
 
-onMounted(() => {
-  if (data.user.role === 'USER') {
-    loadPie();
-    bindHomeChartObserver();
+watch(showSkeleton, (vis) => {
+  if (!vis && data.user.role === 'USER') {
+    nextTick(() => {
+      renderPieCharts();
+      resizeHomeCharts();
+    });
   }
+});
+
+onMounted(async () => {
   window.addEventListener('resize', resizeHomeCharts);
   window.addEventListener('font-size-change', handleFontSizeChangeForCharts);
+  await wrapLoad(() => Promise.all([loadNotice(), loadAcfun(), loadPieStats()]));
 });
 
 onBeforeUnmount(() => {
@@ -586,8 +609,8 @@ onBeforeUnmount(() => {
 });
 
 watch(isDark, () => {
-  if (data.user.role === 'USER') {
-    loadPie();
+  if (!showSkeleton.value && data.user.role === 'USER') {
+    renderPieCharts();
   }
 });
 </script>

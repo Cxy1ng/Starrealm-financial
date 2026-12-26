@@ -1,5 +1,7 @@
 <template>
   <div class="nb-editor-page">
+    <PageSkeleton v-if="showSkeleton" variant="blog-editor" />
+    <template v-else>
     <!-- 顶部吸顶操作 bar -->
     <div class="nb-page-topbar">
       <div class="topbar-left">
@@ -78,7 +80,7 @@
     </el-alert>
 
     <!-- 双栏响应式主体（左沉浸写作画布，右视觉与发布配置面板） -->
-    <div v-loading="loading" class="nb-editor-workspace">
+    <div class="nb-editor-workspace">
       <div class="nb-canvas-column">
         <div class="title-card">
           <input
@@ -256,6 +258,7 @@
         </div>
       </aside>
     </div>
+    </template>
 
     <!-- 封面图裁剪器 (4:3 -> 800x600) -->
     <ImageCropperDialog
@@ -293,6 +296,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
 import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
+import { clearBreadcrumbContext, resolveBreadcrumbKey, setBreadcrumbContext } from '@/utils/breadcrumb.js'
 import {
   BLOG_VISIBILITY_OPTIONS,
   getBlogPresetGradient,
@@ -304,6 +308,8 @@ import {
   resolveBlogBannerSrc,
   resolveBlogCoverSrc,
 } from '@/utils/blogMediaAssets.js'
+import PageSkeleton from '@/components/PageSkeleton.vue'
+import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import ImageCropperDialog from '@/components/ImageCropperDialog.vue'
 import BlogEditor from '@/components/blog/BlogEditor.vue'
 
@@ -321,6 +327,9 @@ const isFromBlackRoom = computed(() => route.query.from === 'blackroom')
 const isHiddenRepublish = computed(() => isEditMode.value && Number(form.isHidden || 0) === 1)
 
 const loading = ref(false)
+const { showSkeleton, beginLoad, endLoad } = useSkeletonBuffer({
+  initialShow: Boolean(route.params.id)
+})
 const saving = ref(false)
 const manualSaving = ref(false)
 const dirty = ref(false)
@@ -474,6 +483,7 @@ const discardLocalDraft = () => {
 const loadBlogForEdit = async () => {
   const id = route.params.id
   if (!id) {
+    endLoad()
     Object.assign(form, {
       id: null,
       title: '',
@@ -493,6 +503,7 @@ const loadBlogForEdit = async () => {
     return
   }
 
+  const seq = beginLoad({ immediate: true })
   loading.value = true
   try {
     const res = await request.get(`/blogs/${id}`)
@@ -525,6 +536,7 @@ const loadBlogForEdit = async () => {
     router.replace('/main/blog')
   } finally {
     loading.value = false
+    endLoad(seq)
   }
 }
 
@@ -638,6 +650,11 @@ const handlePreviewDetail = () => {
       })
     )
     skipLeaveGuard.value = true
+    setBreadcrumbContext({
+      key: 'blogPreview',
+      title: (form.title || '').trim() || '未命名博客',
+      previewReturnPath: route.fullPath
+    })
     router.push('/main/blog/preview')
   } catch {
     ElMessage.error('无法写入预览数据，请检查浏览器存储权限')
@@ -718,8 +735,23 @@ onBeforeRouteLeave(async () => {
   }
 })
 
+let lastBreadcrumbKey = ''
+watch(
+  [() => route.name, () => route.params.id, () => form.title],
+  () => {
+    if (route.name !== 'blogNew' && route.name !== 'blogEdit') return
+    lastBreadcrumbKey = resolveBreadcrumbKey(route)
+    setBreadcrumbContext({
+      key: lastBreadcrumbKey,
+      title: isEditMode.value ? (form.title || '') : ''
+    })
+  },
+  { immediate: true }
+)
+
 onBeforeUnmount(() => {
   if (draftTimer) clearTimeout(draftTimer)
+  clearBreadcrumbContext(lastBreadcrumbKey)
 })
 </script>
 

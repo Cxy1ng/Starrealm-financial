@@ -34,14 +34,17 @@
         </div>
       </div>
 
-      <el-table
-          :data="loginSessions"
-          v-loading="loadingSessions"
-          :table-layout="'auto'"
-          style="width: 100%"
-          border
-          empty-text="近 30 天内暂无登录设备记录"
-      >
+      <div class="sr-table-shell">
+        <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
+        <PageSkeleton v-if="showSkeleton" variant="table" :rows="5" :columns="6" />
+        <el-table
+            v-else
+            :data="loginSessions"
+            :table-layout="'auto'"
+            style="width: 100%"
+            border
+            empty-text="近 30 天内暂无登录设备记录"
+        >
         <el-table-column label="设备与浏览器" min-width="200">
           <template #default="{ row }">
             <div class="session-device-cell">
@@ -110,6 +113,7 @@
           </template>
         </el-table-column>
       </el-table>
+      </div>
     </div>
   </div>
 </template>
@@ -121,10 +125,13 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import { ArrowLeft, Monitor, Refresh } from "@element-plus/icons-vue";
 import request from "@/utils/request.js";
 import { formatSessionTime, getSessionStatusMeta } from "@/utils/sessionFormat.js";
+import PageSkeleton from "@/components/PageSkeleton.vue";
+import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
 
 const router = useRouter();
 const loginSessions = ref([]);
 const loadingSessions = ref(false);
+const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer();
 const revokingSessionId = ref(null);
 const revokingOthers = ref(false);
 
@@ -141,6 +148,7 @@ const goBackPersonal = () => {
 };
 
 const loadLoginSessions = async () => {
+  const seq = beginLoad();
   loadingSessions.value = true;
   try {
     const res = await request.get("/auth/sessions");
@@ -153,6 +161,7 @@ const loadLoginSessions = async () => {
     loginSessions.value = [];
   } finally {
     loadingSessions.value = false;
+    endLoad(seq);
   }
 };
 

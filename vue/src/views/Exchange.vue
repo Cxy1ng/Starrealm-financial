@@ -2,6 +2,7 @@
   <div class="assistant-sidebar">
     <!-- ================= 上半部分：紧凑云母实时汇率换算器（通过后端请求 Finexly 单价汇率，前端本地实时乘算金额） ================= -->
     <div class="exchange-panel">
+      <div v-if="isRateRefreshing && !showRateSkeleton" class="sr-refresh-indicator"></div>
       <div class="panel-header">
         <div class="panel-title-wrap">
           <span class="panel-icon-badge">
@@ -10,7 +11,8 @@
           <span class="panel-title">实时汇率快算</span>
         </div>
         <div class="panel-actions">
-          <span v-if="exchangeRate" class="rate-badge num-font">
+          <span v-if="showRateSkeleton" class="sr-rate-badge-skeleton" aria-hidden="true"></span>
+          <span v-else-if="exchangeRate" class="rate-badge num-font">
             1 {{ data.form.base }} = {{ Number(exchangeRate).toFixed(4) }} {{ data.form.target }}
           </span>
           <el-tooltip content="刷新实时汇率" placement="top">
@@ -66,7 +68,8 @@
         </div>
         <div class="amount-box result-highlight">
           <span class="box-label">折算金额 ({{ data.form.target }})</span>
-          <div class="converted-val num-font">
+          <div v-if="showRateSkeleton" class="sr-converted-skeleton" aria-hidden="true"></div>
+          <div v-else class="converted-val num-font">
             {{ convertedResult }}
           </div>
         </div>
@@ -279,6 +282,7 @@ import request from '@/utils/request.js'
 import { buildApiUrl } from '@/utils/apiBase.js'
 import LegalAgreementDialog from '@/components/LegalAgreementDialog.vue'
 import AiModelLogo from '@/components/AiModelLogo.vue'
+import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import { inspectUserPromptLocally } from '@/utils/aiGuardrail.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import {
@@ -357,13 +361,22 @@ const rateStatusText = computed(() => {
   return '切换币种或点击刷新获取 Finexly 汇率'
 })
 
+const {
+  showSkeleton: showRateSkeleton,
+  isRefreshing: isRateRefreshing,
+  beginLoad: beginRateLoad,
+  endLoad: endRateLoad,
+} = useSkeletonBuffer()
+
 const fetchExchangeRate = async () => {
   const { base, target } = data.form
   rateErrorMsg.value = ''
+  const loadSeq = beginRateLoad()
 
   if (base === target) {
     exchangeRate.value = 1
     updateTime.value = formatRateSyncTime()
+    endRateLoad(loadSeq)
     return
   }
 
@@ -383,6 +396,7 @@ const fetchExchangeRate = async () => {
     rateErrorMsg.value = '汇率服务暂不可用'
   } finally {
     data.loading = false
+    endRateLoad(loadSeq)
   }
 }
 
@@ -759,12 +773,45 @@ onBeforeUnmount(() => {
 
 /* ==================== 上半部分：紧凑汇率卡片 ==================== */
 .exchange-panel {
+  position: relative;
+  overflow: hidden;
   flex-shrink: 0;
   padding: 14px 16px;
   border-radius: 14px;
   background: var(--mica-bg-light);
   border: 1px solid rgba(var(--theme-rgb), 0.18);
   box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.05);
+}
+
+.sr-rate-badge-skeleton,
+.sr-converted-skeleton {
+  display: inline-block;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--theme-rgb, 22, 119, 255), 0.09) 25%,
+    rgba(var(--theme-rgb, 22, 119, 255), 0.2) 50%,
+    rgba(var(--theme-rgb, 22, 119, 255), 0.09) 75%
+  );
+  background-size: 200% 100%;
+  animation: srExchangeShimmer 1.35s ease-in-out infinite;
+}
+
+.sr-rate-badge-skeleton {
+  width: 112px;
+  height: 20px;
+  border-radius: 999px;
+}
+
+.sr-converted-skeleton {
+  width: 108px;
+  height: 24px;
+  margin: 4px 0;
+}
+
+@keyframes srExchangeShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
 }
 
 html.dark .exchange-panel {

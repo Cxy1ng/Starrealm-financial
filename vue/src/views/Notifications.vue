@@ -41,8 +41,10 @@
       </div>
     </el-card>
 
-    <el-card style="margin-top: 10px" v-loading="loading">
-      <template v-if="list.length">
+    <el-card style="margin-top: 10px" class="sr-table-shell">
+      <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
+      <PageSkeleton v-if="showSkeleton" variant="table" :rows="5" :columns="4" />
+      <template v-else-if="list.length">
         <div class="notif-list">
           <div
             v-for="item in list"
@@ -146,9 +148,11 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
 import request from '@/utils/request.js'
 import { formatAuditModuleLabel, formatAuditActionLabel } from '@/utils/governance.js'
+import PageSkeleton from '@/components/PageSkeleton.vue'
+import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 
 const router = useRouter()
-const loading = ref(false)
+const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer()
 const list = ref([])
 const total = ref(0)
 const unreadCount = ref(0)
@@ -168,7 +172,7 @@ const load = async (targetPage) => {
   if (typeof targetPage === 'number') {
     pageNum.value = targetPage
   }
-  loading.value = true
+  const seq = beginLoad()
   try {
     const [pageRes, summaryRes] = await Promise.all([
       request.get('/notifications', {
@@ -191,7 +195,7 @@ const load = async (targetPage) => {
       unreadCount.value = summaryRes.data?.unreadCount || 0
     }
   } finally {
-    loading.value = false
+    endLoad(seq)
   }
 }
 

@@ -16,6 +16,10 @@
       </div>
     </el-card>
     <el-card style="margin-top: 10px">
+      <div class="sr-table-shell">
+        <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
+        <PageSkeleton v-if="showSkeleton" variant="table" :rows="6" :columns="7" />
+        <template v-else>
       <el-table :data="data.tableData"
                 :table-layout="'auto'"
                 :default-sort="{ prop: 'id', order: 'descending'}"
@@ -69,6 +73,8 @@
             :total="data.total"
         />
       </div>
+        </template>
+      </div>
     </el-card>
   </div>
 </template>
@@ -77,6 +83,8 @@
 import {reactive} from "vue";
 import {Delete, Search, Refresh} from "@element-plus/icons-vue";
 import {ElMessage, ElMessageBox} from "element-plus";
+import PageSkeleton from "@/components/PageSkeleton.vue";
+import {useSkeletonBuffer} from "@/composables/useSkeletonBuffer.js";
 import {request} from "@/utils/request.js";
 import {getStoredLoginUser} from "@/utils/auth.js";
 
@@ -92,7 +100,10 @@ const data = reactive({
   rules: {}
 })
 
+const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer()
+
 const load = () => {
+  const loadSeq = beginLoad()
   request.get('/acfun', {
     params: {
       pageNum: data.pageNum,
@@ -102,6 +113,8 @@ const load = () => {
   }).then(res => {
     data.tableData = res.data.list
     data.total = res.data.total
+  }).finally(() => {
+    endLoad(loadSeq)
   })
 }
 load()

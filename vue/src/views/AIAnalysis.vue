@@ -1,7 +1,10 @@
 <template>
   <div class="ai-analysis-stage">
+    <div v-if="showSkeleton" class="ai-skeleton-wrap">
+      <PageSkeleton variant="chat" />
+    </div>
     <!-- ================= 主舞台容器（当弹出云母饼图悬浮窗时，自动给后方舞台加上高斯模糊与微缩景深，且完全不中断流式输出） ================= -->
-    <div class="stage-main-layer" :class="{ 'is-blurred-behind': showChartOverlay && hasStartedChat }">
+    <div v-else class="stage-main-layer" :class="{ 'is-blurred-behind': showChartOverlay && hasStartedChat }">
       <!-- 顶部云母模型状态栏 -->
       <header class="stage-header stagger-1">
         <div class="header-brand">
@@ -285,7 +288,7 @@
     </Transition>
 
     <!-- ================= 子页面底部正中央悬浮云母输入坞 (Floating Dock) ================= -->
-    <div class="floating-dock-wrapper">
+    <div v-if="!showSkeleton" class="floating-dock-wrapper">
       <!-- 当用户的 AI 对话功能被封禁时，在输入框正上方展示不可关闭的输入框同款等宽云母气泡（含小标题、Icon、封禁用语、封禁原因、封禁时间、封禁时长与联系我们按钮） -->
       <Transition name="ban-banner-pop">
         <div v-if="aiBanState.banned" class="mica-ban-notice-bar">
@@ -488,6 +491,8 @@ import MarkdownIt from 'markdown-it'
 import ContactSupportPopover from '@/components/ContactSupportPopover.vue'
 import LegalAgreementDialog from '@/components/LegalAgreementDialog.vue'
 import AiModelLogo from '@/components/AiModelLogo.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
+import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import { inspectUserPromptLocally } from '@/utils/aiGuardrail.js'
 import { getChartFontScale } from '@/utils/theme.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
@@ -1715,6 +1720,26 @@ watch([hasStartedChat, showChartOverlay], () => {
   })
 })
 
+const {
+  showSkeleton,
+  beginLoad: beginAnalysisLoad,
+  endLoad: endAnalysisLoad,
+} = useSkeletonBuffer()
+
+watch(showSkeleton, (visible) => {
+  if (!visible) {
+    nextTick(() => {
+      bindChartResizeObserver()
+      if (!hasStartedChat.value) {
+        renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
+      }
+      if (showChartOverlay.value) {
+        renderChartsOnPair(modalPie1Ref.value, modalPie2Ref.value)
+      }
+    })
+  }
+})
+
 const handleFontSizeChangeForCharts = () => {
   nextTick(() => {
     renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
@@ -1725,11 +1750,7 @@ const handleFontSizeChangeForCharts = () => {
 }
 
 onMounted(async () => {
-  restoreHistoryAndActiveSession()
-  await syncPublicModelMappings()
-  checkConnectivity()
-  fetchBillCountsAndRender()
-  bindChartResizeObserver()
+  const loadSeq = beginAnalysisLoad()
   window.addEventListener('resize', handleResize)
   window.addEventListener('font-size-change', handleFontSizeChangeForCharts)
   window.addEventListener('ai-config-change', handleAiConfigChange)
@@ -1739,6 +1760,17 @@ onMounted(async () => {
   if (aiSyncChannel) {
     aiSyncChannel.addEventListener('message', handleBroadcastSync)
   }
+  try {
+    await Promise.all([
+      restoreHistoryAndActiveSession(),
+      syncPublicModelMappings(),
+      checkConnectivity(),
+      fetchBillCountsAndRender()
+    ])
+  } finally {
+    endAnalysisLoad(loadSeq)
+  }
+  bindChartResizeObserver()
 })
 
 onBeforeUnmount(() => {
@@ -1774,6 +1806,13 @@ onBeforeUnmount(() => {
   flex-direction: column;
   overflow: hidden;
   border-radius: 18px;
+}
+
+.ai-skeleton-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* 主舞台层：当云母饼图悬浮窗打开时，平滑施加背景高斯模糊与微缩景深 */

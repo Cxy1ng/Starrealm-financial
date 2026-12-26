@@ -61,7 +61,10 @@
       :title="bannerText"
     />
 
-    <el-card style="margin-top: 10px" v-loading="loading">
+    <el-card style="margin-top: 10px" class="sr-table-shell">
+      <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
+      <PageSkeleton v-if="showSkeleton" variant="table" :rows="8" :columns="7" />
+      <template v-else>
       <el-table
         :data="tableData"
         border
@@ -151,6 +154,7 @@
           :total="total"
         />
       </div>
+      </template>
     </el-card>
 
     <!-- 快照详情弹窗 -->
@@ -188,8 +192,11 @@ import {
   formatAuditModuleLabel,
   formatRollbackStatusLabel,
 } from '@/utils/governance.js'
+import PageSkeleton from '@/components/PageSkeleton.vue'
+import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 
 const currentUser = ref(getStoredLoginUser())
+const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer()
 const perm = computed(() => Number(currentUser.value?.perm || 0))
 const isAdmin = computed(() => perm.value >= 10)
 const isSuperAdmin = computed(() => perm.value === 15)
@@ -227,7 +234,7 @@ const canRollbackRow = (row) => canClientShowRollback(row, currentUser.value)
 
 const load = async (targetPage) => {
   if (typeof targetPage === 'number') pageNum.value = targetPage
-  loading.value = true
+  const seq = beginLoad()
   try {
     const res = await request.get('/audit-logs', {
       params: {
@@ -245,7 +252,7 @@ const load = async (targetPage) => {
       ElMessage.error(res.msg || '加载审计日志失败')
     }
   } finally {
-    loading.value = false
+    endLoad(seq)
   }
 }
 

@@ -1981,3 +1981,50 @@ html.dark .role-pill.pill-user {
 img.sr-img-fallback {
   object-fit: cover;
 }
+
+/* 骨架屏平滑交接与二次局部轻量更新条 */
+.sr-skeleton-fade-enter-active,
+.sr-skeleton-fade-leave-active {
+  transition: opacity 0.22s ease;
+}
+.sr-skeleton-fade-enter-from,
+.sr-skeleton-fade-leave-to {
+  opacity: 0;
+}
+
+.sr-table-shell {
+  position: relative;
+}
+
+.sr-refresh-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 12;
+  overflow: hidden;
+  border-radius: 999px;
+  pointer-events: none;
+  background: rgba(var(--theme-rgb, 22, 119, 255), 0.14);
+}
+
+.sr-refresh-indicator::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 38%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--theme-primary), var(--theme-secondary));
+  animation: srIndeterminateSlide 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes srIndeterminateSlide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}

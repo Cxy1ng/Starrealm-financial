@@ -17,6 +17,10 @@
       </div>
     </el-card>
     <el-card style="margin-top: 10px">
+      <div class="sr-table-shell">
+        <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
+        <PageSkeleton v-if="showSkeleton" variant="table" :rows="6" :columns="8" />
+        <template v-else>
       <el-table :data="data.tableData"
                 :table-layout="'auto'"
                 :default-sort="{ prop: 'id', order: 'descending'}"
@@ -113,6 +117,8 @@
             :total="data.total"
         />
       </div>
+        </template>
+      </div>
     </el-card>
     <el-dialog v-model="data.formVisible" title="管理员信息" width="min(calc(540px * var(--app-font-scale, 1)), 92vw)" align-center append-to-body destroy-on-close>
       <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
@@ -170,6 +176,8 @@
 <script setup>
 import {reactive, ref} from "vue";
 import {Delete, Edit, Female, Lock, Male, Plus, Search, Unlock, Refresh} from "@element-plus/icons-vue";
+import PageSkeleton from "@/components/PageSkeleton.vue";
+import {useSkeletonBuffer} from "@/composables/useSkeletonBuffer.js";
 import {request} from "@/utils/request.js";
 import { buildApiUrl } from "@/utils/apiBase.js";
 
@@ -214,7 +222,10 @@ const data = reactive({
 
 const formRef = ref()
 
+const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer()
+
 const load = () => {
+  const loadSeq = beginLoad()
   request.get('/admins', {
     params: {
       pageNum: data.pageNum,
@@ -224,6 +235,8 @@ const load = () => {
   }).then(res => {
     data.tableData = res.data.list
     data.total = res.data.total
+  }).finally(() => {
+    endLoad(loadSeq)
   })
 }
 load()

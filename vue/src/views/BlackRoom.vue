@@ -45,7 +45,10 @@
     />
 
     <!-- 存钱计划列表 -->
-    <el-card style="margin-top: 10px" v-if="activeTab === 'plan'" v-loading="loading">
+    <el-card style="margin-top: 10px" v-if="activeTab === 'plan'" class="sr-table-shell">
+      <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
+      <PageSkeleton v-if="showSkeleton" variant="table" :rows="6" :columns="7" />
+      <template v-else>
       <el-table :data="planList" border style="width: 100%">
         <template #empty>
           <div class="gov-empty-inline">「小黑屋」中暂无被隐藏的存钱计划</div>
@@ -103,10 +106,14 @@
           :total="planTotal"
         />
       </div>
+      </template>
     </el-card>
 
     <!-- 理财博客列表 -->
-    <el-card style="margin-top: 10px" v-else v-loading="loading">
+    <el-card style="margin-top: 10px" v-else class="sr-table-shell">
+      <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
+      <PageSkeleton v-if="showSkeleton" variant="table" :rows="6" :columns="7" />
+      <template v-else>
       <el-table :data="blogList" border style="width: 100%">
         <template #empty>
           <div class="gov-empty-inline">「小黑屋」中暂无被隐藏的理财博客</div>
@@ -166,6 +173,7 @@
           :total="blogTotal"
         />
       </div>
+      </template>
     </el-card>
 
     <!-- 用户整改重发：与主页面共用的现代化存钱计划弹窗 -->
@@ -200,12 +208,16 @@ import dayjs from 'dayjs'
 import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import { getRemainingRepublishes, promptGovernanceReason } from '@/utils/governance.js'
+import { setBreadcrumbContext } from '@/utils/breadcrumb.js'
 import BlogRichViewer from '@/components/blog/BlogRichViewer.vue'
 import PlanFormDialog from '@/components/plan/PlanFormDialog.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
+import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 
 const router = useRouter()
 const currentUser = ref(getStoredLoginUser())
 const isAdmin = computed(() => Number(currentUser.value?.perm || 0) >= 10)
+const { showSkeleton, isRefreshing, beginLoad, endLoad, wrapLoad } = useSkeletonBuffer()
 
 const activeTab = ref('plan')
 const loading = ref(false)
@@ -229,9 +241,9 @@ const previewBlogId = ref(null)
 
 const formatTime = (t) => (t ? dayjs(t).format('YYYY-MM-DD HH:mm:ss') : '-')
 
-const loadPlans = async (page) => {
+const loadPlans = async (page, manageBuffer = true) => {
   if (typeof page === 'number') planPage.pageNum = page
-  loading.value = true
+  const seq = manageBuffer ? beginLoad() : null
   try {
     const res = await request.get('/plans/black-room', {
       params: {
@@ -246,13 +258,13 @@ const loadPlans = async (page) => {
       planTotal.value = res.data?.total || 0
     }
   } finally {
-    loading.value = false
+    if (manageBuffer) endLoad(seq)
   }
 }
 
-const loadBlogs = async (page) => {
+const loadBlogs = async (page, manageBuffer = true) => {
   if (typeof page === 'number') blogPage.pageNum = page
-  loading.value = true
+  const seq = manageBuffer ? beginLoad() : null
   try {
     const res = await request.get('/blogs/black-room', {
       params: {
@@ -267,12 +279,12 @@ const loadBlogs = async (page) => {
       blogTotal.value = res.data?.total || 0
     }
   } finally {
-    loading.value = false
+    if (manageBuffer) endLoad(seq)
   }
 }
 
 const loadAllCounts = async () => {
-  await Promise.all([loadPlans(), loadBlogs()])
+  await wrapLoad(() => Promise.all([loadPlans(undefined, false), loadBlogs(undefined, false)]))
 }
 
 const loadActive = (page) => {
@@ -297,6 +309,9 @@ const openRepublishPlan = (row) => {
 
 const openRepublishBlog = (row) => {
   if (!row?.id) return
+  if (row.title) {
+    setBreadcrumbContext({ key: `blogEdit:${row.id}`, title: row.title })
+  }
   router.push({ path: `/main/blog/${row.id}/edit`, query: { from: 'blackroom' } })
 }
 
@@ -310,6 +325,10 @@ const previewContent = (row) => {
 const goBlogDetailPage = () => {
   if (!previewBlogId.value) return
   const targetId = previewBlogId.value
+  const matched = blogList.value.find((item) => Number(item.id) === Number(targetId))
+  if (matched?.title) {
+    setBreadcrumbContext({ key: `blogDetail:${targetId}`, title: matched.title })
+  }
   previewVisible.value = false
   router.push({ path: `/main/blog/${targetId}`, query: { from: 'blackroom' } })
 }

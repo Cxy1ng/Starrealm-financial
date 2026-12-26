@@ -46,8 +46,12 @@
     </el-card>
 
     <!-- 普通用户博客列表（点击进入独立展示页 / 独立编辑页） -->
-    <el-card style="margin-top: 10px" v-if="data.user.role === 'USER'">
-      <el-row :gutter="16" v-if="data.tableData.length">
+    <template v-if="data.user.role === 'USER'">
+      <PageSkeleton v-if="showSkeleton" variant="cards" :card-count="4" style="margin-top: 10px" />
+      <el-card style="margin-top: 10px" v-else class="sr-table-shell">
+        <div v-if="isRefreshing" class="sr-refresh-indicator"></div>
+        <template v-if="data.tableData.length">
+        <el-row :gutter="16">
         <el-col
             v-for="item in data.tableData"
             :key="item.id"
@@ -94,31 +98,36 @@
         </el-col>
       </el-row>
 
-      <div v-if="data.tableData.length && data.total > 0" style="margin-top: 4px">
-        <el-pagination
-            @current-change="load"
-            @size-change="load"
-            v-model:current-page="data.pageNum"
-            v-model:page-size="data.pageSize"
-            background
-            layout="total, sizes, prev, pager, next, jumper"
-            :total="data.total"
-        />
-      </div>
-
-      <el-card v-else class="empty-placeholder-card" shadow="never">
-        <div class="empty-card-inner">
-          <div class="empty-card-title">暂无理财博客</div>
-          <div class="empty-card-sub">当前还没有任何理财博客，点击上方「新建博客」记录您的第一篇理财心得吧</div>
-          <el-button type="primary" size="small" style="margin-top: 8px" @click="goCreatePage">
-            新建理财博客
-          </el-button>
+        <div v-if="data.tableData.length && data.total > 0" style="margin-top: 4px">
+          <el-pagination
+              @current-change="load"
+              @size-change="load"
+              v-model:current-page="data.pageNum"
+              v-model:page-size="data.pageSize"
+              background
+              layout="total, sizes, prev, pager, next, jumper"
+              :total="data.total"
+          />
         </div>
+        </template>
+
+        <el-card v-else class="empty-placeholder-card" shadow="never">
+          <div class="empty-card-inner">
+            <div class="empty-card-title">暂无理财博客</div>
+            <div class="empty-card-sub">当前还没有任何理财博客，点击上方「新建博客」记录您的第一篇理财心得吧</div>
+            <el-button type="primary" size="small" style="margin-top: 8px" @click="goCreatePage">
+              新建理财博客
+            </el-button>
+          </div>
+        </el-card>
       </el-card>
-    </el-card>
+    </template>
 
     <!-- 管理员审核管理表格（严禁管理员编辑，点击查看跳转独立展示页） -->
-    <el-card style="margin-top: 10px" v-else-if="data.user.perm >= 10">
+    <el-card style="margin-top: 10px" v-else-if="data.user.perm >= 10" class="sr-table-shell">
+      <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
+      <PageSkeleton v-if="showSkeleton" variant="table" :rows="6" :columns="7" />
+      <template v-else>
       <el-table
           :data="data.tableData"
           :table-layout="'auto'"
@@ -200,10 +209,11 @@
             v-model:current-page="data.pageNum"
             v-model:page-size="data.pageSize"
             background
-            layout="total, sizes, prev, pager, next, jumper"
-            :total="data.total"
+          layout="total, sizes, prev, pager, next, jumper"
+          :total="data.total"
         />
       </div>
+      </template>
     </el-card>
   </div>
 </template>
@@ -222,9 +232,13 @@ import {
   splitBlogContentSegments,
 } from '@/utils/blogMedia.js'
 import { getBlogCoverFallbackSrc, resolveBlogCoverSrc } from '@/utils/blogMediaAssets.js'
+import { cacheBreadcrumbEntities, setBreadcrumbContext } from '@/utils/breadcrumb.js'
+import PageSkeleton from '@/components/PageSkeleton.vue'
+import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 
 const router = useRouter()
 const blogCoverFallback = getBlogCoverFallbackSrc()
+const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer()
 
 const data = reactive({
   user: getStoredLoginUser(),
@@ -255,6 +269,7 @@ const getExcerpt = (html) => {
 }
 
 const load = () => {
+  const seq = beginLoad()
   request
     .get('/blogs', {
       params: {
@@ -268,9 +283,13 @@ const load = () => {
       if (res.code === 200) {
         data.tableData = res.data.list || []
         data.total = res.data.total || 0
+        cacheBreadcrumbEntities('blog', data.tableData, 'title')
       } else {
         ElMessage.error(res.msg)
       }
+    })
+    .finally(() => {
+      endLoad(seq)
     })
 }
 load()
@@ -293,11 +312,19 @@ const goCreatePage = () => {
 
 const goDetailPage = (id) => {
   if (!id) return
+  const matched = data.tableData.find((item) => Number(item.id) === Number(id))
+  if (matched?.title) {
+    setBreadcrumbContext({ key: `blogDetail:${id}`, title: matched.title })
+  }
   router.push(`/main/blog/${id}`)
 }
 
 const goEditPage = (id) => {
   if (!id) return
+  const matched = data.tableData.find((item) => Number(item.id) === Number(id))
+  if (matched?.title) {
+    setBreadcrumbContext({ key: `blogEdit:${id}`, title: matched.title })
+  }
   router.push(`/main/blog/${id}/edit`)
 }
 

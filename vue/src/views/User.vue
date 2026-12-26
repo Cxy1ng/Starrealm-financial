@@ -16,7 +16,10 @@
         <el-button type="danger" :icon="Delete" @click="delBatch">批量删除</el-button>
       </div>
     </el-card>
-    <el-card style="margin-top: 10px">
+    <el-card style="margin-top: 10px" class="sr-table-shell">
+      <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
+      <PageSkeleton v-if="showSkeleton" variant="table" :rows="6" :columns="7" />
+      <template v-else>
       <el-table :data="data.tableData"
                 :table-layout="'auto'"
                 :default-sort="{ prop: 'id', order: 'descending'}"
@@ -154,6 +157,7 @@
             :total="data.total"
         />
       </div>
+      </template>
     </el-card>
 
     <el-dialog v-model="data.formVisible" title="用户信息" width="min(calc(560px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
@@ -421,6 +425,10 @@ import {ElMessage, ElMessageBox} from 'element-plus'
 import { validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
 import { getStoredLoginUser } from "@/utils/auth.js";
 import { IMAGE_FALLBACK_SRC, handleImageError } from "@/utils/imageFallback.js";
+import PageSkeleton from "@/components/PageSkeleton.vue";
+import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
+
+const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer();
 
 // 账号封禁原因预设：严格对应理财博客、存钱计划、个人简介等社区内容违规
 const banReasonPresets = [
@@ -470,6 +478,7 @@ const data = reactive({
 const formRef = ref()
 
 const load = () => {
+  const seq = beginLoad()
   request.get('/users', {
     params: {
       pageNum: data.pageNum,
@@ -479,6 +488,8 @@ const load = () => {
   }).then(res => {
     data.tableData = res.data.list
     data.total = res.data.total
+  }).finally(() => {
+    endLoad(seq)
   })
 }
 load()

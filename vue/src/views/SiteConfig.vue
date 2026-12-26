@@ -14,7 +14,7 @@
           </div>
         </div>
         <div class="hero-actions">
-          <el-button @click="loadConfigs" :loading="loading">
+          <el-button @click="handleRefreshConfigs" :loading="loading">
             <el-icon style="margin-right: 5px"><Refresh /></el-icon>刷新配置
           </el-button>
           <el-button type="primary" @click="saveConfigs" :loading="saving">
@@ -24,6 +24,10 @@
       </div>
     </el-card>
 
+    <div class="sr-table-shell">
+      <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
+      <PageSkeleton v-if="showSkeleton" variant="profile" />
+      <template v-else>
     <el-row :gutter="18" class="stagger-2">
       <!-- Finexly 实时汇率 API 配置卡片 -->
       <el-col :xs="24" :md="12">
@@ -420,6 +424,8 @@
         </el-card>
       </el-col>
     </el-row>
+      </template>
+    </div>
   </div>
 </template>
 
@@ -431,6 +437,8 @@ import defaultAvatar from '@/assets/avatar.jpg'
 import { IMAGE_FALLBACK_SRC } from '@/utils/imageFallback.js'
 import request from '@/utils/request.js'
 import AiModelLogo from '@/components/AiModelLogo.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
+import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import { notifyAiConfigChanged, setSiteModelMappings } from '@/utils/aiModel.js'
 
 const BRAND_OPTIONS = [
@@ -875,9 +883,14 @@ const resetModelMappings = async () => {
   }
 }
 
+const { showSkeleton, isRefreshing, wrapLoad } = useSkeletonBuffer()
+
+const handleRefreshConfigs = () => {
+  wrapLoad(() => loadConfigs())
+}
+
 onMounted(() => {
-  loadConfigs()
-  loadModelMappings()
+  wrapLoad(() => Promise.all([loadConfigs(), loadModelMappings()]))
 })
 </script>
 

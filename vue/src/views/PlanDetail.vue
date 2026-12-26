@@ -1,7 +1,9 @@
 <template>
-  <div class="plan-detail-page" v-loading="pageLoading">
+  <div class="plan-detail-page">
+    <PageSkeleton v-if="showSkeleton" variant="plan-detail" />
+
     <!-- 无任何存钱计划的空态引导 -->
-    <el-card v-if="!pageLoading && !data.plan?.id" class="empty-placeholder-card" shadow="never">
+    <el-card v-else-if="!data.plan?.id" class="empty-placeholder-card" shadow="never">
       <div class="empty-card-inner">
         <div class="empty-card-title">未找到对应存钱计划</div>
         <div class="empty-card-sub">您可以返回存钱计划列表选择具体计划查看或新建储蓄目标</div>
@@ -440,6 +442,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
 import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
+import { clearBreadcrumbContext, resolveBreadcrumbKey, setBreadcrumbContext } from '@/utils/breadcrumb.js'
 import { createDebouncedTask, getCategoryPillClass } from '@/utils/billFilter.js'
 import {
   computePlanMetrics,
@@ -448,6 +451,8 @@ import {
   groupDetailsByDate,
 } from '@/utils/planMedia.js'
 import { getPlanCoverFallbackSrc, resolvePlanCoverSrc } from '@/utils/planMediaAssets.js'
+import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import BossProgressBar from '@/components/BossProgressBar.vue'
 import PlanFormDialog from '@/components/plan/PlanFormDialog.vue'
 import PlanDepositModal from '@/components/plan/PlanDepositModal.vue'
@@ -457,8 +462,7 @@ import '@/assets/category-pills.css'
 const route = useRoute()
 const router = useRouter()
 const fallbackCoverSrc = getPlanCoverFallbackSrc()
-
-const pageLoading = ref(false)
+const { showSkeleton, beginLoad, endLoad } = useSkeletonBuffer()
 const editDialogVisible = ref(false)
 const depositDialogVisible = ref(false)
 const billPreviewVisible = ref(false)
@@ -583,7 +587,7 @@ const loadFilteredOnly = async () => {
 }
 
 const loadPlanAndDetails = async (shouldAnimate = false, prevPct = 0) => {
-  pageLoading.value = true
+  const seq = beginLoad()
   try {
     const pid = await resolveActivePlanId()
     if (!pid) {
@@ -612,7 +616,7 @@ const loadPlanAndDetails = async (shouldAnimate = false, prevPct = 0) => {
       animFromPct.value = metrics.value.percent
     }
   } finally {
-    pageLoading.value = false
+    endLoad(seq)
   }
 }
 
@@ -674,8 +678,23 @@ const resetFilters = () => {
   selectedSet.clear()
 }
 
+let lastBreadcrumbKey = ''
+watch(
+  [() => route.name, () => route.query.planId, () => data.plan?.name],
+  ([, , name]) => {
+    if (route.name !== 'planDetail') return
+    lastBreadcrumbKey = resolveBreadcrumbKey(route)
+    setBreadcrumbContext({
+      key: lastBreadcrumbKey,
+      title: name || ''
+    })
+  },
+  { immediate: true }
+)
+
 onBeforeUnmount(() => {
   autoFilterSearch.cancel()
+  clearBreadcrumbContext(lastBreadcrumbKey)
 })
 
 const setDetailSelected = (id, checked) => {

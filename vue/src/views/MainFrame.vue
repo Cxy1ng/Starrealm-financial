@@ -183,8 +183,22 @@
       <el-header class="antd-header">
         <div class="header-left">
           <el-breadcrumb separator="/" class="antd-breadcrumb">
-            <el-breadcrumb-item :to="{ path: '/main/home' }">星界</el-breadcrumb-item>
-            <el-breadcrumb-item>{{ currentTitle }}</el-breadcrumb-item>
+            <el-breadcrumb-item
+                v-for="(item, idx) in breadcrumbItems"
+                :key="`${idx}-${item.label}`"
+                :to="idx < breadcrumbItems.length - 1 ? item.to : undefined"
+            >
+              <span
+                  class="breadcrumb-node-text"
+                  :class="{
+                    'is-current': idx === breadcrumbItems.length - 1,
+                    'is-link': idx < breadcrumbItems.length - 1 && Boolean(item.to)
+                  }"
+                  :title="item.label"
+              >
+                {{ item.label }}
+              </span>
+            </el-breadcrumb-item>
           </el-breadcrumb>
         </div>
 
@@ -313,10 +327,14 @@
         </div>
       </el-header>
 
-      <!-- 内容区：带丝滑路由过渡动画与抽屉式汇率面板 -->
+      <!-- 内容区：带丝滑路由过渡动画、慢分包骨架屏缓冲与抽屉式汇率面板 -->
       <el-container class="antd-content-body">
         <el-main ref="pageViewRef" class="antd-page-view" :class="{ 'is-scroll-locked': isPageScrollLocked }">
-          <RouterView v-slot="{ Component, route: viewRoute }">
+          <PageSkeleton
+              v-if="routeSkeletonState.visible"
+              :variant="routeSkeletonState.variant"
+          />
+          <RouterView v-else v-slot="{ Component, route: viewRoute }">
             <Transition name="page-slide-blur" mode="out-in">
               <div :key="viewRoute.fullPath" class="page-transition-shell">
                 <component :is="Component" @updateUser="updateUser" :isDark="isDark" />
@@ -362,11 +380,20 @@ import { useDark } from "@vueuse/core";
 import dayjs from "dayjs";
 import Exchange from "@/views/Exchange.vue";
 import ParticleBackground from "@/components/ParticleBackground.vue";
+import PageSkeleton from "@/components/PageSkeleton.vue";
 import avatarFallback from "@/assets/avatar.jpg";
 import { IMAGE_FALLBACK_SRC } from "@/utils/imageFallback.js";
+import { routeSkeletonState } from "@/utils/skeletonBuffer.js";
 import request from "@/utils/request.js";
 import { useThemePalette } from "@/utils/theme.js";
 import { getStoredLoginUser } from "@/utils/auth.js";
+import {
+  breadcrumbState,
+  buildBreadcrumbs,
+  buildDocumentTitle,
+  resolveBreadcrumbKey,
+  resolveCachedEntityTitle
+} from "@/utils/breadcrumb.js";
 import { useAuthTransition } from "@/composables/useAuthTransition.js";
 
 const NARROW_SIDER_BREAKPOINT = 1100;
@@ -423,10 +450,33 @@ if (!data.user || !data.user.id) {
   router.replace("/login");
 }
 
-const currentTitle = computed(() => {
-  const raw = route.meta?.title || "当前页面";
-  return raw.replace(/^星界\s*-\s*/, "");
+const breadcrumbItems = computed(() => {
+  const currentKey = resolveBreadcrumbKey(route);
+  const matched = breadcrumbState.key === currentKey;
+  const dynamicTitle = matched && breadcrumbState.title
+    ? breadcrumbState.title
+    : resolveCachedEntityTitle(route);
+  return buildBreadcrumbs({
+    name: String(route.name || ""),
+    path: route.path,
+    params: route.params,
+    query: route.query,
+    metaTitle: route.meta?.title || "",
+    isAdmin: Number(data.user?.perm || 0) >= 10,
+    dynamicTitle,
+    previewReturnPath: matched ? breadcrumbState.previewReturnPath : ""
+  });
 });
+
+watch(
+  breadcrumbItems,
+  (items) => {
+    if (typeof document !== "undefined") {
+      document.title = buildDocumentTitle(items, route.meta?.title || "星界");
+    }
+  },
+  { immediate: true }
+);
 
 const userRoleLabel = computed(() => {
   const perm = data.user?.perm || 0;
@@ -1072,20 +1122,43 @@ html.dark .clock-date {
 }
 
 .antd-breadcrumb :deep(.el-breadcrumb__inner) {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 200px;
+}
+
+.breadcrumb-node-text {
   display: inline-block;
-  max-width: 240px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.4;
+}
+
+.breadcrumb-node-text.is-link {
+  color: var(--el-text-color-secondary);
+  font-weight: 500;
+  transition: color 0.18s ease;
+}
+
+.antd-breadcrumb :deep(.el-breadcrumb__inner.is-link:hover) .breadcrumb-node-text.is-link {
+  color: var(--el-color-primary);
+}
+
+.breadcrumb-node-text.is-current {
+  color: var(--el-text-color-primary);
+  font-weight: 600;
 }
 
 @media (max-width: 720px) {
-  .antd-breadcrumb :deep(.el-breadcrumb__item:first-child) {
+  .antd-breadcrumb :deep(.el-breadcrumb__item:not(:nth-last-child(-n+2))) {
     display: none;
   }
 
   .antd-breadcrumb :deep(.el-breadcrumb__inner) {
-    max-width: 150px;
+    max-width: 136px;
   }
 }
 

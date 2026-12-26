@@ -45,7 +45,9 @@
     </el-card>
 
     <!-- 计划卡片列表 -->
-    <el-card style="margin-top: 10px" v-if="data.tableData.length" v-loading="loading">
+    <PageSkeleton v-if="showSkeleton" variant="cards" :card-count="4" style="margin-top: 10px" />
+    <el-card style="margin-top: 10px" v-else-if="data.tableData.length" class="sr-table-shell">
+      <div v-if="isRefreshing" class="sr-refresh-indicator"></div>
       <div class="plan-cards-wrap">
         <div class="plan-cards-grid">
         <el-card
@@ -53,7 +55,7 @@
           :key="item.id"
           class="plan-card"
           shadow="hover"
-          @click="router.push('/main/planDetail?planId=' + item.id)"
+          @click="openPlanDetail(item)"
         >
           <div class="plan-card-body">
             <div class="plan-cover-frame">
@@ -160,7 +162,7 @@
     </el-card>
 
     <!-- 空状态 -->
-    <el-card style="margin-top: 10px" v-else v-loading="loading">
+    <el-card style="margin-top: 10px" v-else>
       <el-card class="empty-placeholder-card" shadow="never">
         <div class="empty-card-inner">
           <div class="empty-card-title">暂无存钱计划</div>
@@ -208,13 +210,16 @@ import { canAdminHideItem, promptGovernanceReason } from '@/utils/governance.js'
 import { createDebouncedTask } from '@/utils/billFilter.js'
 import { formatMoneyNumber } from '@/utils/planMedia.js'
 import { getPlanCoverFallbackSrc, resolvePlanCoverSrc } from '@/utils/planMediaAssets.js'
+import { cacheBreadcrumbEntities, setBreadcrumbContext } from '@/utils/breadcrumb.js'
+import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
+import PageSkeleton from '@/components/PageSkeleton.vue'
 import BossProgressBar from '@/components/BossProgressBar.vue'
 import PlanFormDialog from '@/components/plan/PlanFormDialog.vue'
 import PlanDepositModal from '@/components/plan/PlanDepositModal.vue'
 
 const router = useRouter()
 const fallbackCoverSrc = getPlanCoverFallbackSrc()
-const loading = ref(false)
+const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer()
 
 const formDialogVisible = ref(false)
 const formDialogMode = ref('create')
@@ -256,7 +261,7 @@ const isPlanExpired = (item) => {
 }
 
 const load = (animatePlanId = null, prevPct = null) => {
-  loading.value = true
+  const seq = beginLoad()
   request
     .get('/plans', {
       params: {
@@ -269,6 +274,7 @@ const load = (animatePlanId = null, prevPct = null) => {
       const list = res.data?.list || []
       data.tableData = list
       data.total = res.data?.total || 0
+      cacheBreadcrumbEntities('plan', list, 'name')
       list.forEach((p) => {
         const pct = getRealPercent(p)
         p.percent = pct
@@ -281,7 +287,7 @@ const load = (animatePlanId = null, prevPct = null) => {
       })
     })
     .finally(() => {
-      loading.value = false
+      endLoad(seq)
     })
 }
 
@@ -305,6 +311,14 @@ const handleSearch = () => {
 onBeforeUnmount(() => {
   autoPlanSearch.cancel()
 })
+
+const openPlanDetail = (item) => {
+  if (!item?.id) return
+  if (item.name) {
+    setBreadcrumbContext({ key: `planDetail:${item.id}`, title: item.name })
+  }
+  router.push(`/main/planDetail?planId=${item.id}`)
+}
 
 const handleAdd = () => {
   formDialogMode.value = 'create'

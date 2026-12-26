@@ -1,5 +1,7 @@
 <template>
   <div class="personal-bento-page">
+    <PageSkeleton v-if="showSkeleton" variant="profile" />
+    <template v-else>
     <!-- ================= 顶部云母个人名片 Hero 横幅 ================= -->
     <div class="profile-hero-card stagger-1">
       <div class="hero-ambient-glow"></div>
@@ -170,19 +172,58 @@
         <div class="right-security-stack">
           <!-- 卡片 1：API 与模型配置（密钥独立加密存储，不展示明文） -->
           <div class="bento-panel vault-panel">
-            <div class="panel-head">
+            <div class="panel-head vault-panel-head">
               <div class="panel-title-group">
                 <div class="panel-icon-box vault-icon">
                   <el-icon :size="18"><Key /></el-icon>
                 </div>
-                <div>
+                <div class="vault-title-text">
                   <h3 class="panel-title">API与模型配置</h3>
-                  <span class="panel-sub">密钥加密存储，支持自定义端点与思考强度</span>
+                  <span class="panel-sub">支持自定义端点与思考强度</span>
                 </div>
               </div>
-              <el-tag :type="hasStoredKey ? 'success' : 'warning'" effect="light" round>
-                {{ hasStoredKey ? '已加密存储' : '未配置密钥' }}
-              </el-tag>
+
+              <div class="vault-head-actions">
+                <el-popconfirm
+                    v-if="hasStoredKey"
+                    :width="248"
+                    confirm-button-text="确认清除"
+                    cancel-button-text="取消"
+                    confirm-button-type="danger"
+                    :icon="WarningFilled"
+                    icon-color="#f59e0b"
+                    title="确定要清除当前账户已保存的 API 密钥吗？"
+                    @confirm="clearStoredApiKey"
+                >
+                  <template #reference>
+                    <el-button
+                        type="danger"
+                        plain
+                        size="small"
+                        class="vault-head-btn vault-clear-btn"
+                        title="清除已存密钥"
+                        aria-label="清除已存密钥"
+                        :loading="savingKey || savingAiConfig"
+                    >
+                      <el-icon v-if="!(savingKey || savingAiConfig)"><Delete /></el-icon>
+                      <span class="vault-btn-label">清除已存</span>
+                    </el-button>
+                  </template>
+                </el-popconfirm>
+
+                <el-button
+                    type="primary"
+                    size="small"
+                    class="vault-head-btn vault-save-btn"
+                    title="保存配置"
+                    aria-label="保存配置"
+                    :loading="savingAiConfig"
+                    @click="saveAiConfiguration"
+                >
+                  <el-icon v-if="!savingAiConfig"><Check /></el-icon>
+                  <span class="vault-btn-label">保存配置</span>
+                </el-button>
+              </div>
             </div>
 
             <div class="vault-status-banner" :class="{ 'is-active': hasStoredKey }">
@@ -311,28 +352,6 @@
                   </button>
                 </div>
               </div>
-
-              <div class="vault-btn-row">
-                <el-button
-                    v-if="hasStoredKey"
-                    type="danger"
-                    plain
-                    class="vault-action-btn vault-clear-btn"
-                    :loading="savingKey || savingAiConfig"
-                    @click="clearStoredApiKey"
-                >
-                  <el-icon style="margin-right: 5px"><Delete /></el-icon>清除已存密钥
-                </el-button>
-                <el-button
-                    type="primary"
-                    class="vault-action-btn vault-save-btn"
-                    :loading="savingAiConfig"
-                    @click="saveAiConfiguration"
-                >
-                  <el-icon style="margin-right: 5px"><Check /></el-icon>
-                  {{ newApiKeyInput.trim() ? '保存密钥与配置' : '保存模型配置' }}
-                </el-button>
-              </div>
             </div>
           </div>
 
@@ -431,6 +450,7 @@
         </div>
       </el-col>
     </el-row>
+    </template>
 
     <!-- ================= 弹窗 1：编辑个人基本资料 ================= -->
     <el-dialog
@@ -653,13 +673,15 @@ import request from "@/utils/request.js";
 import { buildApiUrl } from "@/utils/apiBase.js";
 
 const uploadActionUrl = buildApiUrl('/files/upload');
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import defaultAvatar from "@/assets/avatar.jpg";
 import { IMAGE_FALLBACK_SRC, handleImageError } from "@/utils/imageFallback.js";
 import { useThemePalette } from "@/utils/theme.js";
 
 import { validatePasswordRule, validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
 import { getStoredLoginUser, updateStoredLoginUser } from "@/utils/auth.js";
+import PageSkeleton from "@/components/PageSkeleton.vue";
+import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
 import AiModelLogo from "@/components/AiModelLogo.vue";
 import {
   DEFAULT_AI_BASE_URL,
@@ -679,6 +701,7 @@ const router = useRouter();
 const emit = defineEmits(["updateUser"]);
 const { fontSizePresets, activeFontSize: currentFontSize, applyGlobalFontSize } = useThemePalette();
 const { logoutWithSplash } = useAuthTransition();
+const { showSkeleton, wrapLoad } = useSkeletonBuffer();
 
 const handleFontSizeChange = (val) => {
   applyGlobalFontSize(val);
@@ -834,9 +857,9 @@ const loadProfile = () => {
       : data.user.perm >= 10
       ? "/admins/" + data.user.id
       : null;
-  if (!url) return;
+  if (!url) return Promise.resolve();
 
-  request.get(url).then((res) => {
+  return request.get(url).then((res) => {
     if (res.code === 200 && res.data) {
       hasStoredKey.value = !!(res.data.hasApiKey || res.data.apiKey);
       // 不保留任何 sk-xxxx 掩码字符串
@@ -1020,41 +1043,29 @@ const saveAiConfiguration = async () => {
   }
 };
 
-const clearStoredApiKey = () => {
-  ElMessageBox.confirm(
-    "确定要清除当前账户已加密保存的 DeepSeek API 密钥吗？",
-    "清除密钥确认",
-    {
-      confirmButtonText: "确认清除",
-      cancelButtonText: "取消",
-      type: "warning"
+const clearStoredApiKey = async () => {
+  const api = getUpdateEndpoint();
+  if (!api) return;
+  savingKey.value = true;
+  try {
+    const payload = {
+      id: data.user.id,
+      perm: data.user.perm,
+      username: data.form.username || data.user.username,
+      apiKey: "__CLEAR__"
+    };
+    const res = await request.put(api, payload);
+    if (res.code === 200) {
+      hasStoredKey.value = false;
+      newApiKeyInput.value = "";
+      syncLocalStorageUser();
+      ElMessage.success("已清除存储的 API 密钥");
+    } else {
+      ElMessage.error(res.msg || "操作失败");
     }
-  )
-    .then(async () => {
-      const api = getUpdateEndpoint();
-      if (!api) return;
-      savingKey.value = true;
-      try {
-        const payload = {
-          id: data.user.id,
-          perm: data.user.perm,
-          username: data.form.username || data.user.username,
-          apiKey: "__CLEAR__"
-        };
-        const res = await request.put(api, payload);
-        if (res.code === 200) {
-          hasStoredKey.value = false;
-          newApiKeyInput.value = "";
-          syncLocalStorageUser();
-          ElMessage.success("已清除存储的 API 密钥");
-        } else {
-          ElMessage.error(res.msg || "操作失败");
-        }
-      } finally {
-        savingKey.value = false;
-      }
-    })
-    .catch(() => {});
+  } finally {
+    savingKey.value = false;
+  }
 };
 
 // ==================== 修改登录密码弹窗逻辑 ====================
@@ -1211,9 +1222,7 @@ watch(
 
 onMounted(() => {
   applyGlobalFontSize(currentFontSize.value);
-  loadProfile();
-  loadAiPreferences();
-  loadLoginSessions();
+  wrapLoad(() => Promise.all([loadProfile(), loadAiPreferences(), loadLoginSessions()]));
 });
 </script>
 
@@ -1393,8 +1402,9 @@ html.dark .profile-hero-card {
 }
 
 .hero-btn {
-  min-width: 148px;
-  height: 38px;
+  min-width: calc(108px * var(--app-font-scale, 1));
+  height: calc(36px * var(--app-font-scale, 1));
+  padding: 0 calc(16px * var(--app-font-scale, 1));
   border-radius: 10px !important;
   font-weight: 600;
   margin: 0 !important;
@@ -1771,27 +1781,81 @@ html.dark .bio-showcase-box {
   gap: 12px;
 }
 
-.vault-btn-row {
+.vault-panel {
+  container-type: inline-size;
+  container-name: vaultPanel;
+}
+
+.vault-panel-head {
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.vault-panel-head .panel-title-group {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.vault-title-text {
+  min-width: 0;
+}
+
+.vault-head-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  flex-wrap: wrap;
-  padding-top: 4px;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
-.vault-btn-row :deep(.vault-action-btn) {
-  border-radius: 10px !important;
+.vault-head-actions :deep(.vault-head-btn) {
+  height: calc(32px * var(--app-font-scale, 1));
+  padding: 0 calc(11px * var(--app-font-scale, 1));
+  border-radius: 9px !important;
   font-weight: 600;
-  min-width: 124px;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  margin: 0 !important;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
-.vault-btn-row :deep(.vault-save-btn) {
+.vault-head-actions :deep(.vault-btn-label) {
+  margin-left: 5px;
+}
+
+.vault-head-actions :deep(.vault-save-btn) {
   box-shadow: 0 4px 12px rgba(var(--theme-rgb), 0.25);
 }
 
-.vault-btn-row :deep(.vault-action-btn:hover:not(:disabled)) {
+.vault-head-actions :deep(.vault-head-btn:hover:not(:disabled)) {
   transform: translateY(-1px);
+}
+
+@container vaultPanel (max-width: 360px) {
+  .vault-head-actions :deep(.vault-head-btn) {
+    width: calc(32px * var(--app-font-scale, 1));
+    min-width: calc(32px * var(--app-font-scale, 1));
+    padding: 0;
+    justify-content: center;
+  }
+
+  .vault-head-actions :deep(.vault-btn-label) {
+    display: none;
+  }
+}
+
+@media (max-width: 540px) {
+  .vault-head-actions :deep(.vault-head-btn) {
+    width: calc(32px * var(--app-font-scale, 1));
+    min-width: calc(32px * var(--app-font-scale, 1));
+    padding: 0;
+    justify-content: center;
+  }
+
+  .vault-head-actions :deep(.vault-btn-label) {
+    display: none;
+  }
 }
 
 .security-row {
