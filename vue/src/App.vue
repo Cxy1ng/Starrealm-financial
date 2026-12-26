@@ -28,8 +28,8 @@ startBootTransition(router.isReady())
 html, body {
   margin: 0;
   padding: 0;
-  height: 100vh;
-  overflow: hidden;
+  min-height: 100dvh;
+  overflow-x: hidden;
 }
 
 .root-fade-enter-active,

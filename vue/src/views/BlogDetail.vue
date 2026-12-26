@@ -849,4 +849,41 @@ html.dark .nb-comment-slot-card {
   font-size: 13px;
   color: var(--el-text-color-secondary);
 }
+
+@media (max-width: 680px) {
+  .nb-detail-page {
+    gap: 12px;
+  }
+
+  .nb-hero-banner {
+    min-height: 220px;
+    border-radius: 14px;
+    padding: 14px 16px 18px;
+  }
+
+  .nb-hero-footer {
+    margin-top: 24px;
+  }
+
+  .nb-hero-title {
+    font-size: calc(21px * var(--app-font-scale, 1));
+  }
+
+  .glass-pill-btn {
+    height: 32px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+
+  .nb-article-card {
+    padding: 18px 16px;
+    border-radius: 14px;
+  }
+
+  .nb-footer-actions-card,
+  .nb-comment-slot-card {
+    padding: 14px 16px;
+    border-radius: 12px;
+  }
+}
 </style>

@@ -13,7 +13,7 @@
         <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
         <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         <el-button type="success" :icon="Plus" @click="handleAdd" v-if="currentUser.perm === 15">添加管理员</el-button>
-        <el-button type="danger" :icon="Delete" @click="delBatch" v-if="currentUser.perm === 15">批量删除</el-button>
+        <el-button type="danger" :icon="Delete" :disabled="!data.ids.length" @click="delBatch" v-if="currentUser.perm === 15">批量删除</el-button>
       </div>
     </el-card>
     <el-card style="margin-top: 10px">
@@ -144,7 +144,7 @@
               :show-file-list="false"
               :on-success="handleAvatarSuccess"
           >
-            <img v-if="data.form.avatar" :src="data.form.avatar" class="avatar" @error="handleImageError" />
+            <img v-if="data.form.avatar" :src="data.form.avatar" alt="管理员头像预览" class="avatar" @error="handleImageError" />
             <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
           </el-upload>
         </el-form-item>

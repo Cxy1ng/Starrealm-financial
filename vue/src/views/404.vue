@@ -45,18 +45,21 @@ const handleReturn = () => {
 
 <style scoped>
 .notfound-page {
-  height: 100vh;
-  width: 100vw;
+  min-height: 100dvh;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
   background: var(--el-bg-color-page, #f8fafc);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
   transition: background-color 0.3s ease;
 }
 
-:deep(html.dark) .notfound-page,
+:global(html.dark) .notfound-page,
 .notfound-page.dark {
   background: #0b0f19;
 }
@@ -66,6 +69,7 @@ const handleReturn = () => {
   z-index: 5;
   text-align: center;
   padding: 36px 48px;
+  width: 100%;
   max-width: 520px;
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.82) !important;
@@ -76,7 +80,7 @@ const handleReturn = () => {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-:deep(html.dark) .notfound-card,
+:global(html.dark) .notfound-card,
 .dark .notfound-card {
   background: rgba(18, 24, 38, 0.82) !important;
   border-color: rgba(255, 255, 255, 0.08) !important;
@@ -92,7 +96,7 @@ const handleReturn = () => {
   transition: filter 0.3s ease;
 }
 
-:deep(html.dark) .notfound-illustration,
+:global(html.dark) .notfound-illustration,
 .dark .notfound-illustration {
   filter: drop-shadow(0 8px 28px rgba(var(--theme-rgb, 22, 119, 255), 0.32)) brightness(0.92);
 }
@@ -116,5 +120,24 @@ const handleReturn = () => {
   font-weight: 600;
   border-radius: 10px;
   box-shadow: 0 6px 18px rgba(var(--theme-rgb, 22, 119, 255), 0.28);
+}
+
+@media (max-width: 540px) {
+  .notfound-card {
+    padding: 26px 18px;
+    border-radius: 16px;
+  }
+
+  .notfound-illustration {
+    max-width: 220px;
+  }
+
+  .notfound-title {
+    font-size: 20px;
+  }
+
+  .notfound-btn {
+    width: 100%;
+  }
 }
 </style>

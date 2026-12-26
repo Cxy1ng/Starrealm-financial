@@ -20,7 +20,7 @@
         <el-input
           v-if="isAdmin"
           v-model="filters.userName"
-          style="width: 190px"
+          class="blackroom-user-input"
           placeholder="输入归属用户名分组筛选"
           clearable
           @keyup.enter="loadActive(1)"
@@ -397,11 +397,19 @@ onMounted(loadAllCounts)
   gap: 10px;
   flex-wrap: wrap;
 }
+.blackroom-user-input {
+  width: 190px;
+}
 .gov-pagination {
   margin-top: 15px;
 }
 .gov-empty-inline {
   padding: 28px 12px;
   color: var(--el-text-color-secondary);
+}
+@media (max-width: 640px) {
+  .blackroom-user-input {
+    width: 100%;
+  }
 }
 </style>

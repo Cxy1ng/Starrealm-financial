@@ -28,7 +28,7 @@
           <el-popover
               v-model:visible="categoryPopoverVisible"
               placement="bottom-start"
-              :width="350"
+              :width="isUltraNarrow ? 304 : 350"
               trigger="click"
               popper-class="bill-category-popover"
               @show="ensureCategoriesLoaded"
@@ -174,6 +174,7 @@
               class="btn-action btn-toolbar-delete"
               :class="{ 'is-icon-only': isUltraNarrow }"
               :icon="Delete"
+              :disabled="!data.ids.length"
               title="批量删除"
               aria-label="批量删除"
               @click="delBatch"
@@ -218,7 +219,97 @@
       <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
       <PageSkeleton v-if="showSkeleton" variant="table" :rows="8" :columns="6" />
       <template v-else>
+      <div v-if="isMobileCardView" class="mobile-bill-list">
+        <div v-if="data.tableData.length" class="mobile-bill-select-bar">
+          <el-checkbox
+              :model-value="isMobilePageAllSelected"
+              :indeterminate="isMobilePageIndeterminate"
+              @change="toggleMobileSelectAll"
+          >
+            全选本页
+          </el-checkbox>
+          <span v-if="data.ids.length" class="mobile-selected-hint num-font">
+            已选 {{ data.ids.length }} 笔
+          </span>
+        </div>
+
+        <div v-if="!data.tableData.length" class="empty-table-placeholder">
+          <div class="empty-table-title">暂无收支账单数据</div>
+          <div class="empty-table-sub">当前没有任何账单记录，您可以点击上方「新建账单」或「导入」添加账单</div>
+        </div>
+
+        <div
+            v-for="row in data.tableData"
+            :key="row.id"
+            class="mobile-bill-card"
+            :class="{ 'is-selected': isMobileRowSelected(row.id) }"
+            @click="handleRowClick(row, null, $event)"
+        >
+          <div class="mobile-card-top">
+            <div class="mobile-card-badges">
+              <el-checkbox
+                  :model-value="isMobileRowSelected(row.id)"
+                  @click.stop
+                  @change="(checked) => toggleMobileCardRow(row, checked)"
+              />
+              <span class="cat-pill" :class="getCategoryClass(row.category)">
+                {{ row.category || '未分类' }}
+              </span>
+              <span class="status-pill" :class="'status-' + getStatusMeta(row.status, row.type).type">
+                <span class="status-dot"></span>
+                <span>{{ getStatusMeta(row.status, row.type).label }}</span>
+              </span>
+            </div>
+            <div class="num-font amount-main" :class="row.type === '支出' ? 'amount-expense' : 'amount-income'">
+              {{ row.type === '支出' ? '-' : '+' }}¥{{ Number(row.amount || 0).toFixed(2) }}
+            </div>
+          </div>
+
+          <div class="mobile-card-merchant">
+            <span class="cell-title">{{ getMerchantDisplay(row).title }}</span>
+            <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag">转译</span>
+            <span v-if="getMerchantDisplay(row).hasSub" class="mobile-card-sub">
+              · {{ getMerchantDisplay(row).sub }}
+            </span>
+          </div>
+
+          <div class="mobile-card-bottom">
+            <div class="mobile-card-meta">
+              <span class="num-font">{{ splitDateTime(row.time).date }} {{ splitDateTime(row.time).clock }}</span>
+              <span v-if="row.payment && row.payment !== '/'" class="payment-cell-badge">
+                <span class="payment-mini-icon" v-html="getPaymentMiniSvg(row.payment)"></span>
+                <span class="payment-label-text">{{ row.payment }}</span>
+              </span>
+            </div>
+            <div class="table-action-group" @click.stop>
+              <button
+                  v-if="!isAdmin"
+                  type="button"
+                  class="action-link-btn is-edit"
+                  title="编辑"
+                  aria-label="编辑"
+                  @click.stop="handleUpdate(row)"
+              >
+                <el-icon><Edit /></el-icon>
+                <span>编辑</span>
+              </button>
+              <button
+                  type="button"
+                  class="action-link-btn is-del"
+                  title="删除"
+                  aria-label="删除"
+                  @click.stop="handleDelete(row.id)"
+              >
+                <el-icon><Delete /></el-icon>
+                <span>删除</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <el-table
+          v-else
           :data="data.tableData"
           class="custom-bill-table main-bill-table"
           :class="{ 'is-double-table': layoutMode === 'double', 'is-ultra-narrow-table': isUltraNarrow }"
@@ -684,7 +775,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="data.formVisible = false">取消</el-button>
-          <el-button type="primary" @click="save">
+          <el-button type="primary" :loading="savingBill" :disabled="savingBill" @click="save">
             {{ data.form.id ? '保存修改' : '确认记账' }}
           </el-button>
         </div>
@@ -741,6 +832,8 @@ const layoutMode = ref('single'); // 由容器实际净宽与字体倍率自动�
 const isCompactFilterRow = ref(false);
 const isCompactToolbarRow = ref(false);
 const isUltraNarrow = ref(false);
+const isMobileCardView = ref(false);
+const savingBill = ref(false);
 const categoryPopoverVisible = ref(false);
 const dateRangeWrapRef = ref(null);
 
@@ -1056,6 +1149,8 @@ const load = () => {
   }).then(res => {
     data.tableData = res.data?.list || [];
     data.total = res.data?.total || 0;
+    data.rows = [];
+    data.ids = [];
   }).finally(() => {
     endBillLoad(seq);
   });
@@ -1090,6 +1185,42 @@ const updateResponsiveLayout = () => {
     isCompactFilterRow.value = (width / scale) < 775;
     isCompactToolbarRow.value = (width / scale) < 550;
     isUltraNarrow.value = (width / scale) < 520;
+    isMobileCardView.value = (width / scale) < 700;
+  }
+};
+
+const isMobileRowSelected = (id) => data.ids.includes(id);
+
+const isMobilePageAllSelected = computed(
+  () => data.tableData.length > 0 && data.tableData.every((item) => data.ids.includes(item.id))
+);
+
+const isMobilePageIndeterminate = computed(() => {
+  if (!data.tableData.length) return false;
+  const count = data.tableData.filter((item) => data.ids.includes(item.id)).length;
+  return count > 0 && count < data.tableData.length;
+});
+
+const toggleMobileCardRow = (row, checked) => {
+  if (!row?.id) return;
+  const exists = data.ids.includes(row.id);
+  const shouldSelect = checked === undefined ? !exists : Boolean(checked);
+  if (shouldSelect && !exists) {
+    data.rows = [...data.rows, row];
+    data.ids = [...data.ids, row.id];
+  } else if (!shouldSelect && exists) {
+    data.rows = data.rows.filter((item) => item.id !== row.id);
+    data.ids = data.ids.filter((id) => id !== row.id);
+  }
+};
+
+const toggleMobileSelectAll = (checked) => {
+  if (checked) {
+    data.rows = [...data.tableData];
+    data.ids = data.tableData.map((item) => item.id);
+  } else {
+    data.rows = [];
+    data.ids = [];
   }
 };
 
@@ -1286,6 +1417,7 @@ const handleSelectionChange = (rows) => {
 };
 
 const save = () => {
+  if (savingBill.value) return;
   formRef.value.validate((valid) => {
     if (valid) {
       data.form.id ? update() : add();
@@ -1294,6 +1426,8 @@ const save = () => {
 };
 
 const add = () => {
+  if (savingBill.value) return;
+  savingBill.value = true;
   request.post('/bills', buildBillSavePayload(data.form)).then(res => {
     if (res.code === 200) {
       data.formVisible = false;
@@ -1302,10 +1436,14 @@ const add = () => {
     } else {
       ElMessage.error(res.msg);
     }
+  }).finally(() => {
+    savingBill.value = false;
   });
 };
 
 const update = () => {
+  if (savingBill.value) return;
+  savingBill.value = true;
   const payload = buildBillSavePayload(data.form);
   request.put('/bills/' + payload.id, payload).then(res => {
     if (res.code === 200) {
@@ -1315,6 +1453,8 @@ const update = () => {
     } else {
       ElMessage.error(res.msg);
     }
+  }).finally(() => {
+    savingBill.value = false;
   });
 };
 
@@ -2321,6 +2461,114 @@ html.dark :deep(.el-pagination.is-background .el-pager li.is-active) {
   cursor: pointer;
 }
 
+/* 移动端账单卡片流（<700px 容器自动启用，避免长表横划） */
+.mobile-bill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+.mobile-bill-select-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--bg-elevated, var(--table-row-alt-bg, #f8fafc));
+  border: 1px solid var(--border-subtle, var(--table-divider, rgba(15, 23, 42, 0.08)));
+}
+
+.mobile-selected-hint {
+  font-size: calc(12px * var(--app-font-scale, 1));
+  font-weight: 600;
+  color: var(--el-color-primary);
+}
+
+.mobile-bill-card {
+  border-radius: 12px;
+  padding: 12px 13px;
+  background: var(--bg-elevated, var(--table-row-alt-bg, #f8fafc));
+  border: 1px solid var(--border-subtle, var(--table-border-color, rgba(15, 23, 42, 0.08)));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.mobile-bill-card.is-selected {
+  border-color: var(--el-color-primary);
+  background: rgba(var(--theme-rgb, 22, 119, 255), 0.08);
+}
+
+.mobile-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobile-card-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mobile-card-merchant {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  font-size: calc(13.5px * var(--app-font-scale, 1));
+  line-height: 1.45;
+}
+
+.mobile-card-merchant .cell-title {
+  font-weight: 600;
+  color: var(--text-main, #0f172a);
+}
+
+.mobile-card-sub {
+  color: var(--text-sub, #64748b);
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  word-break: break-word;
+}
+
+.mobile-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-subtle, var(--table-divider, rgba(15, 23, 42, 0.08)));
+}
+
+.mobile-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: calc(12px * var(--app-font-scale, 1));
+  color: var(--text-muted, #94a3b8);
+  min-width: 0;
+}
+
+@media (max-width: 560px) {
+  .table-pagination-row {
+    justify-content: center;
+    padding: 12px;
+  }
+
+  .table-pagination-row :deep(.el-pagination) {
+    justify-content: center;
+  }
+}
+
 </style>
 
 <style>
@@ -2982,5 +3230,41 @@ html.dark .bill-daterange-popper .el-picker-panel__icon-btn {
 
 html.dark .bill-daterange-popper .el-picker-panel__icon-btn:hover {
   color: var(--theme-light, #60a5fa);
+}
+
+@media (max-width: 600px) {
+  .bill-modal-dialog .bill-detail-kv-grid,
+  .bill-modal-dialog .bill-editor-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .bill-modal-dialog .bill-detail-span-2,
+  .bill-modal-dialog .bill-form-span-2 {
+    grid-column: span 1;
+  }
+
+  .bill-modal-dialog .bill-detail-footer {
+    flex-wrap: wrap;
+  }
+
+  .bill-modal-dialog .bill-detail-footer-right {
+    margin-left: auto;
+  }
+
+  .bill-category-popover {
+    max-width: calc(100vw - 24px) !important;
+  }
+
+  .bill-category-popover .category-columns-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bill-category-popover .category-col.is-income-col {
+    padding-left: 0;
+    padding-top: 10px;
+    border-left: none;
+    border-top: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.08));
+  }
 }
 </style>

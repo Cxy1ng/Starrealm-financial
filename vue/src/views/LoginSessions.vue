@@ -37,6 +37,52 @@
       <div class="sr-table-shell">
         <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
         <PageSkeleton v-if="showSkeleton" variant="table" :rows="5" :columns="6" />
+        <template v-else-if="isMobileSession">
+          <el-empty v-if="!loginSessions.length" description="近 30 天内暂无登录设备记录" :image-size="64" />
+          <div v-else class="mobile-session-list">
+            <div v-for="row in loginSessions" :key="row.id" class="mobile-session-card">
+              <div class="mobile-session-top">
+                <div class="session-device-cell">
+                  <span class="session-device-name">{{ row.deviceName || '未知设备' }}</span>
+                  <el-tag v-if="row.current" size="small" type="primary" effect="plain">本机</el-tag>
+                  <el-tag size="small" type="info" effect="plain">
+                    {{ row.rememberMe === 1 ? '7天免登录' : '普通会话' }}
+                  </el-tag>
+                </div>
+                <el-tag
+                  :type="getSessionStatusMeta(row).tagType"
+                  :effect="getSessionStatusMeta(row).effect"
+                  size="small"
+                >
+                  {{ getSessionStatusMeta(row).label }}
+                </el-tag>
+              </div>
+              <div class="mobile-session-meta num-font">
+                <span>IP：{{ row.clientIp || '-' }}</span>
+                <span>登录：{{ formatSessionTime(row.loginTime) }}</span>
+                <span>活跃：{{ formatSessionTime(row.lastActiveTime) }}</span>
+              </div>
+              <div class="mobile-session-foot">
+                <span v-if="row.status === 'REVOKED' && row.revokeReason" class="mobile-session-reason">
+                  原因：{{ row.revokeReason }}
+                </span>
+                <span v-else class="session-muted-note num-font">
+                  {{ row.current ? '当前正在使用' : formatSessionTime(row.revokeTime) }}
+                </span>
+                <el-button
+                  v-if="row.status === 'ACTIVE' && !row.current"
+                  link
+                  type="danger"
+                  size="small"
+                  :loading="revokingSessionId === row.id"
+                  @click="revokeSingleSession(row)"
+                >
+                  撤销信任
+                </el-button>
+              </div>
+            </div>
+          </div>
+        </template>
         <el-table
             v-else
             :data="loginSessions"
@@ -119,7 +165,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ArrowLeft, Monitor, Refresh } from "@element-plus/icons-vue";
@@ -133,6 +179,15 @@ const loginSessions = ref([]);
 const loadingSessions = ref(false);
 const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer();
 const revokingSessionId = ref(null);
+const sessionMobileMedia =
+  typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(max-width: 700px)")
+    : null;
+const isMobileSession = ref(Boolean(sessionMobileMedia?.matches));
+
+const handleSessionMediaChange = (event) => {
+  isMobileSession.value = Boolean(event?.matches);
+};
 const revokingOthers = ref(false);
 
 const activeSessionCount = computed(() =>
@@ -217,7 +272,12 @@ const revokeAllOtherSessions = async () => {
 };
 
 onMounted(() => {
+  sessionMobileMedia?.addEventListener("change", handleSessionMediaChange);
   loadLoginSessions();
+});
+
+onBeforeUnmount(() => {
+  sessionMobileMedia?.removeEventListener("change", handleSessionMediaChange);
 });
 </script>
 
@@ -313,5 +373,67 @@ html.dark .bento-panel {
 .session-muted-note {
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+.mobile-session-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mobile-session-card {
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--table-border-color, #d3e1f4);
+  background: var(--table-row-alt-bg, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html.dark .mobile-session-card {
+  background: rgba(15, 23, 42, 0.56);
+  border-color: var(--table-border-color, #1e2c46);
+}
+
+.mobile-session-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobile-session-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.mobile-session-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.2);
+}
+
+.mobile-session-reason {
+  font-size: 12px;
+  color: var(--el-color-warning);
+}
+
+@media (max-width: 640px) {
+  .bento-panel {
+    padding: 14px 12px;
+    border-radius: 14px;
+  }
+
+  .panel-head {
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+  }
 }
 </style>

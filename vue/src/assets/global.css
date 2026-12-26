@@ -1541,6 +1541,26 @@ code {
   width: min(calc(430px * var(--app-font-scale, 1)), calc(100vw - 16px)) !important;
 }
 
+@media (max-width: 899px) {
+  .antd-sider.is-mobile-drawer {
+    width: min(272px, 82vw) !important;
+    max-width: 82vw !important;
+    flex: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .el-drawer.rtl,
+  .assistant-drawer.el-drawer {
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
+
+  .el-popover.el-popper.notif-popover {
+    max-width: calc(100vw - 20px) !important;
+  }
+}
+
 /* 方案一：表格工具栏标准化按钮配色（全站页面完全统一，杜绝在蛋黄琥珀主题下撞色） */
 .btn-toolbar-reset,
 .el-button.btn-toolbar-reset {
@@ -2026,5 +2046,114 @@ img.sr-img-fallback {
   }
   100% {
     transform: translateX(280%);
+  }
+}
+
+/* ================= 全站窄屏与移动端统一底座规范（GOAL-13） ================= */
+@media (max-width: 720px) {
+  .el-date-editor.el-range-editor {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  .el-picker-panel.el-date-range-picker {
+    width: min(336px, 94vw) !important;
+    max-width: 94vw !important;
+  }
+
+  .el-date-range-picker .el-picker-panel__body-wrapper,
+  .el-date-range-picker .el-picker-panel__body {
+    width: 100% !important;
+    min-width: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .el-date-range-picker__content {
+    width: 100% !important;
+    float: none !important;
+    border-right: none !important;
+    padding: 12px !important;
+  }
+
+  .el-date-range-picker__content.is-left {
+    border-bottom: 1px solid var(--el-border-color-lighter) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .el-dialog {
+    --el-dialog-padding-primary: 16px;
+  }
+
+  .el-dialog__header {
+    padding: 16px 16px 10px !important;
+  }
+
+  .el-dialog__body {
+    padding: 12px 16px !important;
+  }
+
+  .el-dialog__footer {
+    padding: 10px 16px 16px !important;
+  }
+
+  .el-form-item__label,
+  .el-form-item__label-wrap {
+    white-space: normal !important;
+    word-break: break-word !important;
+  }
+
+  .el-dialog .el-form:not(.el-form--inline) .el-form-item {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  .el-dialog .el-form:not(.el-form--inline) .el-form-item__label {
+    width: auto !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    line-height: 1.45 !important;
+    min-height: auto !important;
+    padding: 0 0 6px 0 !important;
+    margin-bottom: 0 !important;
+  }
+
+  .table-search-row {
+    gap: 8px !important;
+  }
+
+  .table-search-row .el-input,
+  .table-search-row .el-select,
+  .table-search-row .search-input,
+  .table-search-row .search-date {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .el-pagination {
+    flex-wrap: wrap !important;
+    row-gap: 8px !important;
+    justify-content: center !important;
+  }
+}
+
+@media (max-width: 768px) {
+  /* 全站桌面宽表移动端止血：解除右侧操作列固定定位，防止窄屏下遮挡左侧数据区 */
+  .el-table .el-table__fixed-right,
+  .el-table .el-table-fixed-column--right {
+    position: static !important;
+    right: auto !important;
+    box-shadow: none !important;
+  }
+
+  .el-table__body-wrapper,
+  .el-scrollbar__wrap {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .el-card__body,
+  .card {
+    padding: 12px !important;
   }
 }

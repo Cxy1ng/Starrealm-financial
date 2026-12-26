@@ -1,19 +1,6 @@
 <template>
   <div class="auth-container">
-    <video
-        ref="bgVideoRef"
-        class="loginbg"
-        :src="loginBgVideoUrl"
-        autoplay
-        loop
-        muted
-        playsinline
-        preload="auto"
-        disablePictureInPicture
-        controlsList="nodownload"
-    ></video>
-    <div class="bg-overlay"></div>
-    <ParticleBackground :isDark="isDark" :particleCount="55" />
+    <AuthMediaBackground :is-dark="isDark" :particle-count="55" />
 
     <div class="auth-shell">
       <div class="brand-showcase stagger-1">
@@ -152,22 +139,18 @@ import { ElMessage } from "element-plus";
 import { Check, Sunny, Moon } from "@element-plus/icons-vue";
 import { useDark } from "@vueuse/core";
 import { request } from "@/utils/request.js";
-import ParticleBackground from "@/components/ParticleBackground.vue";
+import AuthMediaBackground from "@/components/AuthMediaBackground.vue";
 import LegalAgreementDialog from "@/components/LegalAgreementDialog.vue";
 import ContactSupportPopover from "@/components/ContactSupportPopover.vue";
 import { useThemePalette } from "@/utils/theme.js";
 import { runAuthPageTurnTransition } from "@/utils/themeTransition.js";
-import { useLoopingVideo } from "@/composables/useLoopingVideo.js";
 import { hasAgreedLegalTerms, setAgreedLegalTerms } from "@/utils/cookie.js";
 import { validatePasswordRule, validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
-import loginBgVideoUrl from "@/assets/loginbg1080.mp4";
 
 const router = useRouter();
 const loading = ref(false);
 const formRef = ref();
 const authCardRef = ref(null);
-const bgVideoRef = ref(null);
-useLoopingVideo(bgVideoRef);
 const isDark = useDark();
 const { presets, activeThemeKey, applyThemePalette, activeFontSize, applyGlobalFontSize } = useThemePalette();
 
@@ -262,38 +245,23 @@ const register = () => {
 .auth-container {
   isolation: isolate;
   position: relative;
-  height: 100vh;
-  width: 100vw;
-  overflow: hidden;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-}
-
-.loginbg {
-  object-fit: cover;
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -2;
-  transform: translateZ(0) scale(1.02);
-  filter: blur(3px);
-  will-change: transform;
-}
-
-.bg-overlay {
-  position: fixed;
-  inset: 0;
-  background: radial-gradient(circle at 20% 50%, rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.78));
-  z-index: -1;
-  pointer-events: none;
 }
 
 .auth-shell {
   position: relative;
   z-index: 5;
-  width: min(1040px, 92vw);
+  width: min(1040px, 100%);
+  margin: auto 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -697,6 +665,26 @@ html.dark .xingjie-logo-svg {
   }
   .auth-shell {
     justify-content: center;
+  }
+  .auth-corner-support {
+    position: static;
+    margin-top: 16px;
+    display: flex;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 540px) {
+  .auth-container {
+    padding: calc(14px + env(safe-area-inset-top, 0px)) 14px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  .auth-card-frame {
+    width: 100%;
+    border-radius: 18px;
+  }
+  .mica-auth-card {
+    padding: 30px 20px;
+    border-radius: 18px;
   }
 }
 </style>

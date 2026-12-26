@@ -226,6 +226,7 @@ html.dark .period-chip.is-active {
 
 .heatmap-scroll-box {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   padding-bottom: 4px;
 }
 
@@ -373,5 +374,23 @@ html.dark .heat-cell.level-4 {
 .tip-breakdown {
   opacity: 0.85;
   font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .heatmap-card {
+    padding: 12px 14px;
+    border-radius: 12px;
+  }
+
+  .heatmap-header {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .heatmap-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
 }
 </style>

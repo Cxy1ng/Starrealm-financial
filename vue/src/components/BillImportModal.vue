@@ -2479,4 +2479,60 @@ html:not(.dark) .conflict-reason-badge {
 .btn-toolbar-create:hover {
   filter: brightness(1.07);
 }
+
+@media (max-width: 768px) {
+  .wizard-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .step-main-body {
+    padding: 14px;
+  }
+
+  .channel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .precheck-stat-grid,
+  .report-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 500px) {
+  .wizard-stepper {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .stepper-item {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .stepper-title {
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    white-space: normal;
+  }
+
+  .channel-grid,
+  .precheck-stat-grid,
+  .report-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .conflict-info-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .conflict-info-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
 </style>

@@ -46,7 +46,7 @@
         </el-upload>
 
         <div class="cropper-zoom-bar">
-          <el-button circle size="small" :disabled="!imageLoaded || zoom <= 1" @click="adjustZoom(-0.12)">-</el-button>
+          <el-button circle class="cropper-zoom-btn" :disabled="!imageLoaded || zoom <= 1" @click="adjustZoom(-0.12)">-</el-button>
           <el-slider
               v-model="zoom"
               :min="1"
@@ -54,10 +54,10 @@
               :step="0.02"
               :disabled="!imageLoaded"
               :show-tooltip="false"
-              style="width: 140px"
+              class="cropper-zoom-slider"
               @input="drawCropper"
           />
-          <el-button circle size="small" :disabled="!imageLoaded || zoom >= 3" @click="adjustZoom(0.12)">+</el-button>
+          <el-button circle class="cropper-zoom-btn" :disabled="!imageLoaded || zoom >= 3" @click="adjustZoom(0.12)">+</el-button>
           <span class="zoom-val num-font">{{ zoom.toFixed(2) }}x</span>
         </div>
       </div>
@@ -84,7 +84,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Picture, Upload } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request.js'
@@ -110,9 +110,28 @@ const panX = ref(0)
 const panY = ref(0)
 const imageLoaded = ref(false)
 const uploading = ref(false)
+const viewportWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1024)
 
-const boxWidth = computed(() => 440)
+const boxWidth = computed(() => Math.min(440, Math.max(240, viewportWidth.value - 88)))
 const boxHeight = computed(() => Math.max(140, Math.round(boxWidth.value / Math.max(0.4, props.aspectRatio))))
+
+const handleWindowResize = () => {
+  if (typeof window === 'undefined') return
+  viewportWidth.value = window.innerWidth
+  nextTick(drawCropper)
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', handleWindowResize)
+  }
+})
+
+onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('resize', handleWindowResize)
+  }
+})
 
 let activeImg = null
 let dragging = false
@@ -393,6 +412,32 @@ html.dark .cropper-stage-wrap {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+.cropper-zoom-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 16px;
+}
+
+.cropper-zoom-slider {
+  width: min(140px, 36vw);
+}
+
+@media (max-width: 520px) {
+  .cropper-controls-row {
+    justify-content: center;
+  }
+
+  .cropper-footer {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .cropper-footer .el-button {
+    flex: 1;
+  }
 }
 
 .zoom-val {

@@ -16,7 +16,7 @@
           v-model="filters.module"
           clearable
           placeholder="全部模块"
-          style="width: 140px"
+          class="exile-filter-select"
           @change="load(1)"
         >
           <el-option label="账单流水" value="BILL" />
@@ -31,7 +31,7 @@
           v-model="filters.rollbackStatus"
           clearable
           placeholder="全部状态"
-          style="width: 145px"
+          class="exile-filter-select"
           @change="load(1)"
         >
           <el-option label="生效中 / 冷静期" value="NONE" />
@@ -65,7 +65,56 @@
       <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
       <PageSkeleton v-if="showSkeleton" variant="table" :rows="8" :columns="7" />
       <template v-else>
+      <div v-if="isMobileExile" class="mobile-exile-list">
+        <div v-if="!tableData.length" class="gov-empty-inline">暂无符合条件的「陶片放逐」审计记录</div>
+        <div v-for="row in tableData" :key="row.id" class="mobile-exile-card">
+          <div class="mobile-exile-head">
+            <div class="mobile-exile-tags">
+              <el-checkbox
+                v-if="isSuperAdmin"
+                :model-value="selectedIds.includes(row.id)"
+                :disabled="!canRollbackRow(row)"
+                @change="(checked) => toggleMobileExileRow(row.id, checked)"
+              />
+              <el-tag size="small" effect="plain">{{ formatAuditModuleLabel(row.module) }}</el-tag>
+              <el-tag size="small" :type="getActionTagType(row.action)" effect="light">
+                {{ formatAuditActionLabel(row.action) }}
+              </el-tag>
+            </div>
+            <el-tag :type="getStatusTagType(row.rollbackStatus)" size="small">
+              {{ formatRollbackStatusLabel(row.rollbackStatus) }}
+            </el-tag>
+          </div>
+          <div class="mobile-exile-summary">{{ row.summary || '-' }}</div>
+          <div v-if="row.reason" class="mobile-exile-reason">理由：{{ row.reason }}</div>
+          <div class="mobile-exile-meta num-font">
+            <span>{{ formatTime(row.createTime) }}</span>
+            <span>操作人：{{ row.operatorName || 'system' }}</span>
+            <span v-if="isAdmin && row.targetUserName">账户：{{ row.targetUserName }}</span>
+          </div>
+          <div class="mobile-exile-actions">
+            <el-button
+              v-if="canRollbackRow(row)"
+              link
+              type="warning"
+              @click="handleSingleRollback(row)"
+            >
+              {{ isSuperAdmin ? '回滚' : '撤回' }}
+            </el-button>
+            <el-button
+              v-if="row.beforeSnapshot || row.afterSnapshot"
+              link
+              type="primary"
+              @click="openSnapshot(row)"
+            >
+              快照
+            </el-button>
+          </div>
+        </div>
+      </div>
+
       <el-table
+        v-else
         :data="tableData"
         border
         style="width: 100%"
@@ -180,7 +229,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
@@ -218,6 +267,25 @@ const pageNum = ref(1)
 const pageSize = ref(10)
 const selectedIds = ref([])
 
+const exileMobileMedia =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 720px)')
+    : null
+const isMobileExile = ref(Boolean(exileMobileMedia?.matches))
+
+const handleExileMediaChange = (event) => {
+  isMobileExile.value = Boolean(event?.matches)
+}
+
+const toggleMobileExileRow = (id, checked) => {
+  if (!id) return
+  if (checked && !selectedIds.value.includes(id)) {
+    selectedIds.value = [...selectedIds.value, id]
+  } else if (!checked) {
+    selectedIds.value = selectedIds.value.filter((item) => item !== id)
+  }
+}
+
 const filters = reactive({
   keyword: '',
   module: '',
@@ -248,6 +316,7 @@ const load = async (targetPage) => {
     if (res.code === 200) {
       tableData.value = res.data?.list || []
       total.value = res.data?.total || 0
+      selectedIds.value = []
     } else {
       ElMessage.error(res.msg || '加载审计日志失败')
     }
@@ -340,7 +409,14 @@ const getStatusTagType = (status) => {
   return 'success'
 }
 
-onMounted(() => load(1))
+onMounted(() => {
+  exileMobileMedia?.addEventListener('change', handleExileMediaChange)
+  load(1)
+})
+
+onBeforeUnmount(() => {
+  exileMobileMedia?.removeEventListener('change', handleExileMediaChange)
+})
 </script>
 
 <style scoped>
@@ -349,6 +425,59 @@ onMounted(() => load(1))
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+.exile-filter-select {
+  width: 145px;
+}
+.mobile-exile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mobile-exile-card {
+  padding: 12px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--el-border-color-light);
+  background: var(--el-fill-color-blank);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.mobile-exile-head,
+.mobile-exile-tags {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mobile-exile-summary {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  word-break: break-word;
+}
+.mobile-exile-reason {
+  font-size: 12.5px;
+  color: var(--el-text-color-regular);
+  background: var(--el-fill-color-light);
+  padding: 6px 9px;
+  border-radius: 6px;
+}
+.mobile-exile-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.mobile-exile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--el-border-color-lighter);
 }
 .gov-pagination {
   margin-top: 15px;

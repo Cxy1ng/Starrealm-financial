@@ -45,7 +45,7 @@
           </template>
 
           <el-form label-position="top" :model="form">
-            <el-form-item label="Finexly API 密钥 (Bearer Token)">
+            <el-form-item label="Finexly 汇率 API 密钥">
               <el-input
                   v-model="form.finexly_api_key"
                   type="password"
@@ -400,7 +400,7 @@
                 <el-input v-model="row.dashedLabel" size="small" placeholder="留空自动拼装连字符" />
               </template>
             </el-table-column>
-            <el-table-column label="品牌 SVG" width="144">
+            <el-table-column label="品牌图标" width="144">
               <template #default="{ row }">
                 <div class="mapping-brand-cell">
                   <AiModelLogo :brand="row.brandKey" :model-id="row.pattern" :size="16" tone="color" />
@@ -1368,5 +1368,27 @@ html.dark .badge-small {
   white-space: normal !important;
   line-height: 1.4 !important;
   height: auto !important;
+}
+
+@media (max-width: 720px) {
+  .hero-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .hero-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .test-bar {
+    flex-wrap: wrap;
+  }
+
+  .mapping-key-input {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
 }
 </style>

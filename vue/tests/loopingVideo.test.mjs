@@ -2,10 +2,19 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   evaluateVideoStallAction,
+  shouldMountAuthBackgroundVideo,
   STALL_PLAY_RETRY_MS,
   STALL_RELOAD_THRESHOLD_MS,
-  MAX_VIDEO_RETRY_COUNT
+  MAX_VIDEO_RETRY_COUNT,
+  AUTH_VIDEO_MIN_WIDTH
 } from '../src/composables/useLoopingVideo.js'
+
+test('shouldMountAuthBackgroundVideo：仅桌面端视口加载背景视频，移动端直接降级为静态海报图', () => {
+  assert.equal(shouldMountAuthBackgroundVideo({ width: 390 }), false)
+  assert.equal(shouldMountAuthBackgroundVideo({ width: AUTH_VIDEO_MIN_WIDTH - 1 }), false)
+  assert.equal(shouldMountAuthBackgroundVideo({ width: AUTH_VIDEO_MIN_WIDTH }), true)
+  assert.equal(shouldMountAuthBackgroundVideo({ width: 1440 }), true)
+})
 
 test('evaluateVideoStallAction：意外暂停且数据充足时直接拉起播放', () => {
   assert.equal(

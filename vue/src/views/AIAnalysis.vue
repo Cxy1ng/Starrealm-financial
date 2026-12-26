@@ -221,7 +221,7 @@
         v-model="showHistoryDrawer"
         title="历史账单分析存档"
         direction="rtl"
-        size="400px"
+        :size="isMobileAnalysis ? '100%' : '400px'"
         destroy-on-close
     >
       <div class="history-drawer-body">
@@ -404,14 +404,23 @@
 
             <el-tooltip :content="sendButtonTooltip" placement="top">
               <el-button
+                  v-if="isStreaming"
+                  type="danger"
+                  class="embedded-send-btn is-stop-btn"
+                  aria-label="停止生成"
+                  @click="stopAnalysisStream"
+              >
+                <span class="stop-stream-square"></span>
+              </el-button>
+              <el-button
+                  v-else
                   type="primary"
                   class="embedded-send-btn"
                   :aria-label="sendButtonTooltip"
-                  :loading="isStreaming"
-                  :disabled="aiBanState.banned || (!data.input.trim() && !isStreaming)"
+                  :disabled="aiBanState.banned || !data.input.trim()"
                   @click="analyze"
               >
-                <el-icon v-if="!isStreaming"><Promotion /></el-icon>
+                <el-icon><Promotion /></el-icon>
               </el-button>
             </el-tooltip>
           </div>
@@ -750,9 +759,39 @@ const activeReasoningOption = computed(() =>
 
 const sendButtonTooltip = computed(() => {
   if (aiBanState.banned) return '当前账号 AI 功能已受限'
-  if (isStreaming.value) return '正在深度思考与生成'
+  if (isStreaming.value) return '停止生成'
   return '发送消息 (Enter)'
 })
+
+const analysisMobileMedia =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 768px)')
+    : null
+const isMobileAnalysis = ref(Boolean(analysisMobileMedia?.matches))
+
+const handleAnalysisMobileChange = (event) => {
+  isMobileAnalysis.value = Boolean(event?.matches)
+}
+
+let activeStreamController = null
+let activeTypewriterTimer = null
+let activeFinishTypingResolve = null
+
+const stopAnalysisStream = () => {
+  if (activeTypewriterTimer) {
+    clearInterval(activeTypewriterTimer)
+    activeTypewriterTimer = null
+  }
+  if (activeFinishTypingResolve) {
+    const resolve = activeFinishTypingResolve
+    activeFinishTypingResolve = null
+    resolve()
+  }
+  if (activeStreamController) {
+    activeStreamController.abort()
+    activeStreamController = null
+  }
+}
 
 const applyAiRuntimeMeta = (payload = {}, { forceEffort = false } = {}) => {
   const resolved = resolveModelDisplayFromPayload(payload)
@@ -1555,19 +1594,20 @@ const analyze = async () => {
 
   const userToken = getStoredLoginUser()?.token
 
+  stopAnalysisStream()
+  activeStreamController = new AbortController()
+
   // ==================== 平滑定速打字机队列（约 28 字/秒，比正常阅读速度稍快且始终匀速丝滑） ====================
   let charQueue = []
   let networkDone = false
-  let typewriterTimer = null
-  let finishTypingResolve = null
   const typingFinishedPromise = new Promise((resolve) => {
-    finishTypingResolve = resolve
+    activeFinishTypingResolve = resolve
   })
 
   const startTypewriterLoop = () => {
-    if (typewriterTimer) return
+    if (activeTypewriterTimer) return
     // 每 34ms 输出 1 个字符（约 29 字/秒），即便后端瞬间吐出大段内容也保持恒定阅读节奏
-    typewriterTimer = setInterval(() => {
+    activeTypewriterTimer = setInterval(() => {
       if (charQueue.length > 0) {
         if (aiMsg.waitingFirstToken) {
           aiMsg.waitingFirstToken = false
@@ -1579,9 +1619,10 @@ const analyze = async () => {
         aiMsg.content += chunk
         scrollToBottom()
       } else if (networkDone) {
-        clearInterval(typewriterTimer)
-        typewriterTimer = null
-        finishTypingResolve?.()
+        clearInterval(activeTypewriterTimer)
+        activeTypewriterTimer = null
+        activeFinishTypingResolve?.()
+        activeFinishTypingResolve = null
       }
     }, 34)
   }
@@ -1593,6 +1634,7 @@ const analyze = async () => {
         'Content-Type': 'application/json',
         'token': userToken || ''
       },
+      signal: activeStreamController.signal,
       body: JSON.stringify({
         messages: historyMessages,
         modelId: activeModelState.modelId,
@@ -1603,7 +1645,7 @@ const analyze = async () => {
     const contentType = response.headers.get('content-type') || ''
     if (!response.ok || contentType.includes('application/json')) {
       const errJson = await response.json().catch(() => null)
-      throw new Error(errJson?.msg || `请求异常 (${response.status})，请检查【个人设置】中的 API Key`)
+      throw new Error(errJson?.msg || `请求异常 (${response.status})，请检查【个人中心】中的 API Key`)
     }
 
     startTypewriterLoop()
@@ -1644,7 +1686,7 @@ const analyze = async () => {
 
     networkDone = true
     // 等待前端平滑打字机队列全部吐完后再结束流式状态
-    if (typewriterTimer) {
+    if (activeTypewriterTimer) {
       await typingFinishedPromise
     }
 
@@ -1660,19 +1702,29 @@ const analyze = async () => {
     connStatus.state = 'online'
     connStatus.message = '已连接 · 流式输出正常'
   } catch (err) {
-    if (typewriterTimer) {
-      clearInterval(typewriterTimer)
-      typewriterTimer = null
+    if (activeTypewriterTimer) {
+      clearInterval(activeTypewriterTimer)
+      activeTypewriterTimer = null
+    }
+    if (activeFinishTypingResolve) {
+      activeFinishTypingResolve()
+      activeFinishTypingResolve = null
     }
     aiMsg.waitingFirstToken = false
     aiMsg.streaming = false
     aiMsg.time = nowTime()
-    aiMsg.content = `**智能分析中断**：${err.message || '请前往【个人设置】填写有效的 DeepSeek API 密钥。'}`
-    connStatus.connected = false
-    connStatus.state = 'error'
-    connStatus.message = '未就绪 · 请检查密钥'
-    checkConnectivity()
+    if (err?.name === 'AbortError') {
+      aiMsg.content = aiMsg.content ? `${aiMsg.content}\n\n*（已停止生成）*` : '*（已停止生成）*'
+    } else {
+      aiMsg.content = `**智能分析中断**：${err.message || '请前往【个人中心 & 安全设置】填写有效的 AI API 密钥。'}`
+      connStatus.connected = false
+      connStatus.state = 'error'
+      connStatus.message = '未就绪 · 请检查密钥'
+      checkConnectivity()
+    }
   } finally {
+    activeStreamController = null
+    activeFinishTypingResolve = null
     isStreaming.value = false
     // 生成第一条（及后续每条）回复完成后，立即自动生成/更新历史存档（并以回复内容首行作为标题）
     saveCurrentChatToHistory()
@@ -1752,6 +1804,7 @@ const handleFontSizeChangeForCharts = () => {
 onMounted(async () => {
   const loadSeq = beginAnalysisLoad()
   window.addEventListener('resize', handleResize)
+  analysisMobileMedia?.addEventListener('change', handleAnalysisMobileChange)
   window.addEventListener('font-size-change', handleFontSizeChangeForCharts)
   window.addEventListener('ai-config-change', handleAiConfigChange)
   window.addEventListener('storage', handleStorageSync)
@@ -1774,6 +1827,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  stopAnalysisStream()
   persistActiveSessionState(true, true)
   chartResizeObserver?.disconnect()
   chartResizeObserver = null
@@ -1782,6 +1836,7 @@ onBeforeUnmount(() => {
     .filter(Boolean)
     .forEach((el) => echarts.getInstanceByDom(el)?.dispose())
   window.removeEventListener('resize', handleResize)
+  analysisMobileMedia?.removeEventListener('change', handleAnalysisMobileChange)
   window.removeEventListener('font-size-change', handleFontSizeChangeForCharts)
   window.removeEventListener('ai-config-change', handleAiConfigChange)
   window.removeEventListener('storage', handleStorageSync)
@@ -3328,5 +3383,80 @@ html.dark .markdown-body :deep(.md-styled-table td) {
 
 .markdown-body :deep(.md-styled-table tbody tr:hover) {
   background: rgba(var(--theme-rgb), 0.08);
+}
+
+.stop-stream-square {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: #ffffff;
+  display: inline-block;
+}
+
+@media (max-width: 768px) {
+  .stage-header {
+    padding: 10px 12px;
+    border-radius: 12px;
+    margin-bottom: 10px;
+  }
+
+  .header-brand {
+    flex: 1 1 200px;
+    gap: 10px;
+  }
+
+  .ds-glow-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .stage-viewport {
+    padding: 2px 2px 155px 2px;
+  }
+
+  .echarts-box,
+  .echarts-modal-box {
+    height: 220px;
+  }
+
+  .chart-overlay-backdrop {
+    padding: 12px 10px 100px;
+  }
+
+  .mica-floating-window {
+    width: 100%;
+    max-height: calc(100dvh - 130px);
+    overflow-y: auto;
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .floating-dock-wrapper {
+    width: calc(100% - 14px);
+    bottom: 8px;
+  }
+
+  .mica-ban-notice-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 540px) {
+  .starter-prompts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dock-inner-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .dock-hint {
+    display: none;
+  }
 }
 </style>

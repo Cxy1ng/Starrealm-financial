@@ -18,7 +18,7 @@
         </span>
       </div>
       <div class="banner-rule-hint">
-        收入记为正值（+），支出记为扣减（-）；每笔账单仅可关联 1 个有效计划
+        选择收入账单增加进度（+），选择支出账单将从已攒金额中扣除（-）；每笔账单仅可关联 1 个有效计划
       </div>
     </div>
 
@@ -76,6 +76,52 @@
           </el-empty>
         </div>
       </template>
+
+      <div v-else-if="isMobileDeposit" class="mobile-deposit-list">
+        <div class="mobile-deposit-select-bar">
+          <el-checkbox
+            :model-value="isPageAllSelected"
+            :indeterminate="isPageIndeterminate"
+            @change="toggleSelectCurrentPage"
+          >
+            全选本页可选账单
+          </el-checkbox>
+        </div>
+
+        <div
+          v-for="row in tableData"
+          :key="row.id"
+          class="mobile-deposit-card"
+          :class="{ 'is-selected': selectedMap.has(row.id) }"
+          @click="toggleRowSelection(row)"
+        >
+          <div class="mobile-deposit-top">
+            <div class="mobile-deposit-tags">
+              <el-checkbox
+                :model-value="selectedMap.has(row.id)"
+                @click.stop
+                @change="(checked) => setRowSelected(row, checked)"
+              />
+              <span class="plan-cat-pill" :class="getCategoryPillClass(row.category)">
+                {{ row.category || '其他' }}
+              </span>
+            </div>
+            <span class="delta-amount num-font" :class="row.type === '支出' ? 'is-minus' : 'is-plus'">
+              {{ row.type === '支出' ? '-' : '+' }}¥{{ formatMoneyNumber(row.amount) }}
+            </span>
+          </div>
+
+          <div class="bill-payee-cell">
+            <div class="payee-title">{{ row.payee || '-' }}</div>
+            <div class="payee-sub" v-if="row.detail">{{ row.detail }}</div>
+          </div>
+
+          <div class="mobile-deposit-bottom">
+            <span class="num-font">{{ formatTimeText(row.time) }}</span>
+            <span>{{ row.payment || '-' }}</span>
+          </div>
+        </div>
+      </div>
 
       <el-table
         v-else
@@ -198,7 +244,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -224,6 +270,24 @@ const tableData = ref([])
 const total = ref(0)
 const pageNum = ref(1)
 const pageSize = ref(10)
+
+const depositMobileMedia =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 680px)')
+    : null
+const isMobileDeposit = ref(Boolean(depositMobileMedia?.matches))
+
+const handleDepositMediaChange = (event) => {
+  isMobileDeposit.value = Boolean(event?.matches)
+}
+
+onMounted(() => {
+  depositMobileMedia?.addEventListener('change', handleDepositMediaChange)
+})
+
+onBeforeUnmount(() => {
+  depositMobileMedia?.removeEventListener('change', handleDepositMediaChange)
+})
 
 const filters = reactive({
   keyword: '',
@@ -534,5 +598,86 @@ html.dark .deposit-plan-banner {
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+
+.mobile-deposit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mobile-deposit-select-bar {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--table-head-bg, #eef4ff);
+  border: 1px solid var(--table-border-color, #d3e1f4);
+}
+
+html.dark .mobile-deposit-select-bar {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.mobile-deposit-card {
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--table-border-color, #d3e1f4);
+  background: var(--table-row-bg, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  cursor: pointer;
+}
+
+html.dark .mobile-deposit-card {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.mobile-deposit-card.is-selected {
+  border-color: var(--el-color-primary);
+  background: rgba(var(--theme-rgb, 22, 119, 255), 0.08);
+}
+
+.mobile-deposit-top,
+.mobile-deposit-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobile-deposit-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mobile-deposit-bottom {
+  font-size: calc(12px * var(--app-font-scale, 1));
+  color: var(--el-text-color-secondary);
+}
+
+@media (max-width: 680px) {
+  .deposit-filter-row .filter-keyword {
+    flex: 1 1 100%;
+  }
+
+  .go-bill-link {
+    margin-left: 0;
+  }
+
+  .deposit-pagination {
+    justify-content: center;
+  }
+
+  .footer-btns {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .footer-btns .el-button {
+    flex: 1;
+  }
 }
 </style>

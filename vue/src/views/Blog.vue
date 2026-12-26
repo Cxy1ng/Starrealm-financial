@@ -14,7 +14,7 @@
             v-model="data.visibility"
             clearable
             placeholder="全部可见范围"
-            style="width: calc(150px * var(--app-font-scale, 1))"
+            class="blog-visibility-select"
             @change="handleSearch"
         >
           <el-option
@@ -37,6 +37,7 @@
         <el-button
             type="danger"
             :icon="Delete"
+            :disabled="!data.ids.length"
             v-if="data.user.perm >= 10"
             @click="delBatch"
         >
@@ -574,5 +575,9 @@ const delBatch = async () => {
   height: 100%;
   display: block;
   object-fit: cover;
+}
+
+.blog-visibility-select {
+  width: calc(150px * var(--app-font-scale, 1));
 }
 </style>

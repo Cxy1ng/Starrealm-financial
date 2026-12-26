@@ -24,7 +24,7 @@
           </p>
         </div>
         <div class="hero-actions" v-if="data.user.role === 'USER'">
-          <el-button type="primary" size="large" @click="router.push('/main/bill')">
+          <el-button type="primary" size="large" @click="router.push({ path: '/main/bill', query: { intent: 'create' } })">
             <el-icon style="margin-right: 6px"><Plus /></el-icon>记一笔账单
           </el-button>
           <el-button size="large" plain @click="router.push('/main/AIAnalysis')">

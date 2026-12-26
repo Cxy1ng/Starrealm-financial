@@ -13,14 +13,102 @@
         <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
         <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         <el-button type="success" :icon="Plus" @click="handleAdd">添加用户</el-button>
-        <el-button type="danger" :icon="Delete" @click="delBatch">批量删除</el-button>
+        <el-button type="danger" :icon="Delete" :disabled="!data.ids.length" @click="delBatch">批量删除</el-button>
       </div>
     </el-card>
     <el-card style="margin-top: 10px" class="sr-table-shell">
       <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
       <PageSkeleton v-if="showSkeleton" variant="table" :rows="6" :columns="7" />
       <template v-else>
-      <el-table :data="data.tableData"
+      <div v-if="isMobileUsers" class="mobile-user-list">
+        <el-empty v-if="!data.tableData.length" description="暂无用户账号数据" :image-size="68" />
+        <div
+            v-for="row in data.tableData"
+            :key="row.id"
+            class="mobile-user-card"
+        >
+          <div class="mobile-user-top">
+            <div class="mobile-user-identity">
+              <el-checkbox
+                  :model-value="data.ids.includes(row.id)"
+                  @change="(checked) => toggleMobileUserRow(row.id, checked)"
+              />
+              <div class="avatar-shimmer-ring ring-user" style="width: 36px; height: 36px; flex-shrink: 0;">
+                <el-avatar :src="row.avatar" style="width: 100%; height: 100%; border-radius: 50%">
+                  <img v-if="row.avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+                </el-avatar>
+              </div>
+              <div class="mobile-user-names">
+                <div class="mobile-user-title">{{ row.username }}</div>
+                <div class="mobile-user-sub">{{ row.nickname || '-' }} · #{{ row.id }}</div>
+              </div>
+            </div>
+            <el-tag v-if="row.accountBanned === 1 || row.banned === 1" type="danger" effect="dark" size="small">账号已封禁</el-tag>
+            <el-tag v-else-if="row.deregisterDeadline" type="warning" effect="dark" size="small">注销冷静期</el-tag>
+            <el-tag v-else type="success" effect="light" size="small">正常登录</el-tag>
+          </div>
+          <div class="mobile-user-meta">
+            <span>{{ row.phone || '-' }}</span>
+            <span>{{ row.email || '-' }}</span>
+          </div>
+          <div class="mobile-user-ai-row">
+            <el-tag
+                v-if="row.aiBanned === 1"
+                type="danger"
+                effect="dark"
+                size="small"
+                style="cursor: pointer;"
+                @click="handleOpenAiAudit(row)"
+            >
+              AI封禁 · {{ row.aiBanDuration || '24小时' }}
+            </el-tag>
+            <el-tag
+                v-else
+                :type="(row.aiBanCount || 0) > 0 ? 'warning' : 'primary'"
+                effect="plain"
+                size="small"
+                style="cursor: pointer;"
+                @click="handleOpenAiAudit(row)"
+            >
+              AI正常{{ (row.aiBanCount || 0) > 0 ? ` (累犯${row.aiBanCount}次)` : '' }}
+            </el-tag>
+            <el-tag
+                :type="(row.violationCount24h || 0) > 0 ? 'warning' : 'info'"
+                effect="light"
+                size="small"
+                style="cursor: pointer;"
+                @click="handleOpenAiAudit(row)"
+            >
+              24h违规: {{ row.violationCount24h || 0 }}
+            </el-tag>
+          </div>
+          <div class="mobile-user-actions">
+            <el-button link type="primary" :icon="Edit" @click="handleUpdate(row)">编辑</el-button>
+            <el-button link type="warning" :icon="Warning" @click="handleOpenAiAudit(row)">AI审核</el-button>
+            <el-button
+                v-if="row.accountBanned === 1 || row.banned === 1"
+                link
+                type="success"
+                :icon="Unlock"
+                @click="handleUnban(row)"
+            >
+              解封
+            </el-button>
+            <el-button
+                v-else
+                link
+                type="warning"
+                :icon="Lock"
+                @click="handleOpenBan(row)"
+            >
+              封禁
+            </el-button>
+            <el-button link type="danger" :icon="Delete" @click="handleDelete(row.id)">删除</el-button>
+          </div>
+        </div>
+      </div>
+
+      <el-table v-else :data="data.tableData"
                 :table-layout="'auto'"
                 :default-sort="{ prop: 'id', order: 'descending'}"
                 @selection-change="handleSelectionChange"
@@ -98,9 +186,9 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="310" align="center" fixed="right">
+        <el-table-column label="操作" width="248" align="center" fixed="right">
           <template #default="scope">
-            <div class="table-action-group">
+            <div class="table-action-group user-action-wrap">
               <el-button
                   link
                   type="primary"
@@ -202,7 +290,7 @@
               :show-file-list="false"
               :on-success="handleAvatarSuccess"
           >
-            <img v-if="data.form.avatar" :src="data.form.avatar" class="avatar" @error="handleImageError" />
+            <img v-if="data.form.avatar" :src="data.form.avatar" alt="用户头像预览" class="avatar" @error="handleImageError" />
             <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
           </el-upload>
         </el-form-item>
@@ -261,7 +349,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="data.banVisible = false">取消</el-button>
-          <el-button type="danger" @click="confirmBan">确认封禁账号</el-button>
+          <el-button type="danger" :loading="banningAccount" :disabled="banningAccount" @click="confirmBan">确认封禁账号</el-button>
         </div>
       </template>
     </el-dialog>
@@ -415,7 +503,7 @@
 </template>
 
 <script setup>
-import {reactive, ref} from "vue";
+import {onBeforeUnmount, onMounted, reactive, ref} from "vue";
 import {Delete, Edit, Female, Lock, Male, Plus, Search, Unlock, Warning, Refresh} from "@element-plus/icons-vue";
 import {request} from "@/utils/request.js";
 import { buildApiUrl } from "@/utils/apiBase.js";
@@ -429,6 +517,33 @@ import PageSkeleton from "@/components/PageSkeleton.vue";
 import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
 
 const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer();
+const banningAccount = ref(false);
+const userMobileMedia =
+  typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(max-width: 768px)")
+    : null;
+const isMobileUsers = ref(Boolean(userMobileMedia?.matches));
+
+const handleUserMobileChange = (event) => {
+  isMobileUsers.value = Boolean(event?.matches);
+};
+
+const toggleMobileUserRow = (id, checked) => {
+  if (!id) return;
+  if (checked && !data.ids.includes(id)) {
+    data.ids = [...data.ids, id];
+  } else if (!checked) {
+    data.ids = data.ids.filter((item) => item !== id);
+  }
+};
+
+onMounted(() => {
+  userMobileMedia?.addEventListener("change", handleUserMobileChange);
+});
+
+onBeforeUnmount(() => {
+  userMobileMedia?.removeEventListener("change", handleUserMobileChange);
+});
 
 // 账号封禁原因预设：严格对应理财博客、存钱计划、个人简介等社区内容违规
 const banReasonPresets = [
@@ -488,6 +603,7 @@ const load = () => {
   }).then(res => {
     data.tableData = res.data.list
     data.total = res.data.total
+    data.ids = []
   }).finally(() => {
     endLoad(seq)
   })
@@ -581,6 +697,8 @@ const handleOpenBan = (row) => {
 }
 
 const confirmBan = () => {
+  if (banningAccount.value) return
+  banningAccount.value = true
   request.put('/users/ban', {
     id: data.banForm.id,
     banned: 1,
@@ -593,6 +711,8 @@ const confirmBan = () => {
     } else {
       ElMessage.error(res.msg)
     }
+  }).finally(() => {
+    banningAccount.value = false
   })
 }
 
@@ -737,6 +857,60 @@ const handleAvatarSuccess = (res) => {
   width: 80px;
   height: 80px;
   display: block;
+}
+.user-action-wrap {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+}
+.mobile-user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mobile-user-card {
+  padding: 12px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--el-border-color-light);
+  background: var(--el-fill-color-blank);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mobile-user-top,
+.mobile-user-identity,
+.mobile-user-ai-row,
+.mobile-user-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mobile-user-top {
+  justify-content: space-between;
+}
+.mobile-user-names {
+  min-width: 0;
+}
+.mobile-user-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+}
+.mobile-user-sub,
+.mobile-user-meta {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.mobile-user-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.mobile-user-actions {
+  justify-content: flex-end;
+  padding-top: 6px;
+  border-top: 1px dashed var(--el-border-color-lighter);
 }
 </style>
 

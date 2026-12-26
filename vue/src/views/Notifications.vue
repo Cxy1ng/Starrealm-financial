@@ -6,7 +6,7 @@
           v-model="filters.isRead"
           clearable
           placeholder="全部阅读状态"
-          style="width: 150px"
+          class="notif-filter-select"
           @change="load(1)"
         >
           <el-option label="仅看未读" :value="0" />
@@ -17,7 +17,7 @@
           v-model="filters.module"
           clearable
           placeholder="全部业务模块"
-          style="width: 160px"
+          class="notif-filter-select"
           @change="load(1)"
         >
           <el-option label="账单流水" value="BILL" />
@@ -382,5 +382,16 @@ onMounted(() => load(1))
   margin-top: 6px;
   font-size: 13px;
   color: var(--el-text-color-secondary);
+}
+.notif-filter-select {
+  width: 156px;
+}
+@media (max-width: 640px) {
+  .gov-filter-spacer {
+    display: none;
+  }
+  .notif-card {
+    padding: 12px;
+  }
 }
 </style>

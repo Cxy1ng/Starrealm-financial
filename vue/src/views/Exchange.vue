@@ -234,15 +234,25 @@
 
             <Transition name="btn-slide-pop">
               <button
-                  v-if="chatInput.trim().length > 0 || isTyping"
+                  v-if="isTyping"
+                  type="button"
+                  class="embedded-send-circle-btn is-stop"
+                  title="停止生成"
+                  aria-label="停止生成"
+                  @click="stopExchangeStream"
+              >
+                <span class="stop-stream-square"></span>
+              </button>
+              <button
+                  v-else-if="chatInput.trim().length > 0"
                   type="button"
                   class="embedded-send-circle-btn"
-                  :disabled="!chatInput.trim() || isTyping || aiBanned"
+                  :disabled="!chatInput.trim() || aiBanned"
                   :title="aiBanned ? '已封禁' : '发送消息 (Enter)'"
+                  aria-label="发送消息"
                   @click="sendMessage"
               >
-                <el-icon v-if="isTyping" class="is-loading"><Loading /></el-icon>
-                <el-icon v-else><Promotion /></el-icon>
+                <el-icon><Promotion /></el-icon>
               </button>
             </Transition>
           </div>
@@ -390,7 +400,7 @@ const fetchExchangeRate = async () => {
       updateTime.value = formatRateSyncTime(res.data.updateTime)
     } else {
       exchangeRate.value = 0
-      rateErrorMsg.value = res.msg || '未配置 Finexly API Key'
+      rateErrorMsg.value = res.msg || '汇率服务暂未配置，请联系管理员'
     }
   } catch (err) {
     rateErrorMsg.value = '汇率服务暂不可用'
@@ -657,6 +667,8 @@ const sendMessage = async () => {
   })
   messages.value.push(aiMsg)
   isTyping.value = true
+  activeStreamController?.abort()
+  activeStreamController = new AbortController()
   scrollToBottom(true)
 
   const historyPayload = [
@@ -677,6 +689,7 @@ const sendMessage = async () => {
         'Content-Type': 'application/json',
         'token': userToken || ''
       },
+      signal: activeStreamController.signal,
       body: JSON.stringify({
         messages: historyPayload,
         modelId: activeModelState.modelId,
@@ -740,13 +753,27 @@ const sendMessage = async () => {
     aiMsg.waitingFirstToken = false
     aiMsg.streaming = false
     aiMsg.time = nowTimeStr()
-    aiMsg.content = `**连接提示**：${err.message || '请前往【个人设置】或管理员【网站公共配置】设置有效的 DeepSeek API Key。'}`
-    connStatus.connected = false
-    connStatus.state = 'error'
-    connStatus.message = '未就绪 · 请检查密钥'
+    if (err?.name === 'AbortError') {
+      aiMsg.content = aiMsg.content ? `${aiMsg.content}\n\n*（已停止生成）*` : '*（已停止生成）*'
+    } else {
+      aiMsg.content = `**连接提示**：${err.message || '请前往【个人中心】配置有效的 AI API 密钥，或联系管理员配置。'}`
+      connStatus.connected = false
+      connStatus.state = 'error'
+      connStatus.message = '未就绪 · 请检查密钥'
+    }
   } finally {
+    activeStreamController = null
     isTyping.value = false
     scrollToBottom()
+  }
+}
+
+let activeStreamController = null
+
+const stopExchangeStream = () => {
+  if (activeStreamController) {
+    activeStreamController.abort()
+    activeStreamController = null
   }
 }
 
@@ -758,6 +785,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  stopExchangeStream()
   window.removeEventListener('ai-config-change', handleAiConfigChange)
 })
 </script>
@@ -1512,6 +1540,38 @@ html.dark .chat-composer-box {
   opacity: 0.45;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+.embedded-send-circle-btn.is-stop {
+  background: #ef4444;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.35);
+}
+
+.stop-stream-square {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #ffffff;
+  display: inline-block;
+}
+
+@media (max-width: 480px) {
+  .exchange-panel {
+    padding: 12px;
+  }
+
+  .panel-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .amount-convert-grid {
+    gap: 8px;
+  }
+
+  .converted-val {
+    font-size: 16px;
+  }
 }
 
 .btn-slide-pop-enter-active,

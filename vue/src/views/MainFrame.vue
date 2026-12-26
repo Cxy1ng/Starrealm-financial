@@ -3,13 +3,28 @@
     <!-- 全局动态流体极光与鼠标交互粒子背景（跟随主题色与明暗模式实时切换） -->
     <ParticleBackground :isDark="isDark" />
 
-    <!-- Ant Design Pro + Mica 云母毛玻璃侧边栏 Sider -->
-    <el-aside :width="isCollapsed ? '68px' : '236px'" class="antd-sider" :class="{ 'is-collapsed': isCollapsed }">
+    <!-- 移动端左滑导航遮罩 -->
+    <div
+        v-if="isMobileViewport && showMobileNavDrawer"
+        class="mobile-sider-backdrop"
+        @click="showMobileNavDrawer = false"
+    ></div>
+
+    <!-- Ant Design Pro + Mica 云母毛玻璃侧边栏 Sider（<900px 自动转为左滑抽屉） -->
+    <el-aside
+        :width="isMobileViewport ? '272px' : (effectiveCollapsed ? '68px' : '236px')"
+        class="antd-sider"
+        :class="{
+          'is-collapsed': effectiveCollapsed,
+          'is-mobile-drawer': isMobileViewport,
+          'is-mobile-open': isMobileViewport && showMobileNavDrawer
+        }"
+    >
       <div
           class="sider-logo"
           role="button"
           tabindex="0"
-          :title="isCollapsed ? '展开侧边导航' : '收起侧边导航'"
+          :title="isMobileViewport ? '关闭导航抽屉' : (effectiveCollapsed ? '展开侧边导航' : '收起侧边导航')"
           @click="toggleSiderCollapse"
           @keydown.enter.prevent="toggleSiderCollapse"
       >
@@ -22,7 +37,7 @@
             </g>
           </svg>
         </div>
-        <div class="logo-text-group" :class="{ 'is-collapsed': isCollapsed }">
+        <div class="logo-text-group" :class="{ 'is-collapsed': effectiveCollapsed }">
           <span class="logo-text">星界</span>
           <span class="logo-sub">Star Realm</span>
         </div>
@@ -31,11 +46,12 @@
       <el-scrollbar class="sider-menu-scroll">
         <el-menu
             router
-            :collapse="isCollapsed"
+            :collapse="effectiveCollapsed"
             :collapse-transition="false"
             :default-active="activeMenuPath"
-            :default-openeds="['1', '2', '3', '4', '5']"
+            :default-openeds="['1', '5']"
             class="antd-menu"
+            @select="handleSiderMenuSelect"
         >
           <el-menu-item index="/main/home">
             <el-icon><House /></el-icon>
@@ -103,13 +119,13 @@
       </el-scrollbar>
 
       <!-- 侧边栏底部实时数字时钟（时:分:秒 + 日期小字） -->
-      <div class="sider-clock-card" :class="{ 'is-collapsed': isCollapsed }">
-        <div class="clock-time num-font">{{ isCollapsed ? (clockTimeShort || '00:00') : (clockTimeFull || '00:00:00') }}</div>
-        <div class="clock-date num-font" :class="{ 'is-collapsed': isCollapsed }">{{ clockDateSub }}</div>
+      <div class="sider-clock-card" :class="{ 'is-collapsed': effectiveCollapsed }">
+        <div class="clock-time num-font">{{ effectiveCollapsed ? (clockTimeShort || '00:00') : (clockTimeFull || '00:00:00') }}</div>
+        <div class="clock-date num-font" :class="{ 'is-collapsed': effectiveCollapsed }">{{ clockDateSub }}</div>
       </div>
 
       <!-- 左下角用户资料卡与悬浮上方菜单 -->
-      <div class="sider-user-footer" :class="{ 'is-collapsed': isCollapsed }">
+      <div class="sider-user-footer" :class="{ 'is-collapsed': effectiveCollapsed }">
         <el-popover
             v-model:visible="userMenuVisible"
             placement="top-start"
@@ -122,8 +138,8 @@
             <button
                 type="button"
                 class="sider-user-card"
-                :class="{ 'is-collapsed': isCollapsed, 'is-open': userMenuVisible }"
-                :title="isCollapsed ? `${data.user.nickname || data.user.username} · ${userRoleLabel}` : ''"
+                :class="{ 'is-collapsed': effectiveCollapsed, 'is-open': userMenuVisible }"
+                :title="effectiveCollapsed ? `${data.user.nickname || data.user.username} · ${userRoleLabel}` : ''"
             >
               <div class="avatar-shimmer-ring" :class="avatarRingClass">
                 <el-avatar
@@ -134,11 +150,11 @@
                   <img v-if="data.user.avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
                 </el-avatar>
               </div>
-              <div class="sider-user-meta" :class="{ 'is-collapsed': isCollapsed }">
+              <div class="sider-user-meta" :class="{ 'is-collapsed': effectiveCollapsed }">
                 <span class="user-name" :class="userNameClass">{{ data.user.nickname || data.user.username }}</span>
                 <span class="user-role-badge" :class="userRoleBadgeClass">{{ userRoleLabel }}</span>
               </div>
-              <el-icon class="sider-user-chevron" :class="{ 'is-collapsed': isCollapsed, 'is-open': userMenuVisible }">
+              <el-icon class="sider-user-chevron" :class="{ 'is-collapsed': effectiveCollapsed, 'is-open': userMenuVisible }">
                 <ArrowUp />
               </el-icon>
             </button>
@@ -182,6 +198,20 @@
       <!-- 云母半透明顶栏 Header -->
       <el-header class="antd-header">
         <div class="header-left">
+          <button
+              v-if="isMobileViewport"
+              type="button"
+              class="header-icon-btn mobile-menu-btn"
+              title="打开导航菜单"
+              aria-label="打开导航菜单"
+              @click="openMobileNavDrawer"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="4" y1="7" x2="20" y2="7" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="17" x2="20" y2="17" />
+            </svg>
+          </button>
           <el-breadcrumb separator="/" class="antd-breadcrumb">
             <el-breadcrumb-item
                 v-for="(item, idx) in breadcrumbItems"
@@ -217,7 +247,7 @@
           <el-popover
               v-model:visible="notifPopoverVisible"
               placement="bottom-end"
-              :width="350"
+              :width="isMobileViewport ? 304 : 350"
               trigger="click"
               popper-class="notif-popover"
               @show="fetchNotificationSummary"
@@ -347,7 +377,7 @@
             v-model="showExchangeDrawer"
             title="汇率换算与 AI 助手"
             direction="rtl"
-            size="430px"
+            :size="isMobileViewport ? '100%' : '430px'"
             class="assistant-drawer"
         >
           <Exchange />
@@ -397,9 +427,14 @@ import {
 import { useAuthTransition } from "@/composables/useAuthTransition.js";
 
 const NARROW_SIDER_BREAKPOINT = 1100;
+const MOBILE_DRAWER_BREAKPOINT = 900;
 const narrowMedia =
   typeof window !== "undefined" && typeof window.matchMedia === "function"
     ? window.matchMedia(`(max-width: ${NARROW_SIDER_BREAKPOINT - 1}px)`)
+    : null;
+const mobileMedia =
+  typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia(`(max-width: ${MOBILE_DRAWER_BREAKPOINT - 1}px)`)
     : null;
 // 记录宽屏下用户的手动折叠选择，跨过窄屏断点回宽屏时自动恢复
 let manualCollapsedInWide = false;
@@ -408,6 +443,8 @@ const route = useRoute();
 const router = useRouter();
 const isDark = useDark();
 const isCollapsed = ref(Boolean(narrowMedia?.matches));
+const isMobileViewport = ref(Boolean(mobileMedia?.matches));
+const showMobileNavDrawer = ref(false);
 const showExchangeDrawer = ref(false);
 const userMenuVisible = ref(false);
 const notifPopoverVisible = ref(false);
@@ -416,6 +453,7 @@ const recentNotifs = ref([]);
 const pageViewRef = ref(null);
 let notifTimer = null;
 
+const effectiveCollapsed = computed(() => (isMobileViewport.value ? false : isCollapsed.value));
 const isPageScrollLocked = computed(() => Boolean(route.meta?.lockPageScroll));
 
 const activeMenuPath = computed(() => {
@@ -425,11 +463,13 @@ const activeMenuPath = computed(() => {
 });
 
 /**
- * 路由切换后归零主内容容器滚动偏移，避免从长页面进入全高锁定舞台时残留旧 scrollTop。
+ * 路由切换后归零主内容容器滚动偏移并自动收起移动抽屉，避免遮挡目标页面。
  */
 watch(
   () => route.fullPath,
   () => {
+    showMobileNavDrawer.value = false;
+    userMenuVisible.value = false;
     nextTick(() => {
       const el = pageViewRef.value?.$el || pageViewRef.value;
       if (el) {
@@ -567,6 +607,10 @@ const selectAccentTheme = (themeKey, event) => {
 };
 
 const toggleSiderCollapse = () => {
+  if (isMobileViewport.value) {
+    showMobileNavDrawer.value = false;
+    return;
+  }
   isCollapsed.value = !isCollapsed.value;
   if (!narrowMedia?.matches) {
     manualCollapsedInWide = isCollapsed.value;
@@ -575,6 +619,23 @@ const toggleSiderCollapse = () => {
 
 const handleNarrowScreenChange = (event) => {
   isCollapsed.value = event.matches ? true : manualCollapsedInWide;
+};
+
+const handleMobileScreenChange = (event) => {
+  isMobileViewport.value = event.matches;
+  if (!event.matches) {
+    showMobileNavDrawer.value = false;
+  }
+};
+
+const openMobileNavDrawer = () => {
+  showMobileNavDrawer.value = true;
+};
+
+const handleSiderMenuSelect = () => {
+  if (isMobileViewport.value) {
+    showMobileNavDrawer.value = false;
+  }
 };
 
 const toggleRightAside = () => {
@@ -587,11 +648,13 @@ const logout = () => {
 
 const goPersonalCenter = () => {
   userMenuVisible.value = false;
+  showMobileNavDrawer.value = false;
   router.push("/main/stats");
 };
 
 const handleLogoutFromMenu = () => {
   userMenuVisible.value = false;
+  showMobileNavDrawer.value = false;
   logout();
 };
 
@@ -683,6 +746,7 @@ onMounted(() => {
   notifTimer = setInterval(fetchNotificationSummary, 30000);
   window.addEventListener("sr-notifications-refresh", fetchNotificationSummary);
   narrowMedia?.addEventListener("change", handleNarrowScreenChange);
+  mobileMedia?.addEventListener("change", handleMobileScreenChange);
 });
 
 onBeforeUnmount(() => {
@@ -690,14 +754,15 @@ onBeforeUnmount(() => {
   if (notifTimer) clearInterval(notifTimer);
   window.removeEventListener("sr-notifications-refresh", fetchNotificationSummary);
   narrowMedia?.removeEventListener("change", handleNarrowScreenChange);
+  mobileMedia?.removeEventListener("change", handleMobileScreenChange);
 });
 </script>
 
 <style scoped>
 .antd-pro-layout {
   position: relative;
-  height: 100vh;
-  width: 100vw;
+  height: 100dvh;
+  width: 100%;
   overflow: hidden;
   background: var(--antd-layout-bg);
   transition: background 0.45s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1493,6 +1558,68 @@ html.dark .user-role-badge.is-user {
   opacity: 0;
   transform: translateY(-8px) scale(0.996);
   filter: blur(4px);
+}
+
+.mobile-sider-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2040;
+  background: rgba(2, 6, 23, 0.56);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.mobile-menu-btn {
+  flex-shrink: 0;
+}
+
+@media (max-width: 899px) {
+  .antd-sider.is-mobile-drawer {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 2050;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    transform: translateX(-105%);
+    pointer-events: none;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+
+  .antd-sider.is-mobile-drawer.is-mobile-open {
+    transform: translateX(0);
+    pointer-events: auto;
+    box-shadow: 12px 0 36px rgba(2, 6, 23, 0.36);
+  }
+
+  .antd-header {
+    height: calc(56px * var(--app-font-scale, 1)) !important;
+    line-height: calc(56px * var(--app-font-scale, 1)) !important;
+    padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .header-left {
+    gap: 8px;
+  }
+
+  .header-right {
+    gap: 6px;
+  }
+
+  .antd-page-view {
+    padding: 14px max(12px, env(safe-area-inset-right, 0px)) calc(32px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .antd-page-view.is-scroll-locked {
+    padding: 12px max(12px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    overflow-y: auto;
+  }
+
+  .antd-page-view.is-scroll-locked .page-transition-shell {
+    height: auto;
+    min-height: 100%;
+  }
 }
 </style>
 

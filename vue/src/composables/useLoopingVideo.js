@@ -1,10 +1,23 @@
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
 
 export const STALL_CHECK_INTERVAL_MS = 1200
 export const STALL_PLAY_RETRY_MS = 2400
 export const STALL_RELOAD_THRESHOLD_MS = 5000
 export const MAX_VIDEO_RETRY_COUNT = 3
+export const AUTH_VIDEO_MIN_WIDTH = 768
 const NETWORK_LOADING = 2
+
+/**
+ * 判定当前视口宽度是否需要挂载高码率循环背景视频（移动端默认禁用以节省流量与首屏渲染开销）
+ * @param {Object} params 视口参数
+ * @param {number} params.width 当前视口宽度
+ * @param {number} [params.breakpoint=768] 桌面端最小宽度阈值
+ * @returns {boolean} 是否允许挂载视频元素
+ */
+export function shouldMountAuthBackgroundVideo({ width, breakpoint = AUTH_VIDEO_MIN_WIDTH }) {
+  const numericWidth = Number(width)
+  return Number.isFinite(numericWidth) && numericWidth >= breakpoint
+}
 
 /**
  * 纯状态判定：根据当前播放进度、缓冲网络态和卡顿持续时长，决定恢复策略
@@ -210,13 +223,50 @@ export function useLoopingVideo(videoRef) {
     ['error', handleError]
   ]
 
+  let activeVideoEl = null
+
+  const attachVideo = (el) => {
+    if (!el || isUnmounted || activeVideoEl === el) return
+    detachVideo(activeVideoEl)
+    activeVideoEl = el
+    recoveryAttempts = 0
+    errorRetries = 0
+    pendingSeekTime = null
+    lastVideoTime = -1
+    lastAdvanceTs = Date.now()
+    applyBaseAttributes(el)
+    boundEvents.forEach(([evt, fn]) => el.addEventListener(evt, fn))
+    safePlay()
+  }
+
+  const detachVideo = (el) => {
+    if (!el) return
+    clearTimeout(retryTimer)
+    boundEvents.forEach(([evt, fn]) => el.removeEventListener(evt, fn))
+    try {
+      el.pause()
+    } catch {
+      // 忽略卸载阶段的媒体暂停异常
+    }
+    if (activeVideoEl === el) {
+      activeVideoEl = null
+    }
+  }
+
+  watch(videoRef, (nextEl, prevEl) => {
+    if (prevEl && prevEl !== nextEl) {
+      detachVideo(prevEl)
+    }
+    if (nextEl) {
+      attachVideo(nextEl)
+    }
+  })
+
   onMounted(() => {
     const el = videoRef.value
     lastAdvanceTs = Date.now()
     if (el) {
-      applyBaseAttributes(el)
-      boundEvents.forEach(([evt, fn]) => el.addEventListener(evt, fn))
-      safePlay()
+      attachVideo(el)
     }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibilityChange)
@@ -231,10 +281,7 @@ export function useLoopingVideo(videoRef) {
     isUnmounted = true
     clearInterval(watchdogTimer)
     clearTimeout(retryTimer)
-    const el = videoRef.value
-    if (el) {
-      boundEvents.forEach(([evt, fn]) => el.removeEventListener(evt, fn))
-    }
+    detachVideo(activeVideoEl || videoRef.value)
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }

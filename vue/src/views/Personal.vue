@@ -479,6 +479,7 @@
           <img
               v-if="editForm.avatar"
               :src="editForm.avatar"
+              alt="个人头像预览"
               class="avatar"
               @error="handleImageError"
           />

@@ -13,7 +13,7 @@
         <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
         <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
         <el-button type="success" :icon="Plus" @click="handleAdd">新建公告</el-button>
-        <el-button type="danger" :icon="Delete" @click="delBatch">批量删除</el-button>
+        <el-button type="danger" :icon="Delete" :disabled="!data.ids.length" @click="delBatch">批量删除</el-button>
       </div>
     </el-card>
     <el-card style="margin-top: 10px">
