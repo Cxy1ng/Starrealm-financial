@@ -1,52 +1,67 @@
 <template>
   <div class="sr-skeleton-root" :class="`is-${variant}`" aria-busy="true" aria-label="页面内容加载中">
-    <!-- 1. 普通用户首页看板骨架 -->
+    <!-- 1. 普通用户首页看板骨架（紧凑概览 + 存钱计划小卡片 + 现代公告橱窗） -->
     <template v-if="variant === 'dashboard'">
-      <div class="sr-sk-panel sr-sk-hero-banner">
-        <div class="sr-sk-hero-left">
-          <span class="sr-sk-pill" style="width: 176px"></span>
-          <span class="sr-sk-line is-xl" style="width: 260px"></span>
-          <span class="sr-sk-line is-sm" style="width: 210px"></span>
-          <span class="sr-sk-line" style="width: min(460px, 92%)"></span>
+      <div class="sr-sk-panel sr-sk-hero-banner is-with-metrics">
+        <div class="sr-sk-hero-top">
+          <div class="sr-sk-hero-left">
+            <span class="sr-sk-pill" style="width: 176px"></span>
+            <span class="sr-sk-line is-xl" style="width: 260px"></span>
+            <span class="sr-sk-line is-sm" style="width: 210px"></span>
+            <span class="sr-sk-line" style="width: min(420px, 92%)"></span>
+          </div>
+          <div class="sr-sk-hero-actions">
+            <span class="sr-sk-btn" style="width: 132px"></span>
+            <span class="sr-sk-btn" style="width: 132px"></span>
+          </div>
         </div>
-        <div class="sr-sk-hero-actions">
-          <span class="sr-sk-btn" style="width: 132px"></span>
-          <span class="sr-sk-btn" style="width: 132px"></span>
+        <div class="sr-sk-grid-3 sr-sk-compact-metrics">
+          <div v-for="n in 3" :key="n" class="sr-sk-compact-pill">
+            <span class="sr-sk-line is-sm" style="width: 58px"></span>
+            <span class="sr-sk-line is-md" style="width: 96px"></span>
+          </div>
         </div>
       </div>
 
-      <div class="sr-sk-grid-3">
-        <div v-for="n in 3" :key="n" class="sr-sk-panel sr-sk-metric-card">
-          <div class="sr-sk-row-between">
-            <span class="sr-sk-line" style="width: 108px"></span>
-            <span class="sr-sk-pill" style="width: 82px"></span>
-          </div>
-          <span class="sr-sk-line is-xxl" style="width: 164px"></span>
-          <span class="sr-sk-line is-sm" style="width: 76%"></span>
+      <div class="sr-sk-panel sr-sk-section-card">
+        <div class="sr-sk-row-between sr-sk-card-head">
+          <span class="sr-sk-line is-md" style="width: 176px"></span>
+          <span class="sr-sk-line is-sm" style="width: 78px"></span>
         </div>
-      </div>
-
-      <div class="sr-sk-grid-2">
-        <div v-for="n in 2" :key="n" class="sr-sk-panel sr-sk-section-card">
-          <div class="sr-sk-row-between sr-sk-card-head">
-            <span class="sr-sk-line is-md" style="width: 136px"></span>
-            <span class="sr-sk-pill" style="width: 68px"></span>
-          </div>
-          <div v-for="r in 4" :key="r" class="sr-sk-progress-item">
-            <div class="sr-sk-row-between">
-              <span class="sr-sk-line is-sm" :style="{ width: `${92 - r * 8}px` }"></span>
-              <span class="sr-sk-line is-sm" style="width: 72px"></span>
+        <div class="sr-sk-grid-3">
+          <div v-for="n in 3" :key="n" class="sr-sk-home-plan-item">
+            <div class="sr-sk-home-plan-top">
+              <span class="sr-sk-thumb-4-3"></span>
+              <div class="sr-sk-col-flex" style="gap: 8px">
+                <div class="sr-sk-row-between">
+                  <span class="sr-sk-line is-md" style="width: 60%"></span>
+                  <span class="sr-sk-pill" style="width: 52px"></span>
+                </div>
+                <span class="sr-sk-line is-sm" style="width: 78%"></span>
+              </div>
             </div>
             <span class="sr-sk-bar"></span>
+            <div class="sr-sk-row-between">
+              <span class="sr-sk-line is-sm" style="width: 68px"></span>
+              <span class="sr-sk-line is-sm" style="width: 56px"></span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="sr-sk-grid-2">
-        <div v-for="n in 2" :key="n" class="sr-sk-panel sr-sk-chart-card">
-          <span class="sr-sk-line is-md" style="width: 120px"></span>
-          <div class="sr-sk-donut-wrap">
-            <span class="sr-sk-donut"></span>
+      <div class="sr-sk-panel sr-sk-section-card">
+        <div class="sr-sk-row-between sr-sk-card-head">
+          <span class="sr-sk-line is-md" style="width: 140px"></span>
+          <span class="sr-sk-pill" style="width: 96px"></span>
+        </div>
+        <div class="sr-sk-notice-stage">
+          <div class="sr-sk-notice-spotlight">
+            <span class="sr-sk-line is-lg" style="width: 64%"></span>
+            <span class="sr-sk-line" style="width: 94%"></span>
+            <span class="sr-sk-line" style="width: 78%"></span>
+          </div>
+          <div class="sr-sk-notice-queue">
+            <span v-for="q in 3" :key="q" class="sr-sk-line is-lg" style="width: 100%; height: 48px; border-radius: 10px"></span>
           </div>
         </div>
       </div>
@@ -563,6 +578,83 @@ html.dark .sr-sk-cover-4-3 {
   flex-wrap: wrap;
 }
 
+.sr-sk-hero-banner.is-with-metrics {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.sr-sk-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.sr-sk-compact-metrics {
+  padding-top: 14px;
+  border-top: 1px solid var(--table-border-color, rgba(148, 163, 184, 0.16));
+}
+
+.sr-sk-compact-pill {
+  padding: 10px 14px;
+  border-radius: 11px;
+  border: 1px solid var(--table-border-color, rgba(148, 163, 184, 0.16));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sr-sk-home-plan-item {
+  padding: 14px 16px;
+  border-radius: 13px;
+  border: 1px solid var(--table-border-color, rgba(148, 163, 184, 0.18));
+  background: var(--table-row-alt-bg, #eef4fc);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+html.dark .sr-sk-home-plan-item {
+  background: var(--table-row-alt-bg, #101829);
+}
+
+.sr-sk-home-plan-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sr-sk-thumb-4-3 {
+  width: 68px;
+  aspect-ratio: 4 / 3;
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+
+.sr-sk-notice-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.sr-sk-notice-spotlight {
+  min-height: 176px;
+  padding: 18px;
+  border-radius: 13px;
+  border: 1px solid var(--table-border-color, rgba(148, 163, 184, 0.18));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sr-sk-notice-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .sr-sk-hero-left {
   flex: 1;
   min-width: 220px;
@@ -860,8 +952,12 @@ html.dark .sr-sk-table-head {
   .sr-sk-grid-3,
   .sr-sk-grid-2,
   .sr-sk-grid-4,
+  .sr-sk-notice-stage,
   .sr-sk-chat-shell {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .sr-sk-notice-queue {
+    display: none;
   }
   .sr-sk-chat-sidebar {
     display: none;

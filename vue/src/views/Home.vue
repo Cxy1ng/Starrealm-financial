@@ -5,7 +5,7 @@
         :variant="data.user.perm >= 10 ? 'admin-dashboard' : 'dashboard'"
     />
     <template v-else>
-    <!-- 顶部流光欢迎横幅 Banner -->
+    <!-- 顶部云母欢迎横幅 Banner（普通用户同步嵌入极简账户概览条） -->
     <el-card class="hero-banner stagger-1" shadow="never">
       <div class="hero-content">
         <div class="hero-left">
@@ -20,7 +20,7 @@
             {{ todayCalendarText }}
           </div>
           <p class="hero-subtitle">
-            欢迎回到星界。清晰的收支洞察与科学的预算规划，助您稳步积累每一份财富。
+            欢迎回到星界。专注储蓄目标进度与日常流水整理，稳步积累每一份财富。
           </p>
         </div>
         <div class="hero-actions" v-if="data.user.role === 'USER'">
@@ -32,110 +32,117 @@
           </el-button>
         </div>
       </div>
+
+      <!-- 精简账户收支概览条（仅普通用户展示，点击直达账单管理） -->
+      <div v-if="data.user.role === 'USER'" class="hero-compact-metrics">
+        <button type="button" class="compact-metric-item" @click="router.push('/main/bill')">
+          <span class="compact-metric-label">
+            <span class="metric-dot primary"></span>净结余
+          </span>
+          <span class="compact-metric-val num-font">¥ {{ formatMoneyNumber(balance) }}</span>
+        </button>
+        <button type="button" class="compact-metric-item" @click="router.push('/main/bill')">
+          <span class="compact-metric-label">
+            <span class="metric-dot success"></span>总收入
+          </span>
+          <span class="compact-metric-val is-income num-font">¥ {{ formatMoneyNumber(income) }}</span>
+        </button>
+        <button type="button" class="compact-metric-item" @click="router.push('/main/bill')">
+          <span class="compact-metric-label">
+            <span class="metric-dot danger"></span>总支出
+          </span>
+          <span class="compact-metric-val is-pay num-font">¥ {{ formatMoneyNumber(pay) }}</span>
+        </button>
+      </div>
     </el-card>
 
-    <!-- 核心指标 Bento 卡片组 -->
-    <el-row :gutter="16" class="stagger-2" v-if="data.user.role === 'USER'" style="margin-bottom: 16px">
-      <el-col :xs="24" :sm="8">
-        <el-card class="metric-bento balance-bento" shadow="never">
-          <div class="metric-head">
-            <span class="metric-label">
-              <el-icon class="metric-icon primary"><Wallet /></el-icon>账户净结余
+    <!-- 正在参与的存钱计划小卡片（普通用户核心区：进行中 > 已完成 > 未开始） -->
+    <el-card v-if="data.user.role === 'USER'" shadow="never" class="plans-home-card stagger-2">
+      <template #header>
+        <div class="section-header">
+          <div class="plans-head-left">
+            <span class="section-title">
+              <span class="plans-head-icon-box"><el-icon><Coin /></el-icon></span>
+              我的存钱计划
             </span>
-            <span class="metric-badge primary">NET BALANCE</span>
-          </div>
-          <div class="metric-value num-font">
-            <el-statistic :value="balance" :precision="2" prefix="¥" />
-          </div>
-          <div class="metric-foot">总收入减去总支出后的净资产沉淀</div>
-        </el-card>
-      </el-col>
-
-      <el-col :xs="24" :sm="8">
-        <el-card class="metric-bento income-bento" shadow="never">
-          <div class="metric-head">
-            <span class="metric-label">
-              <el-icon class="metric-icon success"><TrendCharts /></el-icon>累计总收入
-            </span>
-            <span class="metric-badge success">TOTAL INCOME</span>
-          </div>
-          <div class="metric-value num-font">
-            <el-statistic :value="income" :precision="2" prefix="¥" />
-          </div>
-          <div class="metric-foot">包含薪资、理财收益及各类入账流水</div>
-        </el-card>
-      </el-col>
-
-      <el-col :xs="24" :sm="8">
-        <el-card class="metric-bento pay-bento" shadow="never">
-          <div class="metric-head">
-            <span class="metric-label">
-              <el-icon class="metric-icon danger"><Histogram /></el-icon>累计总支出
-            </span>
-            <span class="metric-badge danger">TOTAL EXPENSE</span>
-          </div>
-          <div class="metric-value num-font">
-            <el-statistic :value="pay" :precision="2" prefix="¥" />
-          </div>
-          <div class="metric-foot">日常消费、餐饮购物及固定账单支出</div>
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <!-- 分类进度条对比 -->
-    <el-row :gutter="16" class="stagger-3" v-if="data.user.role === 'USER'" style="margin-bottom: 16px">
-      <el-col :xs="24" :md="12">
-        <el-card shadow="never" class="section-card">
-          <template #header>
-            <div class="section-header">
-              <span class="section-title">收入构成占比</span>
-              <el-tag size="small" type="success" effect="light">{{ data.incomeList.length }} 个分类</el-tag>
+            <div v-if="planBoard.totalActiveCount" class="plans-summary-pills">
+              <span v-if="planBoard.statusCounts.inProgress" class="mini-status-pill is-progress">
+                进行中 {{ planBoard.statusCounts.inProgress }}
+              </span>
+              <span v-if="planBoard.statusCounts.done" class="mini-status-pill is-done">
+                已完成 {{ planBoard.statusCounts.done }}
+              </span>
+              <span v-if="planBoard.statusCounts.notStarted" class="mini-status-pill is-pending">
+                未开始 {{ planBoard.statusCounts.notStarted }}
+              </span>
             </div>
-          </template>
-          <el-empty v-if="!data.incomeList.length" description="暂无收入记录" :image-size="72" />
-          <div v-for="item in data.incomeList" :key="item.category" class="progress-row">
-            <div class="progress-meta">
-              <span class="cat-name">{{ item.category }}</span>
-              <span class="cat-amount num-font">¥ {{ item.amount }}</span>
-            </div>
-            <el-progress :stroke-width="10" :percentage="item.percent" :color="data.colorList" />
           </div>
-        </el-card>
-      </el-col>
 
-      <el-col :xs="24" :md="12">
-        <el-card shadow="never" class="section-card">
-          <template #header>
-            <div class="section-header">
-              <span class="section-title">支出构成占比（单位：元）</span>
-              <el-tag size="small" type="danger" effect="light">{{ data.payList.length }} 个分类</el-tag>
+          <el-button link type="primary" class="view-all-plans-btn" @click="router.push('/main/plan')">
+            <span>全部计划<template v-if="planBoard.totalActiveCount > planBoard.visiblePlans.length">（{{ planBoard.totalActiveCount }}）</template></span>
+            <el-icon style="margin-left: 3px"><ArrowRight /></el-icon>
+          </el-button>
+        </div>
+      </template>
+
+      <div v-if="planBoard.visiblePlans.length" class="home-plans-wrap">
+        <div class="home-plans-grid">
+          <div
+              v-for="item in planBoard.visiblePlans"
+              :key="item.id"
+              class="home-plan-card"
+              role="button"
+              tabindex="0"
+              @click="openPlanDetail(item)"
+              @keydown.enter.prevent="openPlanDetail(item)"
+          >
+            <div class="home-plan-top">
+              <div class="home-plan-cover-box">
+                <el-image
+                    :key="item.cover || 'empty-' + item.id"
+                    :src="resolvePlanCoverSrc(item.cover)"
+                    fit="cover"
+                    class="home-plan-cover"
+                >
+                  <template #error>
+                    <img :src="fallbackCoverSrc" alt="存钱计划封面" class="home-plan-cover-fallback" />
+                  </template>
+                </el-image>
+              </div>
+
+              <div class="home-plan-info">
+                <div class="home-plan-title-row">
+                  <span class="home-plan-name" :title="item.name">{{ item.name }}</span>
+                  <el-tag :type="planStatusTagType(item.resolvedStatus)" size="small" effect="light" class="home-plan-tag">
+                    {{ item.resolvedStatus }}
+                  </el-tag>
+                </div>
+                <div class="home-plan-money num-font">
+                  <span class="money-saved">¥{{ formatMoneyNumber(item.savedAmount || 0) }}</span>
+                  <span class="money-sep">/</span>
+                  <span class="money-target">¥{{ formatMoneyNumber(item.money || 0) }}</span>
+                </div>
+              </div>
             </div>
-          </template>
-          <el-empty v-if="!data.payList.length" description="暂无支出记录" :image-size="72" />
-          <div v-for="item in data.payList" :key="item.category" class="progress-row">
-            <div class="progress-meta">
-              <span class="cat-name">{{ item.category }}</span>
-              <span class="cat-amount num-font">¥ {{ item.amount }}</span>
+
+            <div class="home-plan-progress">
+              <BossProgressBar :percent="item.metrics.percent" />
             </div>
-            <el-progress :stroke-width="10" :percentage="item.percent" :color="data.colorList" />
+
+            <div class="home-plan-foot">
+              <span class="countdown-chip num-font">{{ item.countdownText }}</span>
+              <span class="plan-detail-hint">查看明细 →</span>
+            </div>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </div>
+      </div>
 
-    <!-- ECharts 可视化环形图 -->
-    <el-row :gutter="16" class="stagger-4" v-if="data.user.role === 'USER'" style="margin-bottom: 16px">
-      <el-col :xs="24" :md="12">
-        <el-card shadow="never">
-          <div style="height: 380px" id="pie1"></div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :md="12">
-        <el-card shadow="never">
-          <div style="height: 380px" id="pie2"></div>
-        </el-card>
-      </el-col>
-    </el-row>
+      <el-empty v-else description="暂无存钱计划" :image-size="64">
+        <el-button type="primary" plain @click="router.push('/main/plan')">
+          前往创建存钱计划
+        </el-button>
+      </el-empty>
+    </el-card>
 
     <!-- 管理员平台快捷工作台入口 -->
     <div class="stagger-2 admin-quick-grid" v-else-if="data.user.perm >= 10">
@@ -169,33 +176,10 @@
       </div>
     </div>
 
-    <!-- 系统公告时间轴 -->
-    <el-card class="stagger-4" shadow="never">
-      <template #header>
-        <div class="section-header">
-          <span class="section-title">
-            <el-icon class="section-head-icon"><Bell /></el-icon>平台最新公告
-          </span>
-          <el-tag size="small" effect="plain">System Announcements</el-tag>
-        </div>
-      </template>
-      <el-timeline v-if="data.noticeData.length" style="max-width: 720px; padding-left: 8px">
-        <el-timeline-item
-            v-for="item in data.noticeData"
-            :key="item.id"
-            :timestamp="item.time"
-            type="primary"
-            placement="top"
-        >
-          <div class="notice-item-box">
-            <div class="notice-title">{{ item.title }}</div>
-            <div class="notice-body">{{ item.content }}</div>
-            <div class="notice-publisher">发布者：{{ item.user }}</div>
-          </div>
-        </el-timeline-item>
-      </el-timeline>
-      <el-empty v-else description="暂无平台系统公告" :image-size="72" />
-    </el-card>
+    <!-- 现代自动滚动平台公告 -->
+    <div class="stagger-3">
+      <ModernNoticeBoard :notices="data.noticeData" title="平台公告" />
+    </div>
     </template>
 
     <!-- 初始密码修改弹窗（禁止遮罩点击关闭、禁止ESC关闭） -->
@@ -268,22 +252,25 @@
 
 <script setup>
 import { request } from "@/utils/request.js";
-import { reactive, ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
+import { reactive, ref, computed, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { Plus, MagicStick, Bell, Wallet, TrendCharts, Histogram, Tickets, Memo, Lock, Clock } from "@element-plus/icons-vue";
-import { useDark, useTransition } from '@vueuse/core';
-import * as echarts from "echarts";
+import { Plus, MagicStick, Coin, ArrowRight, Tickets, Memo, Lock, Clock } from "@element-plus/icons-vue";
+import { useTransition } from "@vueuse/core";
 import PageSkeleton from "@/components/PageSkeleton.vue";
+import BossProgressBar from "@/components/BossProgressBar.vue";
+import ModernNoticeBoard from "@/components/ModernNoticeBoard.vue";
 import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
 import { getStoredLoginUser, updateStoredLoginUser } from "@/utils/auth.js";
 import { useAuthTransition } from "@/composables/useAuthTransition.js";
-import { getChartFontScale } from "@/utils/theme.js";
-// Validator rules for password validation
 import { validatePasswordRule } from "@/utils/validator.js";
+import { formatMoneyNumber } from "@/utils/planMedia.js";
+import { getPlanCoverFallbackSrc, resolvePlanCoverSrc } from "@/utils/planMediaAssets.js";
+import { cacheBreadcrumbEntities, setBreadcrumbContext } from "@/utils/breadcrumb.js";
+import { selectActiveHomePlans } from "@/utils/homeDashboard.js";
 
 const router = useRouter();
-const isDark = useDark();
+const fallbackCoverSrc = getPlanCoverFallbackSrc();
 const { logoutWithSplash } = useAuthTransition();
 
 // 时段问候语与公历+星期+农历日期生成
@@ -338,9 +325,7 @@ const data = reactive({
   user: getStoredLoginUser(),
   noticeData: [],
   acfun: {},
-  payList: [],
-  incomeList: [],
-  colorList: ['#1677ff', '#06b6d4', '#10b981', '#f59e0b', '#8b5cf6']
+  planList: [],
 });
 
 // ==================== 初始临时密码强制修改逻辑 ====================
@@ -405,7 +390,6 @@ const handleForcePwdSubmit = () => {
       submittingForcePwd.value = false;
       if (res.code === 200) {
         forcePwdVisible.value = false;
-        // 密码重置后立即以向心收束转场安全退出并跳转至登录页
         logoutWithSplash({
           hint: "初始密码已重置，正在返回安全登录…",
           onAfterReveal: () => {
@@ -426,7 +410,7 @@ const { showSkeleton, wrapLoad } = useSkeletonBuffer();
 const loadNotice = () =>
   request.get('/notices/all').then(res => {
     if (res.code === 200) {
-      data.noticeData = (res.data || []).slice(0, 4);
+      data.noticeData = (res.data || []).slice(0, 12);
     } else if (res.code !== 401) {
       ElMessage.error(res.msg);
     }
@@ -445,6 +429,34 @@ const loadAcfun = () => {
   });
 };
 
+const loadPlans = () => {
+  if (data.user.role !== 'USER') return Promise.resolve();
+  return request.get('/plans/all').then(res => {
+    if (res.code === 200) {
+      data.planList = Array.isArray(res.data) ? res.data : [];
+      cacheBreadcrumbEntities('plan', data.planList, 'name');
+    } else if (res.code !== 401) {
+      ElMessage.error(res.msg);
+    }
+  });
+};
+
+const planBoard = computed(() => selectActiveHomePlans(data.planList, { limit: 6 }));
+
+const planStatusTagType = (status) => {
+  if (status === '已完成') return 'success';
+  if (status === '未开始') return 'info';
+  return 'primary';
+};
+
+const openPlanDetail = (item) => {
+  if (!item?.id) return;
+  if (item.name) {
+    setBreadcrumbContext({ key: `planDetail:${item.id}`, title: item.name });
+  }
+  router.push(`/main/planDetail?planId=${item.id}`);
+};
+
 function useAnimatedValue(sourceGetter, duration = 1200) {
   const raw = ref(0);
   const animated = useTransition(raw, { duration });
@@ -461,157 +473,8 @@ const balance = useAnimatedValue(() => data.acfun.balance);
 const income = useAnimatedValue(() => data.acfun.income);
 const pay = useAnimatedValue(() => data.acfun.pay);
 
-const createPieOption = (titleText, dark, dataList) => {
-  const scale = getChartFontScale();
-  return {
-  title: {
-    text: titleText,
-    subtext: '实时账单聚合分布',
-    left: 'left',
-    textStyle: { fontSize: Math.round(16 * scale), fontWeight: 600 },
-    subtextStyle: { fontSize: Math.round(12 * scale) }
-  },
-  backgroundColor: 'transparent',
-  tooltip: {
-    trigger: 'item',
-    textStyle: { fontSize: Math.round(13 * scale) }
-  },
-  legend: {
-    orient: 'horizontal',
-    bottom: 0,
-    textStyle: { color: dark ? '#cbd5e1' : '#475569', fontSize: Math.round(12 * scale) }
-  },
-  series: [
-    {
-      type: 'pie',
-      radius: ['44%', '72%'],
-      center: ['50%', '48%'],
-      avoidLabelOverlap: false,
-      showEmptyCircle: true,
-      emptyCircleStyle: {
-        color: dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.22)',
-        borderColor: dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148, 163, 184, 0.28)',
-        borderWidth: 1
-      },
-      itemStyle: {
-        borderRadius: 10,
-        borderColor: dark ? '#1e293b' : '#ffffff',
-        borderWidth: 2
-      },
-      label: {
-        show: false,
-        position: 'center',
-        formatter: (param) => `${param.name}\n${param.percent}%`
-      },
-      emphasis: {
-        label: {
-          show: true,
-          fontSize: Math.round(17 * scale),
-          fontWeight: 'bold',
-          color: dark ? '#fff' : '#0f172a'
-        }
-      },
-      labelLine: { show: false },
-      data: dataList.map(item => ({
-        name: item.category,
-        value: item.amount
-      }))
-    }
-  ]
-  };
-};
-
-const renderPieCharts = () => {
-  if (showSkeleton.value || data.user.role !== 'USER') return;
-  const chartDom1 = document.getElementById('pie1');
-  const chartDom2 = document.getElementById('pie2');
-  if (!chartDom1 || !chartDom2) return;
-  echarts.getInstanceByDom(chartDom1)?.dispose();
-  echarts.getInstanceByDom(chartDom2)?.dispose();
-
-  const myChart1 = echarts.init(chartDom1, isDark.value ? 'dark' : null);
-  const myChart2 = echarts.init(chartDom2, isDark.value ? 'dark' : null);
-  myChart1.setOption(createPieOption('账户收入结构分布', isDark.value, data.incomeList));
-  myChart2.setOption(createPieOption('账户支出结构分布', isDark.value, data.payList));
-  bindHomeChartObserver();
-};
-
-const loadPieStats = () => {
-  if (data.user.role !== 'USER') return Promise.resolve();
-  return Promise.all([
-    request.get('/bills/count', { params: { type: '收入' } }),
-    request.get('/bills/count', { params: { type: '支出' } })
-  ]).then(([inRes, payRes]) => {
-    data.incomeList = inRes?.data || [];
-    data.payList = payRes?.data || [];
-    renderPieCharts();
-  });
-};
-
-const loadPie = () => {
-  loadPieStats();
-};
-
-let chartResizeObserver = null;
-let chartResizeRaf = null;
-
-const resizeHomeCharts = () => {
-  if (chartResizeRaf) cancelAnimationFrame(chartResizeRaf);
-  chartResizeRaf = requestAnimationFrame(() => {
-    const dom1 = document.getElementById('pie1');
-    const dom2 = document.getElementById('pie2');
-    if (dom1) echarts.getInstanceByDom(dom1)?.resize();
-    if (dom2) echarts.getInstanceByDom(dom2)?.resize();
-  });
-};
-
-const bindHomeChartObserver = () => {
-  if (typeof ResizeObserver === 'undefined') return;
-  chartResizeObserver?.disconnect();
-  chartResizeObserver = new ResizeObserver(() => resizeHomeCharts());
-  const dom1 = document.getElementById('pie1');
-  const dom2 = document.getElementById('pie2');
-  if (dom1) chartResizeObserver.observe(dom1);
-  if (dom2) chartResizeObserver.observe(dom2);
-};
-
-const handleFontSizeChangeForCharts = () => {
-  if (data.user.role === 'USER') {
-    loadPie();
-  }
-};
-
-watch(showSkeleton, (vis) => {
-  if (!vis && data.user.role === 'USER') {
-    nextTick(() => {
-      renderPieCharts();
-      resizeHomeCharts();
-    });
-  }
-});
-
 onMounted(async () => {
-  window.addEventListener('resize', resizeHomeCharts);
-  window.addEventListener('font-size-change', handleFontSizeChangeForCharts);
-  await wrapLoad(() => Promise.all([loadNotice(), loadAcfun(), loadPieStats()]));
-});
-
-onBeforeUnmount(() => {
-  chartResizeObserver?.disconnect();
-  chartResizeObserver = null;
-  if (chartResizeRaf) cancelAnimationFrame(chartResizeRaf);
-  const dom1 = document.getElementById('pie1');
-  const dom2 = document.getElementById('pie2');
-  if (dom1) echarts.getInstanceByDom(dom1)?.dispose();
-  if (dom2) echarts.getInstanceByDom(dom2)?.dispose();
-  window.removeEventListener('resize', resizeHomeCharts);
-  window.removeEventListener('font-size-change', handleFontSizeChangeForCharts);
-});
-
-watch(isDark, () => {
-  if (!showSkeleton.value && data.user.role === 'USER') {
-    renderPieCharts();
-  }
+  await wrapLoad(() => Promise.all([loadNotice(), loadAcfun(), loadPlans()]));
 });
 </script>
 
@@ -619,6 +482,7 @@ watch(isDark, () => {
 .home-dashboard {
   padding-bottom: 36px;
 }
+
 .hero-banner {
   margin-bottom: 16px;
   background: linear-gradient(135deg, rgba(var(--theme-rgb), 0.14) 0%, rgba(6, 182, 212, 0.06) 50%, rgba(139, 92, 246, 0.06) 100%) !important;
@@ -679,137 +543,291 @@ watch(isDark, () => {
   gap: 12px;
 }
 
-.metric-bento {
-  padding: 4px;
-  position: relative;
-  overflow: hidden;
+/* 精简三栏数字条 */
+.hero-compact-metrics {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(var(--theme-rgb), 0.14);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 14px;
 }
 
-.metric-head {
+.compact-metric-item {
+  appearance: none;
+  border: 1px solid rgba(var(--theme-rgb), 0.14);
+  background: rgba(255, 255, 255, 0.55);
+  border-radius: 11px;
+  padding: 9px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  gap: 10px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
 }
 
-.metric-label {
+html.dark .compact-metric-item {
+  background: rgba(15, 23, 42, 0.45);
+  border-color: var(--table-border-color, #1e2c46);
+}
+
+.compact-metric-item:hover {
+  transform: translateY(-1px);
+  border-color: rgba(var(--theme-rgb), 0.42);
+}
+
+.compact-metric-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 14px;
+  gap: 7px;
+  font-size: calc(13px * var(--app-font-scale, 1));
   font-weight: 600;
   color: var(--el-text-color-secondary);
+  white-space: nowrap;
 }
 
-.metric-icon.primary {
-  color: var(--el-color-primary);
+.metric-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
 }
-.metric-icon.success {
-  color: #10b981;
-}
-.metric-icon.danger {
-  color: #ef4444;
-}
+.metric-dot.primary { background: var(--el-color-primary); }
+.metric-dot.success { background: #10b981; }
+.metric-dot.danger { background: #ef4444; }
 
-.metric-badge {
-  font-size: 10px;
+.compact-metric-val {
+  font-size: calc(17px * var(--app-font-scale, 1));
   font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 6px;
-  letter-spacing: 0.5px;
+  color: var(--el-text-color-primary);
+  white-space: nowrap;
+}
+.compact-metric-val.is-income { color: #10b981; }
+.compact-metric-val.is-pay { color: #ef4444; }
+
+@media (max-width: 760px) {
+  .hero-compact-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.metric-badge.primary {
-  background: rgba(var(--theme-rgb), 0.12);
-  color: var(--el-color-primary);
-}
-
-.metric-badge.success {
-  background: rgba(16, 185, 129, 0.12);
-  color: #10b981;
-}
-
-.metric-badge.danger {
-  background: rgba(239, 68, 68, 0.12);
-  color: #ef4444;
-}
-
-.metric-value :deep(.el-statistic__content) {
-  font-size: 30px;
-  font-weight: 700;
-}
-
-.metric-foot {
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
+/* 正在参与的存钱计划小卡片板块 */
+.plans-home-card {
+  margin-bottom: 16px;
 }
 
 .section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.plans-head-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .section-title {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 16px;
-  font-weight: 600;
+  gap: 8px;
+  font-size: calc(16px * var(--app-font-scale, 1));
+  font-weight: 700;
 }
 
-.section-head-icon {
+.plans-head-icon-box {
+  width: calc(30px * var(--app-font-scale, 1));
+  height: calc(30px * var(--app-font-scale, 1));
+  border-radius: 8px;
+  background: rgba(var(--theme-rgb), 0.12);
+  color: var(--el-color-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.plans-summary-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mini-status-pill {
+  font-size: calc(11.5px * var(--app-font-scale, 1));
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.mini-status-pill.is-progress {
+  background: rgba(var(--theme-rgb), 0.12);
+  color: var(--el-color-primary);
+}
+.mini-status-pill.is-done {
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+}
+.mini-status-pill.is-pending {
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--el-text-color-secondary);
+}
+
+.view-all-plans-btn {
+  font-weight: 600;
+  padding: 4px 6px;
+}
+
+.home-plans-wrap {
+  container-type: inline-size;
+  container-name: homePlans;
+}
+
+.home-plans-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+@container homePlans (min-width: 680px) {
+  .home-plans-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container homePlans (min-width: 1120px) {
+  .home-plans-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.home-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: var(--table-row-alt-bg, #f4f8fe);
+  border: 1px solid var(--table-border-color, #d3e1f4);
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+html.dark .home-plan-card {
+  background: var(--table-row-alt-bg, #101829);
+  border-color: var(--table-border-color, #1e2c46);
+}
+
+.home-plan-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--theme-rgb), 0.48);
+  box-shadow: 0 8px 20px -6px rgba(var(--theme-rgb), 0.18);
+}
+
+.home-plan-card:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
+}
+
+.home-plan-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.home-plan-cover-box {
+  width: 68px;
+  aspect-ratio: 4 / 3;
+  border-radius: 9px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #0b1120;
+  border: 1px solid var(--table-border-color, #d3e1f4);
+}
+
+.home-plan-cover,
+.home-plan-cover-fallback {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.home-plan-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.home-plan-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-plan-name {
+  font-size: calc(14.5px * var(--app-font-scale, 1));
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-plan-tag {
+  flex-shrink: 0;
+}
+
+.home-plan-money {
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.money-saved {
+  font-weight: 700;
   color: var(--el-color-primary);
 }
 
-.progress-row {
-  margin-bottom: 14px;
+.money-sep,
+.money-target {
+  color: var(--el-text-color-secondary);
 }
 
-.progress-meta {
+.home-plan-progress {
+  width: 100%;
+}
+
+.home-plan-foot {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  font-size: 13px;
-  margin-bottom: 6px;
+  gap: 8px;
+  font-size: calc(12px * var(--app-font-scale, 1));
 }
 
-.cat-name {
+.countdown-chip {
+  color: var(--el-text-color-secondary);
   font-weight: 500;
 }
 
-.cat-amount {
+.plan-detail-hint {
+  color: var(--el-color-primary);
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  opacity: 0.85;
 }
 
-.notice-item-box {
-  padding: 14px 18px;
-  border-radius: 12px;
-  background: rgba(var(--theme-rgb), 0.04);
-  border: 1px solid rgba(var(--theme-rgb), 0.12);
-}
-
-.notice-title {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 6px;
-}
-
-.notice-body {
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: var(--el-text-color-regular);
-  white-space: pre-line;
-}
-
-.notice-publisher {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  text-align: right;
-}
-
+/* 管理员平台快捷工作台入口 */
 .admin-quick-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
