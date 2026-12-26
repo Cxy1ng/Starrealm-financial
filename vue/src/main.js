@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import App from './App.vue'
+import '@/utils/theme.js'
 import router from './router'
 import ElementPlus, { ElMessage } from 'element-plus'
 import 'element-plus/dist/index.css'

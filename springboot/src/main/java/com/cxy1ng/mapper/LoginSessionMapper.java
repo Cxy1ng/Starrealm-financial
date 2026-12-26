@@ -41,6 +41,17 @@ public interface LoginSessionMapper {
                             @Param("revokeTime") Date revokeTime,
                             @Param("revokeReason") String revokeReason);
 
+    /**
+     * 同账号在相同设备与来源 IP 重新登录时，自动撤销该设备的既有活跃会话
+     */
+    int revokeSameDeviceActiveSessions(@Param("accountType") String accountType,
+                                       @Param("accountId") Integer accountId,
+                                       @Param("deviceName") String deviceName,
+                                       @Param("clientIp") String clientIp,
+                                       @Param("currentJti") String currentJti,
+                                       @Param("revokeTime") Date revokeTime,
+                                       @Param("revokeReason") String revokeReason);
+
     int revokeAllByAccount(@Param("accountType") String accountType,
                            @Param("accountId") Integer accountId,
                            @Param("revokeTime") Date revokeTime,

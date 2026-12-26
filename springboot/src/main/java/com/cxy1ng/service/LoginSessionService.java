@@ -52,15 +52,33 @@ public class LoginSessionService {
         }
         Date now = new Date();
         int hours = TokenUtils.resolveExpireHours(rememberMe);
+        String accountType = TokenUtils.resolveAccountType(account);
+        String clientIp = ClientRequestUtil.resolveClientIp();
         String ua = ClientRequestUtil.resolveUserAgent();
+        String deviceName = ClientRequestUtil.parseDeviceSummary(ua);
+
+        // 同账号在同设备与同来源 IP 重新登录时自动替旧，防止免登录凭证重复堆积
+        if (StrUtil.isNotBlank(deviceName)
+                && !"未知设备".equals(deviceName)
+                && StrUtil.isNotBlank(clientIp)) {
+            loginSessionMapper.revokeSameDeviceActiveSessions(
+                    accountType,
+                    account.getId(),
+                    deviceName,
+                    clientIp,
+                    jti,
+                    now,
+                    "同设备重新登录，旧会话已自动替换"
+            );
+        }
 
         LoginSession session = new LoginSession();
         session.setJti(jti);
-        session.setAccountType(TokenUtils.resolveAccountType(account));
+        session.setAccountType(accountType);
         session.setAccountId(account.getId());
-        session.setClientIp(ClientRequestUtil.resolveClientIp());
+        session.setClientIp(clientIp);
         session.setUserAgent(ua);
-        session.setDeviceName(ClientRequestUtil.parseDeviceSummary(ua));
+        session.setDeviceName(deviceName);
         session.setRememberMe(rememberMe ? 1 : 0);
         session.setStatus(STATUS_ACTIVE);
         session.setLoginTime(now);

@@ -42,6 +42,7 @@ const router = createRouter({
         { path: 'user', name: 'user', meta:{ title: '星界 - 用户中心'}, component: () => import('../views/User.vue')},
         { path: 'admin', name: 'admin', meta:{ title: '星界 - 管理中心'}, component: () => import('../views/Admin.vue')},
         { path: 'stats', name: 'stats', meta:{ title: '星界 - 个人中心与安全设置'}, component: () => import('../views/Personal.vue')},
+        { path: 'sessions', name: 'sessions', meta:{ title: '星界 - 登录设备与会话'}, component: () => import('../views/LoginSessions.vue')},
         { path: 'stats/password', name: 'password', redirect: { path: '/main/stats', query: { action: 'pwd' } }},
         { path: 'detail', name: 'detail', meta:{ title: '星界 - 账户详情'}, component: () => import('../views/AccountDetail.vue')},
         { path: 'category', name: 'category', meta:{ title: '星界 - 分类管理'}, component: () => import('../views/Category.vue')},

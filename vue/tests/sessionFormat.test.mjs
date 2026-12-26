@@ -2,14 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { formatSessionTime, getSessionStatusMeta } from '../src/utils/sessionFormat.js'
 
-test('getSessionStatusMeta 准确区分本机在线、其他在线、已退出、已过期与已撤销状态', () => {
+test('getSessionStatusMeta 准确区分本机有效、其他有效会话、已退出、已过期与已撤销状态', () => {
   assert.deepEqual(getSessionStatusMeta({ status: 'ACTIVE', current: true }), {
-    label: '本机在线',
+    label: '本机有效',
     tagType: 'primary',
     effect: 'dark',
   })
   assert.deepEqual(getSessionStatusMeta({ status: 'ACTIVE', current: false }), {
-    label: '在线中',
+    label: '有效会话',
     tagType: 'success',
     effect: 'light',
   })

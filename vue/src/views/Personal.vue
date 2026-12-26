@@ -17,7 +17,14 @@
                   :size="92"
                   :src="data.form.avatar || data.user.avatar || defaultAvatar"
                   class="hero-avatar-img"
-              />
+              >
+                <img
+                    v-if="data.form.avatar || data.user.avatar"
+                    :src="IMAGE_FALLBACK_SRC"
+                    alt="头像加载失败"
+                    class="sr-img-fallback"
+                />
+              </el-avatar>
               <div class="avatar-hover-mask">
                 <el-icon :size="20"><Camera /></el-icon>
                 <span>更换</span>
@@ -32,7 +39,7 @@
             <span class="role-pill" :class="{ 'pill-super-admin': data.user.perm === 15, 'pill-admin': data.user.perm >= 10 && data.user.perm < 15, 'pill-user': !data.user.perm || data.user.perm < 10 }">{{ roleLabel }}</span>
             <span class="security-pill" :class="{ 'is-ready': hasStoredKey }">
               <span class="dot"></span>
-              {{ hasStoredKey ? 'AI 密钥已加密就绪' : 'AI 密钥待配置' }}
+              {{ hasStoredKey ? 'API已启用' : 'API未配置' }}
             </span>
           </div>
           <p class="bio-line" v-if="data.user.role === 'USER'">
@@ -45,10 +52,10 @@
 
         <div class="hero-cta-column">
           <el-button type="primary" class="hero-btn" @click="openEditDialog">
-            <el-icon style="margin-right: 6px"><EditPen /></el-icon>编辑个人资料
+            <el-icon style="margin-right: 6px"><EditPen /></el-icon>编辑资料
           </el-button>
           <el-button class="hero-btn secondary-btn" @click="openPwdDialog">
-            <el-icon style="margin-right: 6px"><Lock /></el-icon>修改登录密码
+            <el-icon style="margin-right: 6px"><Lock /></el-icon>修改密码
           </el-button>
         </div>
       </div>
@@ -65,12 +72,12 @@
                 <el-icon :size="18"><Postcard /></el-icon>
               </div>
               <div>
-                <h3 class="panel-title">账户基本资料</h3>
+                <h3 class="panel-title">基本资料</h3>
                 <span class="panel-sub">您的个人身份信息与联系方式档案</span>
               </div>
             </div>
             <el-button type="primary" link @click="openEditDialog">
-              <el-icon style="margin-right: 4px"><EditPen /></el-icon>修改资料
+              <el-icon style="margin-right: 4px"><EditPen /></el-icon>修改
             </el-button>
           </div>
 
@@ -78,7 +85,7 @@
             <div class="info-tile">
               <div class="tile-icon"><el-icon><User /></el-icon></div>
               <div class="tile-body">
-                <span class="tile-label">登录用户名</span>
+                <span class="tile-label">用户名</span>
                 <span class="tile-value num-font">{{ data.form.username || data.user.username || '-' }}</span>
               </div>
             </div>
@@ -86,7 +93,7 @@
             <div class="info-tile">
               <div class="tile-icon"><el-icon><Avatar /></el-icon></div>
               <div class="tile-body">
-                <span class="tile-label">显示昵称</span>
+                <span class="tile-label">昵称</span>
                 <span class="tile-value">{{ data.form.nickname || '-' }}</span>
               </div>
             </div>
@@ -130,8 +137,8 @@
               <div v-if="zodiacInfo" class="info-tile zodiac-tile">
                 <div class="tile-icon zodiac-icon">{{ zodiacInfo.symbol }}</div>
                 <div class="tile-body">
-                  <span class="tile-label">专属星座 · {{ zodiacInfo.element }}</span>
-                  <span class="tile-value">{{ zodiacInfo.name }} ({{ zodiacInfo.range }})</span>
+                  <span class="tile-label">星座</span>
+                  <span class="tile-value">{{ zodiacInfo.name }} · {{ zodiacInfo.element }} ({{ zodiacInfo.range }})</span>
                 </div>
               </div>
             </template>
@@ -140,10 +147,10 @@
           <div v-if="data.user.role === 'USER'" class="bio-showcase-box">
             <div class="bio-box-label">
               <el-icon style="margin-right: 5px; vertical-align: -2px;"><Document /></el-icon>
-              个人简介 / 理财格言
+              个人简介
             </div>
             <div class="bio-box-content">
-              {{ data.form.descriptiontext || '暂未填写个人简介，点击右上角「修改资料」记录您的理财目标吧。' }}
+              {{ data.form.descriptiontext || '暂未填写个人简介，点击右上角「修改」记录您的理财目标吧。' }}
             </div>
           </div>
           <div v-else class="bio-showcase-box">
@@ -161,7 +168,7 @@
       <!-- 右栏：安全中心 & DeepSeek 密钥加密金库 -->
       <el-col :xs="24" :lg="10">
         <div class="right-security-stack">
-          <!-- 卡片 1：AI 模型与 API 配置（密钥独立加密存储，不展示明文） -->
+          <!-- 卡片 1：API 与模型配置（密钥独立加密存储，不展示明文） -->
           <div class="bento-panel vault-panel">
             <div class="panel-head">
               <div class="panel-title-group">
@@ -169,8 +176,8 @@
                   <el-icon :size="18"><Key /></el-icon>
                 </div>
                 <div>
-                  <h3 class="panel-title">AI 模型与 API 配置</h3>
-                  <span class="panel-sub">密钥加密存储，支持自定义端点、模型拉取与思考强度</span>
+                  <h3 class="panel-title">API与模型配置</h3>
+                  <span class="panel-sub">密钥加密存储，支持自定义端点与思考强度</span>
                 </div>
               </div>
               <el-tag :type="hasStoredKey ? 'success' : 'warning'" effect="light" round>
@@ -192,8 +199,8 @@
               </div>
             </div>
 
-            <!-- API Key 获取引导 -->
-            <div class="vault-guide-box">
+            <!-- API Key 获取引导（仅在未配置个人 API Key 时展示） -->
+            <div v-if="!hasStoredKey" class="vault-guide-box">
               <div class="guide-box-content">
                 <el-icon class="guide-lead-icon"><Promotion /></el-icon>
                 <div class="guide-text">
@@ -215,6 +222,18 @@
             <div class="vault-input-area ai-config-stack">
               <div class="ai-field-block">
                 <div class="ai-field-label">
+                  <span>API 端点 (Base URL，可选)</span>
+                  <span class="ai-field-hint">默认：{{ aiPrefs.defaultBaseUrl }}</span>
+                </div>
+                <el-input
+                    v-model="aiPrefs.baseUrl"
+                    clearable
+                    placeholder="输入新Base URL以覆盖现有端点（留空则使用默认）"
+                />
+              </div>
+
+              <div class="ai-field-block">
+                <div class="ai-field-label">
                   <span>API 密钥</span>
                   <span class="ai-field-hint">加密存储</span>
                 </div>
@@ -224,19 +243,7 @@
                     show-password
                     clearable
                     autocomplete="new-password"
-                    :placeholder="hasStoredKey ? '输入新 API Key 覆盖已存密钥（留空则保持不变）' : '请输入 API Key (sk-...)'"
-                />
-              </div>
-
-              <div class="ai-field-block">
-                <div class="ai-field-label">
-                  <span>API 端点 (Base URL，可选)</span>
-                  <span class="ai-field-hint">默认：{{ aiPrefs.defaultBaseUrl }}</span>
-                </div>
-                <el-input
-                    v-model="aiPrefs.baseUrl"
-                    clearable
-                    :placeholder="aiBaseUrlPlaceholder"
+                    :placeholder="hasStoredKey ? '输入新API Key以覆盖现有密钥（留空则保持不变）' : '请输入 API Key (sk-...)'"
                 />
               </div>
 
@@ -329,7 +336,7 @@
             </div>
           </div>
 
-          <!-- 卡片 2：网站字体大小设置 -->
+          <!-- 卡片 2：字体大小 -->
           <div class="bento-panel security-card">
             <div class="security-row">
               <div class="panel-title-group">
@@ -337,8 +344,8 @@
                   <el-icon :size="18"><ZoomIn /></el-icon>
                 </div>
                 <div>
-                  <h3 class="panel-title">网站字体大小设置</h3>
-                  <span class="panel-sub">实时调整全站界面文字与控件尺寸，所选字号即时预览生效</span>
+                  <h3 class="panel-title">字体大小</h3>
+                  <span class="panel-sub">实时调整，即刻生效</span>
                 </div>
               </div>
               <el-select
@@ -362,7 +369,7 @@
             </div>
           </div>
 
-          <!-- 卡片 3：账户密码与登录安全（点击直接弹出修改密码弹窗） -->
+          <!-- 卡片 3：密码安全 -->
           <div class="bento-panel security-card">
             <div class="security-row">
               <div class="panel-title-group">
@@ -370,8 +377,8 @@
                   <el-icon :size="18"><Lock /></el-icon>
                 </div>
                 <div>
-                  <h3 class="panel-title">登录密码与凭据安全</h3>
-                  <span class="panel-sub">定期更新高强度密码可有效保护您的账务隐私</span>
+                  <h3 class="panel-title">密码安全</h3>
+                  <span class="panel-sub">定期更新高强度密码可有效提升您的账户安全</span>
                 </div>
               </div>
               <el-button type="primary" plain @click="openPwdDialog">
@@ -380,7 +387,25 @@
             </div>
           </div>
 
-          <!-- 卡片 4：账户注销危险区域（仅普通用户可申请，进入 7 天注销冷静期） -->
+          <!-- 卡片 4：登录设备与有效会话独立入口 -->
+          <div class="bento-panel security-card">
+            <div class="security-row">
+              <div class="panel-title-group">
+                <div class="panel-icon-box sessions-icon-box">
+                  <el-icon :size="18"><Monitor /></el-icon>
+                </div>
+                <div>
+                  <h3 class="panel-title">登录设备与有效会话</h3>
+                  <span class="panel-sub">当前有效会话 {{ activeSessionCount }} 个 · 查看设备记录或撤销信任</span>
+                </div>
+              </div>
+              <el-button type="primary" plain @click="goToSessionsPage">
+                查看记录
+              </el-button>
+            </div>
+          </div>
+
+          <!-- 卡片 5：账户注销危险区域（仅普通用户可申请，进入 7 天注销冷静期） -->
           <div class="bento-panel security-card danger-zone-card" v-if="data.user.role === 'USER'">
             <div class="security-row">
               <div class="panel-title-group">
@@ -407,116 +432,6 @@
       </el-col>
     </el-row>
 
-    <!-- ================= 近期登录设备与会话信任管理 ================= -->
-    <div class="bento-panel sessions-panel stagger-3">
-      <div class="panel-head sessions-head">
-        <div class="panel-title-group">
-          <div class="panel-icon-box sessions-icon-box">
-            <el-icon :size="18"><Monitor /></el-icon>
-          </div>
-          <div>
-            <h3 class="panel-title">登录设备与会话安全</h3>
-            <span class="panel-sub">展示当前在线及近 30 天内已退出、过期或被撤销的登录记录</span>
-          </div>
-        </div>
-        <div class="sessions-head-actions">
-          <el-tag type="success" effect="light" round>
-            在线 {{ activeSessionCount }} 台
-          </el-tag>
-          <el-button plain size="small" :loading="loadingSessions" @click="loadLoginSessions">
-            <el-icon v-if="!loadingSessions" style="margin-right: 4px"><AiRefreshIcon /></el-icon>刷新
-          </el-button>
-          <el-button
-              type="danger"
-              plain
-              size="small"
-              :disabled="otherActiveSessionCount === 0"
-              :loading="revokingOthers"
-              @click="revokeAllOtherSessions"
-          >
-            下线其他全部设备
-          </el-button>
-        </div>
-      </div>
-
-      <el-table
-          :data="loginSessions"
-          v-loading="loadingSessions"
-          :table-layout="'auto'"
-          style="width: 100%"
-          border
-          empty-text="近 30 天内暂无登录设备记录"
-      >
-        <el-table-column label="设备与浏览器" min-width="200">
-          <template #default="{ row }">
-            <div class="session-device-cell">
-              <span class="session-device-name">{{ row.deviceName || '未知设备' }}</span>
-              <el-tag v-if="row.current" size="small" type="primary" effect="plain">本机</el-tag>
-              <el-tag size="small" type="info" effect="plain">
-                {{ row.rememberMe === 1 ? '7天免登录' : '普通会话' }}
-              </el-tag>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="登录 IP" prop="clientIp" min-width="130">
-          <template #default="{ row }">
-            <span class="num-font">{{ row.clientIp || '-' }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="登录时间" min-width="165">
-          <template #default="{ row }">
-            <span class="num-font">{{ formatSessionTime(row.loginTime) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="最近活跃" min-width="165">
-          <template #default="{ row }">
-            <span class="num-font">{{ formatSessionTime(row.lastActiveTime) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" width="115" align="center">
-          <template #default="{ row }">
-            <el-tooltip
-                v-if="row.status === 'REVOKED' && row.revokeReason"
-                :content="row.revokeReason"
-                placement="top"
-            >
-              <el-tag
-                  :type="getSessionStatusMeta(row).tagType"
-                  :effect="getSessionStatusMeta(row).effect"
-                  size="small"
-              >
-                {{ getSessionStatusMeta(row).label }}
-              </el-tag>
-            </el-tooltip>
-            <el-tag
-                v-else
-                :type="getSessionStatusMeta(row).tagType"
-                :effect="getSessionStatusMeta(row).effect"
-                size="small"
-            >
-              {{ getSessionStatusMeta(row).label }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="130" align="center" fixed="right">
-          <template #default="{ row }">
-            <el-button
-                v-if="row.status === 'ACTIVE' && !row.current"
-                link
-                type="danger"
-                size="small"
-                :loading="revokingSessionId === row.id"
-                @click="revokeSingleSession(row)"
-            >
-              撤销信任
-            </el-button>
-            <span v-else-if="row.current" class="session-muted-note">当前设备</span>
-            <span v-else class="session-muted-note num-font">{{ formatSessionTime(row.revokeTime) }}</span>
-          </template>
-        </el-table-column>
-      </el-table>
-    </div>
-
     <!-- ================= 弹窗 1：编辑个人基本资料 ================= -->
     <el-dialog
         v-model="data.formVisible"
@@ -541,7 +456,12 @@
             :show-file-list="false"
             :on-success="handleDialogAvatarSuccess"
         >
-          <img v-if="editForm.avatar" :src="editForm.avatar" class="avatar" />
+          <img
+              v-if="editForm.avatar"
+              :src="editForm.avatar"
+              class="avatar"
+              @error="handleImageError"
+          />
           <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
         </el-upload>
         <el-form-item label="用户名" prop="username">
@@ -735,11 +655,11 @@ import { buildApiUrl } from "@/utils/apiBase.js";
 const uploadActionUrl = buildApiUrl('/files/upload');
 import { ElMessage, ElMessageBox } from "element-plus";
 import defaultAvatar from "@/assets/avatar.jpg";
+import { IMAGE_FALLBACK_SRC, handleImageError } from "@/utils/imageFallback.js";
 import { useThemePalette } from "@/utils/theme.js";
 
 import { validatePasswordRule, validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
 import { getStoredLoginUser, updateStoredLoginUser } from "@/utils/auth.js";
-import { formatSessionTime, getSessionStatusMeta } from "@/utils/sessionFormat.js";
 import AiModelLogo from "@/components/AiModelLogo.vue";
 import {
   DEFAULT_AI_BASE_URL,
@@ -794,10 +714,6 @@ const fetchingModels = ref(false);
 const savingAiConfig = ref(false);
 const mappingRevision = ref(0);
 
-const aiBaseUrlPlaceholder = computed(() =>
-  `默认端点：${aiPrefs.defaultBaseUrl || DEFAULT_AI_BASE_URL}（留空则使用默认）`
-);
-
 const selectedModelDisplay = computed(() => {
   void mappingRevision.value;
   return formatAiModelDisplay(aiPrefs.modelId || DEFAULT_AI_MODEL_ID);
@@ -838,7 +754,7 @@ const modelOptions = computed(() => {
 const roleLabel = computed(() => {
   if (data.user.perm === 15) return "超级管理员";
   if (data.user.perm >= 10) return "系统管理员";
-  return "个人理财账户";
+  return "普通账户";
 });
 
 // 手机号与邮箱隐私脱敏展示
@@ -1195,82 +1111,25 @@ const submitDeleteAccount = async () => {
 
 const pwdDialogVisible = ref(false);
 const submittingPwd = ref(false);
-const loginSessions = ref([]);
-const loadingSessions = ref(false);
-const revokingSessionId = ref(null);
-const revokingOthers = ref(false);
+const activeSessionCount = ref(0);
 
-const activeSessionCount = computed(() =>
-  loginSessions.value.filter((item) => item?.status === "ACTIVE").length
-);
-const otherActiveSessionCount = computed(() =>
-  loginSessions.value.filter((item) => item?.status === "ACTIVE" && !item?.current).length
-);
+const goToSessionsPage = () => {
+  router.push("/main/sessions");
+};
 
 const loadLoginSessions = async () => {
-  loadingSessions.value = true;
   try {
     const res = await request.get("/auth/sessions");
     if (res.code === 200) {
-      loginSessions.value = Array.isArray(res.data?.list) ? res.data.list : [];
-    } else {
-      loginSessions.value = [];
+      if (typeof res.data?.activeCount === "number") {
+        activeSessionCount.value = res.data.activeCount;
+      } else {
+        const list = Array.isArray(res.data?.list) ? res.data.list : [];
+        activeSessionCount.value = list.filter((item) => item?.status === "ACTIVE").length;
+      }
     }
   } catch {
-    loginSessions.value = [];
-  } finally {
-    loadingSessions.value = false;
-  }
-};
-
-const revokeSingleSession = async (row) => {
-  if (!row?.id || row.current) return;
-  try {
-    await ElMessageBox.confirm(
-      `确定撤销设备「${row.deviceName || "未知设备"} (${row.clientIp || "-"})」的登录信任吗？撤销后该设备上的现有登录状态将立即失效。`,
-      "撤销设备信任",
-      { confirmButtonText: "确认撤销", cancelButtonText: "取消", type: "warning" }
-    );
-  } catch {
-    return;
-  }
-  revokingSessionId.value = row.id;
-  try {
-    const res = await request.delete(`/auth/sessions/${row.id}`);
-    if (res.code === 200) {
-      ElMessage.success("已撤销该设备登录信任");
-      await loadLoginSessions();
-    } else {
-      ElMessage.error(res.msg || "撤销失败");
-    }
-  } finally {
-    revokingSessionId.value = null;
-  }
-};
-
-const revokeAllOtherSessions = async () => {
-  if (otherActiveSessionCount.value <= 0) return;
-  try {
-    await ElMessageBox.confirm(
-      `确定下线除本机外的其他 ${otherActiveSessionCount.value} 台在线设备吗？所有其他设备将需要重新登录。`,
-      "下线其他全部设备",
-      { confirmButtonText: "确认下线", cancelButtonText: "取消", type: "warning" }
-    );
-  } catch {
-    return;
-  }
-  revokingOthers.value = true;
-  try {
-    const res = await request.delete("/auth/sessions/others");
-    if (res.code === 200) {
-      const cnt = res.data?.revokedCount ?? 0;
-      ElMessage.success(cnt > 0 ? `已下线其他 ${cnt} 台设备` : "暂无其他在线设备");
-      await loadLoginSessions();
-    } else {
-      ElMessage.error(res.msg || "操作失败");
-    }
-  } finally {
-    revokingOthers.value = false;
+    // 忽略统计加载失败，保留默认计数
   }
 };
 const pwdFormRef = ref();
@@ -1754,6 +1613,12 @@ html.dark .info-tile {
   border-color: rgba(var(--theme-rgb), 0.28);
 }
 
+.zodiac-tile .tile-value {
+  white-space: normal;
+  line-height: 1.38;
+  word-break: break-word;
+}
+
 .zodiac-icon {
   background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
   color: #ffffff;
@@ -2007,42 +1872,8 @@ html.dark .bio-showcase-box {
   color: #ef4444 !important;
 }
 
-.sessions-panel {
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.sessions-head {
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
 .sessions-icon-box {
   background: rgba(14, 165, 233, 0.12) !important;
   color: #0284c7 !important;
-}
-
-.sessions-head-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.session-device-cell {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.session-device-name {
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.session-muted-note {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 </style>

@@ -34,7 +34,7 @@
             :collapse="isCollapsed"
             :collapse-transition="false"
             :default-active="activeMenuPath"
-            :default-openeds="['1', '2', '3', '4']"
+            :default-openeds="['1', '2', '3', '4', '5']"
             class="antd-menu"
         >
           <el-menu-item index="/main/home">
@@ -91,10 +91,14 @@
             <el-menu-item index="/main/category">收支分类字典</el-menu-item>
           </el-sub-menu>
 
-          <el-menu-item index="/main/stats">
-            <el-icon><Setting /></el-icon>
-            <template #title>个人中心 &amp; 安全设置</template>
-          </el-menu-item>
+          <el-sub-menu index="5">
+            <template #title>
+              <el-icon><Setting /></el-icon>
+              <span>个人中心 &amp; 安全设置</span>
+            </template>
+            <el-menu-item index="/main/stats">个人中心</el-menu-item>
+            <el-menu-item index="/main/sessions">登录设备与会话</el-menu-item>
+          </el-sub-menu>
         </el-menu>
       </el-scrollbar>
 
@@ -126,7 +130,9 @@
                     :size="30"
                     :src="data.user.avatar || avatarFallback"
                     class="user-avatar-inner"
-                />
+                >
+                  <img v-if="data.user.avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+                </el-avatar>
               </div>
               <div class="sider-user-meta" :class="{ 'is-collapsed': isCollapsed }">
                 <span class="user-name" :class="userNameClass">{{ data.user.nickname || data.user.username }}</span>
@@ -145,7 +151,9 @@
                     :size="38"
                     :src="data.user.avatar || avatarFallback"
                     class="user-avatar-inner"
-                />
+                >
+                  <img v-if="data.user.avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+                </el-avatar>
               </div>
               <div class="user-menu-identity">
                 <div class="user-menu-nickname" :class="userNameClass">{{ data.user.nickname || data.user.username }}</div>
@@ -355,6 +363,7 @@ import dayjs from "dayjs";
 import Exchange from "@/views/Exchange.vue";
 import ParticleBackground from "@/components/ParticleBackground.vue";
 import avatarFallback from "@/assets/avatar.jpg";
+import { IMAGE_FALLBACK_SRC } from "@/utils/imageFallback.js";
 import request from "@/utils/request.js";
 import { useThemePalette } from "@/utils/theme.js";
 import { getStoredLoginUser } from "@/utils/auth.js";
@@ -423,7 +432,7 @@ const userRoleLabel = computed(() => {
   const perm = data.user?.perm || 0;
   if (perm === 15) return "超级管理员";
   if (perm >= 10) return "管理员";
-  return "个人账户";
+  return "普通账户";
 });
 
 const avatarRingClass = computed(() => {
@@ -1415,43 +1424,44 @@ html.dark .user-role-badge.is-user {
 </style>
 
 <style>
-/* 左下角悬浮用户资料菜单（强制实底跟随主题，不透背景） */
+/* 左下角悬浮用户资料菜单（强制实底跟随当前主题色与明暗模式，不透背景） */
 .el-popover.el-popper.sider-user-popover,
 .el-popper.is-light.sider-user-popover {
   padding: 10px !important;
   border-radius: 14px !important;
-  --el-popover-bg-color: #ffffff !important;
-  --el-bg-color-overlay: #ffffff !important;
-  --el-fill-color-blank: #ffffff !important;
-  background: #ffffff !important;
-  background-color: #ffffff !important;
-  background-image: none !important;
-  border: 1px solid #cbd5e1 !important;
-  box-shadow: 0 18px 40px -8px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+  --el-popover-bg-color: var(--table-row-bg, #f6f9fe) !important;
+  --el-bg-color-overlay: var(--table-row-bg, #f6f9fe) !important;
+  --el-fill-color-blank: var(--table-row-bg, #f6f9fe) !important;
+  background: var(--table-row-bg, #f6f9fe) !important;
+  background-color: var(--table-row-bg, #f6f9fe) !important;
+  background-image: linear-gradient(180deg, rgba(var(--theme-rgb), 0.08) 0%, transparent 56%) !important;
+  border: 1px solid var(--table-border-color, #d3e1f4) !important;
+  box-shadow: 0 18px 40px -8px rgba(var(--theme-rgb), 0.2), 0 4px 12px rgba(15, 23, 42, 0.08) !important;
   z-index: 3000 !important;
 }
 
 .el-popper.sider-user-popover .el-popper__arrow::before {
-  background: #ffffff !important;
-  background-color: #ffffff !important;
-  border-color: #cbd5e1 !important;
+  background: var(--table-row-bg, #f6f9fe) !important;
+  background-color: var(--table-row-bg, #f6f9fe) !important;
+  border-color: var(--table-border-color, #d3e1f4) !important;
 }
 
 html.dark .el-popover.el-popper.sider-user-popover,
 html.dark .el-popper.is-light.sider-user-popover {
-  --el-popover-bg-color: #111b2e !important;
-  --el-bg-color-overlay: #111b2e !important;
-  --el-fill-color-blank: #111b2e !important;
-  background: #111b2e !important;
-  background-color: #111b2e !important;
-  border-color: rgba(148, 163, 184, 0.24) !important;
-  box-shadow: 0 20px 44px rgba(2, 6, 23, 0.78) !important;
+  --el-popover-bg-color: var(--table-row-alt-bg, #101829) !important;
+  --el-bg-color-overlay: var(--table-row-alt-bg, #101829) !important;
+  --el-fill-color-blank: var(--table-row-alt-bg, #101829) !important;
+  background: var(--table-row-alt-bg, #101829) !important;
+  background-color: var(--table-row-alt-bg, #101829) !important;
+  background-image: linear-gradient(180deg, rgba(var(--theme-rgb), 0.14) 0%, transparent 58%) !important;
+  border-color: var(--table-border-color, #1e2c46) !important;
+  box-shadow: 0 20px 44px rgba(2, 6, 23, 0.78), 0 0 18px rgba(var(--theme-rgb), 0.14) !important;
 }
 
 html.dark .el-popper.sider-user-popover .el-popper__arrow::before {
-  background: #111b2e !important;
-  background-color: #111b2e !important;
-  border-color: rgba(148, 163, 184, 0.24) !important;
+  background: var(--table-row-alt-bg, #101829) !important;
+  background-color: var(--table-row-alt-bg, #101829) !important;
+  border-color: var(--table-border-color, #1e2c46) !important;
 }
 
 .sider-user-menu-panel .user-menu-header {
@@ -1511,7 +1521,7 @@ html.dark .sider-user-menu-panel .user-menu-role-tag.is-user { color: #60a5fa; }
 .sider-user-menu-panel .user-menu-divider {
   height: 1px;
   margin: 4px 0 6px;
-  background: var(--el-border-color-light, rgba(148, 163, 184, 0.2));
+  background: var(--table-border-color, rgba(148, 163, 184, 0.22));
 }
 
 .sider-user-menu-panel .user-menu-actions {

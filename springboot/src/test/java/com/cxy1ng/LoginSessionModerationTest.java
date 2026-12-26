@@ -62,6 +62,34 @@ class LoginSessionModerationTest {
     }
 
     @Test
+    @DisplayName("LoginSessionService 登录时对同设备同 IP 自动替旧且跳过未知设备")
+    void testRecordLoginReplacesSameDeviceSession() {
+        LoginSessionService service = new LoginSessionService();
+        LoginSessionMapper mapper = mock(LoginSessionMapper.class);
+        ReflectionTestUtils.setField(service, "loginSessionMapper", mapper);
+
+        Account me = userAccount(10, "alice");
+        try (MockedStatic<ClientRequestUtil> reqMock = Mockito.mockStatic(ClientRequestUtil.class)) {
+            reqMock.when(ClientRequestUtil::resolveClientIp).thenReturn("127.0.0.1");
+            reqMock.when(ClientRequestUtil::resolveUserAgent).thenReturn("EdgeUA");
+            reqMock.when(() -> ClientRequestUtil.parseDeviceSummary("EdgeUA")).thenReturn("Windows · Edge");
+
+            service.recordLogin(me, "jti-new-edge", true);
+            verify(mapper).revokeSameDeviceActiveSessions(
+                    eq("USER"), eq(10), eq("Windows · Edge"), eq("127.0.0.1"),
+                    eq("jti-new-edge"), any(Date.class), contains("替换"));
+            verify(mapper).insert(any(LoginSession.class));
+
+            // 未知设备不执行跨会话误踢
+            reqMock.when(ClientRequestUtil::resolveUserAgent).thenReturn("");
+            reqMock.when(() -> ClientRequestUtil.parseDeviceSummary("")).thenReturn("未知设备");
+            service.recordLogin(me, "jti-unknown", false);
+            verify(mapper, times(1)).revokeSameDeviceActiveSessions(any(), any(), any(), any(), any(), any(), any());
+            verify(mapper, times(2)).insert(any(LoginSession.class));
+        }
+    }
+
+    @Test
     @DisplayName("LoginSessionService 严格拦截已撤销/过期会话并在活跃时按 60s 节流刷新")
     void testValidateAndTouchSession() {
         LoginSessionService service = new LoginSessionService();

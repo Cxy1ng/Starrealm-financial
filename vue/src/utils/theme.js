@@ -240,6 +240,11 @@ export function getChartFontScale() {
 }
 
 if (typeof document !== 'undefined') {
+  const root = document.documentElement
+  const initialDark = cookiePrefs.isDark !== null
+    ? cookiePrefs.isDark
+    : (root.classList.contains('dark') || (typeof localStorage !== 'undefined' && localStorage.getItem('vueuse-color-scheme') === 'dark'))
+  applyThemePalette(activeThemeKey.value, initialDark)
   applyGlobalFontSize(activeFontSize.value)
 }
 

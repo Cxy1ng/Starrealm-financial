@@ -33,10 +33,10 @@
         };
 
         var palettes = {
-          blue:   { rgb: '22, 119, 255',  darkBg: '#060a14', lightBg: '#e2edff' },
-          teal:   { rgb: '13, 148, 136',  darkBg: '#040e0d', lightBg: '#dcf2ee' },
-          violet: { rgb: '124, 58, 237',  darkBg: '#0b0715', lightBg: '#e9e0ff' },
-          amber:  { rgb: '217, 119, 6',   darkBg: '#100b04', lightBg: '#faeccf' }
+          blue:   { primary: '#1677ff', darkPrimary: '#2f6feb', darkTextPrimary: '',        secondary: '#06b6d4', rgb: '22, 119, 255',  darkBg: '#060a14', lightBg: '#e2edff' },
+          teal:   { primary: '#0d9488', darkPrimary: '#0f766e', darkTextPrimary: '',        secondary: '#10b981', rgb: '13, 148, 136',  darkBg: '#040e0d', lightBg: '#dcf2ee' },
+          violet: { primary: '#7c3aed', darkPrimary: '#6d28d9', darkTextPrimary: '#a78bfa', secondary: '#ec4899', rgb: '124, 58, 237',  darkBg: '#0b0715', lightBg: '#e9e0ff' },
+          amber:  { primary: '#d97706', darkPrimary: '#b45309', darkTextPrimary: '',        secondary: '#eab308', rgb: '217, 119, 6',   darkBg: '#100b04', lightBg: '#faeccf' }
         };
 
         var darkCookie = readCookie('sr_dark_mode');
@@ -70,7 +70,8 @@
             themeKey = localStorage.getItem('dsh_accent_theme');
           } catch (e) {}
         }
-        var palette = palettes[themeKey] || palettes.blue;
+        var resolvedKey = palettes[themeKey] ? themeKey : 'blue';
+        var palette = palettes[resolvedKey];
         var bg = isDark ? palette.darkBg : palette.lightBg;
         var text = isDark ? '#f8fafc' : '#0f172a';
         var reducedMotion = window.matchMedia
@@ -79,6 +80,12 @@
 
         var root = document.documentElement;
         root.classList.toggle('dark', isDark);
+        root.setAttribute('data-accent', resolvedKey);
+        root.style.setProperty('--theme-primary', palette.primary);
+        root.style.setProperty('--theme-dark-primary', palette.darkPrimary);
+        root.style.setProperty('--theme-secondary', palette.secondary);
+        root.style.setProperty('--theme-rgb', palette.rgb);
+        root.style.setProperty('--el-color-primary', isDark ? (palette.darkTextPrimary || palette.darkPrimary) : palette.primary);
         root.classList.add('sr-preboot-active');
         if (reducedMotion) {
           root.classList.add('sr-reduced-motion');

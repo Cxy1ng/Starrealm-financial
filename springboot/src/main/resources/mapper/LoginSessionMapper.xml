@@ -87,6 +87,19 @@
           and jti &lt;&gt; #{currentJti}
     </update>
 
+    <update id="revokeSameDeviceActiveSessions">
+        update login_session
+        set status = 'REVOKED',
+            revoke_time = #{revokeTime},
+            revoke_reason = #{revokeReason}
+        where account_type = #{accountType}
+          and account_id = #{accountId}
+          and status = 'ACTIVE'
+          and device_name = #{deviceName}
+          and client_ip = #{clientIp}
+          and jti &lt;&gt; #{currentJti}
+    </update>
+
     <update id="revokeAllByAccount">
         update login_session
         set status = 'REVOKED',

@@ -22,9 +22,9 @@ export function getSessionStatusMeta(session) {
   const status = String(session?.status || '').toUpperCase()
   if (status === 'ACTIVE') {
     if (session?.current) {
-      return { label: '本机在线', tagType: 'primary', effect: 'dark' }
+      return { label: '本机有效', tagType: 'primary', effect: 'dark' }
     }
-    return { label: '在线中', tagType: 'success', effect: 'light' }
+    return { label: '有效会话', tagType: 'success', effect: 'light' }
   }
   if (status === 'LOGGED_OUT') {
     return { label: '已退出', tagType: 'info', effect: 'light' }
