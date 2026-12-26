@@ -7,6 +7,7 @@
           class="nb-html-fragment"
           v-html="seg.html"
           @click="handleFragmentClick"
+          @error.capture="handleFragmentImgError"
       ></div>
       <BlogMusicCard
           v-else-if="seg.type === 'music-card'"
@@ -39,6 +40,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { splitBlogContentSegments } from '@/utils/blogMedia.js'
+import { applyImageFallback } from '@/utils/imageFallback.js'
 import BlogMusicCard from './BlogMusicCard.vue'
 import BlogVideoCard from './BlogVideoCard.vue'
 
@@ -51,6 +53,12 @@ const segments = computed(() => splitBlogContentSegments(props.content))
 const viewerVisible = ref(false)
 const viewerUrls = ref([])
 const viewerIndex = ref(0)
+
+const handleFragmentImgError = (e) => {
+  if (e?.target?.tagName === 'IMG') {
+    applyImageFallback(e.target)
+  }
+}
 
 const handleFragmentClick = (e) => {
   const img = e.target?.closest?.('img')
@@ -143,6 +151,12 @@ const handleFragmentClick = (e) => {
   display: block;
   cursor: zoom-in;
   box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.16);
+}
+
+.nb-html-fragment :deep(img.sr-img-fallback) {
+  max-width: min(100%, 420px);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
 }
 
 .nb-html-fragment :deep(a) {

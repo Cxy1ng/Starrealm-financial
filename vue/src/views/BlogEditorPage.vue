@@ -115,7 +115,13 @@
           </div>
 
           <div class="cover-preview-frame" @click="openCoverCropper">
-            <img v-if="form.cover" :src="resolveBlogCoverSrc(form.cover)" alt="博客封面" class="preview-cover-img" />
+            <img
+                v-if="form.cover"
+                :src="coverLoadBroken ? blogCoverFallback : resolveBlogCoverSrc(form.cover)"
+                alt="博客封面"
+                class="preview-cover-img"
+                @error="coverLoadBroken = true"
+            />
             <div v-else class="preview-empty-box">
               <el-icon :size="24"><Picture /></el-icon>
               <span>点击上传 4:3 封面图</span>
@@ -168,13 +174,20 @@
           </div>
 
           <div class="banner-preview-frame" :class="{ 'is-aurora': isBannerPreset }" @click="openBannerCropper">
-            <img v-if="form.banner" :src="resolveBlogBannerSrc(form.banner)" alt="展示页背景图" class="preview-banner-img" />
+            <img
+                v-if="form.banner"
+                :src="bannerLoadBroken ? blogCoverFallback : resolveBlogBannerSrc(form.banner)"
+                alt="展示页背景图"
+                class="preview-banner-img"
+                @error="bannerLoadBroken = true"
+            />
             <img
                 v-else-if="form.cover"
-                :src="resolveBlogBannerSrc(form.cover)"
+                :src="coverLoadBroken ? blogCoverFallback : resolveBlogBannerSrc(form.cover)"
                 alt="默认复用封面模糊背景"
                 class="preview-banner-fallback"
-                :class="{ 'is-preset-cover': isCoverPreset }"
+                :class="{ 'is-preset-cover': isCoverPreset || coverLoadBroken }"
+                @error="coverLoadBroken = true"
             />
             <div v-else class="preview-empty-box is-banner">
               <el-icon :size="22"><Picture /></el-icon>
@@ -287,6 +300,7 @@ import {
 } from '@/utils/blogMedia.js'
 import {
   BLOG_VISUAL_PRESETS,
+  getBlogCoverFallbackSrc,
   resolveBlogBannerSrc,
   resolveBlogCoverSrc,
 } from '@/utils/blogMediaAssets.js'
@@ -331,6 +345,9 @@ const isBannerNeonDark = computed(() => Boolean(effectiveBannerPreset.value?.isN
 
 const coverCropVisible = ref(false)
 const bannerCropVisible = ref(false)
+const blogCoverFallback = getBlogCoverFallbackSrc()
+const coverLoadBroken = ref(false)
+const bannerLoadBroken = ref(false)
 
 const form = reactive({
   id: null,
@@ -342,6 +359,14 @@ const form = reactive({
   isHidden: 0,
   hideReason: '',
   republishCount: 0,
+})
+
+watch(() => form.cover, () => {
+  coverLoadBroken.value = false
+})
+
+watch(() => form.banner, () => {
+  bannerLoadBroken.value = false
 })
 
 const draftStorageKey = computed(() => {

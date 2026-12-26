@@ -55,10 +55,10 @@
 
       <div v-else class="nb-video-poster">
         <img
-            v-if="safeCover && !coverBroken"
-            :src="safeCover"
+            v-if="safeCover || coverBroken"
+            :src="coverBroken ? IMAGE_FALLBACK_SRC : safeCover"
             referrerpolicy="no-referrer"
-            alt="视频封面"
+            :alt="coverBroken ? '视频封面加载失败' : '视频封面'"
             class="nb-video-poster-img"
             @error="coverBroken = true"
         />
@@ -84,6 +84,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { buildMediaPlatformUrls, normalizeMediaCoverUrl } from '@/utils/blogMedia.js'
+import { IMAGE_FALLBACK_SRC } from '@/utils/imageFallback.js'
 
 const props = defineProps({
   mode: { type: String, default: 'view' },

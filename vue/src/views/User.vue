@@ -33,7 +33,9 @@
         <el-table-column label="头像">
           <template #default="scope">
             <div class="avatar-shimmer-ring ring-user" style="width: 38px; height: 38px;">
-              <el-avatar :src="scope.row.avatar" style="width: 100%; height: 100%; border-radius: 50%" />
+              <el-avatar :src="scope.row.avatar" style="width: 100%; height: 100%; border-radius: 50%">
+                <img v-if="scope.row.avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+              </el-avatar>
             </div>
           </template>
         </el-table-column>
@@ -196,7 +198,7 @@
               :show-file-list="false"
               :on-success="handleAvatarSuccess"
           >
-            <img v-if="data.form.avatar" :src="data.form.avatar" class="avatar" />
+            <img v-if="data.form.avatar" :src="data.form.avatar" class="avatar" @error="handleImageError" />
             <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
           </el-upload>
         </el-form-item>
@@ -418,6 +420,7 @@ const uploadActionUrl = buildApiUrl('/files/upload');
 import {ElMessage, ElMessageBox} from 'element-plus'
 import { validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
 import { getStoredLoginUser } from "@/utils/auth.js";
+import { IMAGE_FALLBACK_SRC, handleImageError } from "@/utils/imageFallback.js";
 
 // 账号封禁原因预设：严格对应理财博客、存钱计划、个人简介等社区内容违规
 const banReasonPresets = [

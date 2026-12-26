@@ -5,22 +5,27 @@
       <section
           class="nb-hero-banner"
           :class="{
-            'is-bright-hero': isBrightPresetHero,
-            'is-neon-hero': isNeonPresetHero,
+            'is-bright-hero': isBrightPresetHero && !isUsingCoverFallback,
+            'is-neon-hero': isNeonPresetHero && !isUsingCoverFallback,
           }"
       >
-        <div
+        <img
             v-if="heroBgUrl"
+            :src="heroBgUrl"
+            alt=""
+            style="display: none;"
+            @error="heroBgBroken = true"
+        />
+        <div
             class="nb-hero-bg-layer"
-            :class="{ 'is-blurred-fallback': !blog.banner && !presetHero }"
-            :style="{ backgroundImage: `url('${heroBgUrl}')` }"
+            :class="{ 'is-blurred-fallback': !blog.banner && !presetHero && !isUsingCoverFallback }"
+            :style="{ backgroundImage: `url('${displayHeroBgUrl}')` }"
         ></div>
-        <div v-else class="nb-hero-bg-gradient"></div>
         <div
             class="nb-hero-scrim"
             :class="{
-              'is-bright': isBrightPresetHero,
-              'is-neon': isNeonPresetHero,
+              'is-bright': isBrightPresetHero && !isUsingCoverFallback,
+              'is-neon': isNeonPresetHero && !isUsingCoverFallback,
             }"
         ></div>
 
@@ -104,7 +109,9 @@
           <h1 class="nb-hero-title">{{ blog.title }}</h1>
           <div class="nb-hero-meta-row">
             <div class="author-chip">
-              <el-avatar :size="30" :src="blog.userAvatar || avatarFallback" />
+              <el-avatar :size="30" :src="blog.userAvatar || avatarFallback">
+                <img v-if="blog.userAvatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+              </el-avatar>
               <span class="author-name">{{ blog.userNickname || blog.userName || '匿名用户' }}</span>
             </div>
             <span class="meta-sep">·</span>
@@ -215,6 +222,7 @@ import { ArrowDown, ArrowLeft, Delete, Edit, Lock, Star, View, Warning } from '@
 import { ElMessage, ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
 import avatarFallback from '@/assets/avatar.jpg'
+import { IMAGE_FALLBACK_SRC } from '@/utils/imageFallback.js'
 import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import { canAdminHideItem, promptGovernanceReason } from '@/utils/governance.js'
@@ -225,7 +233,7 @@ import {
   getBlogPresetGradient,
   getVisibilityMeta,
 } from '@/utils/blogMedia.js'
-import { resolveBlogBannerSrc } from '@/utils/blogMediaAssets.js'
+import { getBlogCoverFallbackSrc, resolveBlogBannerSrc } from '@/utils/blogMediaAssets.js'
 import BlogRichViewer from '@/components/blog/BlogRichViewer.vue'
 import BlogReportDialog from '@/components/blog/BlogReportDialog.vue'
 
@@ -252,7 +260,14 @@ const effectiveBanner = computed(() => blog.value?.banner || blog.value?.cover |
 const presetHero = computed(() => getBlogPresetGradient(effectiveBanner.value))
 const isBrightPresetHero = computed(() => Boolean(presetHero.value && !presetHero.value.isNeonDark))
 const isNeonPresetHero = computed(() => Boolean(presetHero.value && presetHero.value.isNeonDark))
+const blogCoverFallback = getBlogCoverFallbackSrc()
 const heroBgUrl = computed(() => resolveBlogBannerSrc(effectiveBanner.value))
+const heroBgBroken = ref(false)
+watch(heroBgUrl, () => {
+  heroBgBroken.value = false
+})
+const isUsingCoverFallback = computed(() => !heroBgUrl.value || heroBgBroken.value)
+const displayHeroBgUrl = computed(() => (isUsingCoverFallback.value ? blogCoverFallback : heroBgUrl.value))
 const visibilityMeta = computed(() => getVisibilityMeta(blog.value?.visibility))
 const readingStats = computed(() => estimateReadingStats(blog.value?.content || ''))
 const formattedUpdatedAt = computed(() => {
@@ -465,7 +480,6 @@ html.dark .nb-hero-banner {
 }
 
 .nb-hero-bg-layer,
-.nb-hero-bg-gradient,
 .nb-hero-scrim {
   position: absolute;
   inset: 0;
@@ -480,10 +494,6 @@ html.dark .nb-hero-banner {
 .nb-hero-bg-layer.is-blurred-fallback {
   filter: blur(18px) saturate(1.15);
   transform: scale(1.12);
-}
-
-.nb-hero-bg-gradient {
-  background: radial-gradient(circle at 20% 20%, rgba(var(--theme-rgb, 22, 119, 255), 0.55), #0f172a 75%);
 }
 
 .nb-hero-scrim {

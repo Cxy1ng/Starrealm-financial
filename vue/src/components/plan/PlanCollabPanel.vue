@@ -18,7 +18,8 @@
     <div class="collab-members-list">
       <div v-for="m in members" :key="m.id" class="collab-member-row">
         <el-avatar :size="32" :src="m.avatar">
-          {{ (m.name || m.username || '?').slice(0, 1) }}
+          <img v-if="m.avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+          <template v-else>{{ (m.name || m.username || '?').slice(0, 1) }}</template>
         </el-avatar>
         <div class="collab-member-info">
           <div class="member-name-row">
@@ -62,6 +63,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { IMAGE_FALLBACK_SRC } from '@/utils/imageFallback.js'
 import { fetchPlanMembers, handlePlanMemberAction, refreshPlanInviteCode } from '@/utils/planCollab.js'
 import { formatSignedMoney } from '@/utils/planMedia.js'
 

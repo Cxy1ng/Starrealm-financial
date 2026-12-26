@@ -340,10 +340,11 @@
           <div class="media-cover-row">
             <el-input v-model="mediaDialog.cover" placeholder="输入链接后可自动识别，也可留空使用默认样式" maxlength="500" />
             <img
-                v-if="normalizedDialogCover && !mediaDialog.coverBroken"
-                :src="normalizedDialogCover"
+                v-if="normalizedDialogCover"
+                :src="mediaDialog.coverBroken ? IMAGE_FALLBACK_SRC : normalizedDialogCover"
                 referrerpolicy="no-referrer"
-                alt="封面预览"
+                :alt="mediaDialog.coverBroken ? '封面图加载失败' : '封面预览'"
+                :title="mediaDialog.coverBroken ? '封面图加载失败' : '封面预览'"
                 class="media-cover-preview"
                 :class="{ 'is-video': mediaDialog.kind === 'video' }"
                 @error="mediaDialog.coverBroken = true"
@@ -377,8 +378,45 @@ import CharacterCount from '@tiptap/extension-character-count'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request.js'
 import { buildMediaPlatformUrls, normalizeMediaCoverUrl, parseMediaInput } from '@/utils/blogMedia.js'
+import { IMAGE_FALLBACK_SRC, applyImageFallback } from '@/utils/imageFallback.js'
 import MusicCardExtension from './MusicCardExtension.js'
 import VideoCardExtension from './VideoCardExtension.js'
+
+// 隔离加载失败的图片展示：仅更新 NodeView DOM，不改写 ProseMirror 节点属性与正文 HTML
+const SafeBlogImage = Image.extend({
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('img')
+      let currentSrc = node.attrs.src || ''
+      const applyNodeAttrs = (targetNode, resetSrc = true) => {
+        if (resetSrc) {
+          delete dom.dataset.srFallbackApplied
+          dom.classList.remove('sr-img-fallback')
+          dom.src = targetNode.attrs.src || ''
+        }
+        if (targetNode.attrs.alt) dom.alt = targetNode.attrs.alt
+        else dom.removeAttribute('alt')
+        if (targetNode.attrs.title) dom.title = targetNode.attrs.title
+        else dom.removeAttribute('title')
+      }
+      applyNodeAttrs(node, true)
+      dom.addEventListener('error', () => {
+        applyImageFallback(dom)
+      })
+      return {
+        dom,
+        update(updatedNode) {
+          if (updatedNode.type.name !== 'image') return false
+          const nextSrc = updatedNode.attrs.src || ''
+          const srcChanged = nextSrc !== currentSrc
+          currentSrc = nextSrc
+          applyNodeAttrs(updatedNode, srcChanged)
+          return true
+        },
+      }
+    }
+  },
+})
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -443,7 +481,7 @@ const editor = useEditor({
         HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer nofollow' },
       },
     }),
-    Image.configure({
+    SafeBlogImage.configure({
       inline: false,
       allowBase64: false,
     }),
@@ -1051,6 +1089,12 @@ html.dark .tb-video-btn:hover:not(:disabled) {
   border-radius: 12px;
   margin: 12px 0;
   display: block;
+}
+
+.nb-prosemirror-host :deep(img.sr-img-fallback) {
+  max-width: min(100%, 420px);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
 }
 
 .nb-editor-statusbar {

@@ -60,7 +60,16 @@
           <el-card class="card-content" shadow="hover">
             <div class="card-body">
               <div class="card-cover-wrap" @click="goDetailPage(item.id)">
-                <el-image :src="resolveBlogCoverSrc(item.cover)" fit="cover" class="card-image" />
+                <el-image
+                    :key="item.cover || 'empty-' + item.id"
+                    :src="resolveBlogCoverSrc(item.cover) || blogCoverFallback"
+                    fit="cover"
+                    class="card-image"
+                >
+                  <template #error>
+                    <img :src="blogCoverFallback" alt="封面加载失败占位图" class="blog-cover-fallback" />
+                  </template>
+                </el-image>
                 <span class="cover-vis-badge" :class="`is-${(item.visibility || 'PRIVATE').toLowerCase()}`">
                   {{ getVisibilityMeta(item.visibility).shortLabel }}
                 </span>
@@ -128,7 +137,16 @@
         <el-table-column prop="userName" label="归属用户" width="120" show-overflow-tooltip />
         <el-table-column label="封面" width="136" align="center">
           <template #default="scope">
-            <el-image :src="resolveBlogCoverSrc(scope.row.cover)" style="width: 104px; height: 64px; border-radius: 6px" fit="cover" />
+            <el-image
+                :key="scope.row.cover || 'empty-' + scope.row.id"
+                :src="resolveBlogCoverSrc(scope.row.cover) || blogCoverFallback"
+                style="width: 104px; height: 64px; border-radius: 6px"
+                fit="cover"
+            >
+              <template #error>
+                <img :src="blogCoverFallback" alt="封面加载失败占位图" class="blog-cover-fallback" />
+              </template>
+            </el-image>
           </template>
         </el-table-column>
         <el-table-column prop="title" label="标题" min-width="170" show-overflow-tooltip />
@@ -203,9 +221,10 @@ import {
   getVisibilityMeta,
   splitBlogContentSegments,
 } from '@/utils/blogMedia.js'
-import { resolveBlogCoverSrc } from '@/utils/blogMediaAssets.js'
+import { getBlogCoverFallbackSrc, resolveBlogCoverSrc } from '@/utils/blogMediaAssets.js'
 
 const router = useRouter()
+const blogCoverFallback = getBlogCoverFallbackSrc()
 
 const data = reactive({
   user: getStoredLoginUser(),
@@ -521,5 +540,12 @@ const delBatch = async () => {
 .empty-card-sub {
   font-size: 13px;
   color: var(--el-text-color-secondary);
+}
+
+.blog-cover-fallback {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
 }
 </style>

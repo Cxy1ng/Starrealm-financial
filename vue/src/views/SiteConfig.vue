@@ -250,7 +250,9 @@
                     <el-avatar
                         :src="displayAvatar"
                         class="preview-avatar-img"
-                    />
+                    >
+                      <img v-if="croppedDataUrl || form.default_user_avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+                    </el-avatar>
                   </div>
                   <div class="preview-item-meta">
                     <div class="meta-headline">
@@ -270,7 +272,9 @@
                     <el-avatar
                         :src="displayAvatar"
                         class="preview-avatar-img"
-                    />
+                    >
+                      <img v-if="croppedDataUrl || form.default_user_avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+                    </el-avatar>
                   </div>
                   <div class="preview-item-meta">
                     <div class="meta-headline">
@@ -290,7 +294,9 @@
                     <el-avatar
                         :src="displayAvatar"
                         class="preview-avatar-img"
-                    />
+                    >
+                      <img v-if="croppedDataUrl || form.default_user_avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+                    </el-avatar>
                   </div>
                   <div class="preview-item-meta">
                     <div class="meta-headline">
@@ -422,6 +428,7 @@ import { reactive, ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Setting, Refresh, Check, Coin, Cpu, CircleCheckFilled, Avatar, Upload, View, ArrowDown, ZoomIn, ZoomOut, Rank } from '@element-plus/icons-vue'
 import defaultAvatar from '@/assets/avatar.jpg'
+import { IMAGE_FALLBACK_SRC } from '@/utils/imageFallback.js'
 import request from '@/utils/request.js'
 import AiModelLogo from '@/components/AiModelLogo.vue'
 import { notifyAiConfigChanged, setSiteModelMappings } from '@/utils/aiModel.js'

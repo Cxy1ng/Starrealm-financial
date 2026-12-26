@@ -8,6 +8,7 @@ import emeraldAuroraCover from '@/assets/aurora-presets/emerald-aurora-cover.png
 import emeraldAuroraBanner from '@/assets/aurora-presets/emerald-aurora-banner.png'
 import pastelNebulaCover from '@/assets/aurora-presets/pastel-nebula-cover.png'
 import pastelNebulaBanner from '@/assets/aurora-presets/pastel-nebula-banner.png'
+import planCoverFallback from '@/assets/plan-cover-fallback.jpg'
 import { BLOG_BRIGHT_GRADIENTS } from '@/utils/blogMedia.js'
 
 const PRESET_PNG_PAIRS = {
@@ -23,6 +24,13 @@ export const BLOG_VISUAL_PRESETS = BLOG_BRIGHT_GRADIENTS.map((item) => ({
   coverUrl: PRESET_PNG_PAIRS[item.token]?.cover || item.svgDataUrl,
   bannerUrl: PRESET_PNG_PAIRS[item.token]?.banner || item.svgDataUrl,
 }))
+
+/**
+ * 返回理财博客封面/背景图加载失败及缺省兜底图
+ */
+export function getBlogCoverFallbackSrc() {
+  return planCoverFallback
+}
 
 /**
  * 解析 4:3 封面图地址（预设令牌优先返回 Neon 精修 4:3 高清图）
