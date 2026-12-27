@@ -1460,13 +1460,13 @@ html.dark .bento-panel {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale, 1));
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
 
 .ai-field-hint {
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   font-weight: 400;
   color: var(--el-text-color-secondary);
 }
@@ -1479,14 +1479,35 @@ html.dark .bento-panel {
 }
 
 .ai-model-select {
-  flex: 1 1 200px;
+  flex: 1 1 240px;
   min-width: 0;
 }
 
 .ai-fetch-btn {
   flex-shrink: 0;
+  height: calc(36px * var(--app-font-scale, 1)) !important;
   border-radius: 10px !important;
   font-weight: 600;
+}
+
+.ai-config-stack :deep(.el-input__wrapper),
+.ai-config-stack :deep(.el-select__wrapper) {
+  min-height: calc(36px * var(--app-font-scale, 1)) !important;
+  height: calc(36px * var(--app-font-scale, 1)) !important;
+  padding: 0 calc(12px * var(--app-font-scale, 1)) !important;
+}
+
+.ai-config-stack :deep(.el-input__inner),
+.ai-config-stack :deep(.el-input__inner::placeholder),
+.ai-config-stack :deep(.el-select__placeholder),
+.ai-config-stack :deep(.el-select__selected-item) {
+  font-size: calc(14px * var(--app-font-scale, 1)) !important;
+  line-height: 1.4 !important;
+}
+
+.ai-config-stack :deep(.el-input__icon),
+.ai-config-stack :deep(.el-select__caret) {
+  font-size: calc(14px * var(--app-font-scale, 1)) !important;
 }
 
 .ai-model-option-item {
@@ -1510,7 +1531,7 @@ html.dark .bento-panel {
 }
 
 .ai-fetch-error {
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   color: var(--el-color-danger);
 }
 
@@ -1521,12 +1542,13 @@ html.dark .bento-panel {
 }
 
 .ai-effort-pill {
-  height: 34px;
-  border-radius: 10px;
+  min-height: calc(36px * var(--app-font-scale, 1));
+  padding: calc(4px * var(--app-font-scale, 1)) calc(6px * var(--app-font-scale, 1));
+  border-radius: calc(10px * var(--app-font-scale, 1));
   border: 1px solid var(--table-border-color, #d3e1f4);
   background: var(--el-bg-color);
   color: var(--el-text-color-regular);
-  font-size: 13px;
+  font-size: calc(13.5px * var(--app-font-scale, 1));
   font-weight: 600;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -1569,12 +1591,12 @@ html.dark .ai-effort-pill {
 
 .panel-title {
   margin: 0 0 2px 0;
-  font-size: 16px;
+  font-size: calc(16px * var(--app-font-scale, 1));
   font-weight: 700;
 }
 
 .panel-sub {
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   color: var(--el-text-color-secondary);
 }
 
@@ -1766,14 +1788,14 @@ html.dark .bio-showcase-box {
 }
 
 .vault-main-line {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--app-font-scale, 1));
   font-weight: 700;
   color: var(--el-text-color-primary);
   margin-bottom: 4px;
 }
 
 .vault-sub-line {
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   line-height: 1.55;
   color: var(--el-text-color-secondary);
 }

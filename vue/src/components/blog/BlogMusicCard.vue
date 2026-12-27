@@ -45,9 +45,9 @@
           </span>
         </div>
         <div class="nb-music-sub">
-          <span v-if="cardData.artist">{{ cardData.artist }}</span>
+          <span v-if="cardData.artist" class="nb-music-artist">{{ cardData.artist }}</span>
           <span v-if="cardData.artist" class="meta-dot">·</span>
-          <span class="num-font">ID: {{ cardData.songId }}</span>
+          <span class="num-font nb-music-id">ID: {{ cardData.songId }}</span>
         </div>
       </div>
 
@@ -505,6 +505,8 @@ const handleAudioError = () => {
 
 <style scoped>
 .nb-music-card {
+  container-type: inline-size;
+  container-name: nbMusicCard;
   margin: 16px 0;
   border-radius: 16px;
   border: 1px solid var(--table-border-color, #d3e1f4);
@@ -681,7 +683,19 @@ html.dark .nb-music-card {
   color: var(--el-text-color-secondary);
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.nb-music-artist {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.nb-music-id {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .meta-dot {
@@ -984,6 +998,45 @@ html.dark .nb-official-player {
   }
   to {
     transform: rotate(360deg);
+  }
+}
+
+@container nbMusicCard (max-width: 460px) {
+  .nb-music-card {
+    padding: 12px 13px;
+  }
+
+  .nb-music-main {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+  }
+
+  .nb-music-meta {
+    flex: 1 1 calc(100% - 76px);
+  }
+
+  .nb-music-title {
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  .nb-music-actions {
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 9px;
+    border-top: 1px dashed rgba(148, 163, 184, 0.2);
+  }
+
+  .nb-official-player {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 9px 10px;
+  }
+
+  .nb-progress-box {
+    flex: 1 1 170px;
+    min-width: 0;
   }
 }
 </style>

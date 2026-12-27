@@ -7,17 +7,16 @@
             <el-icon :size="18"><Monitor /></el-icon>
           </div>
           <div>
-            <h3 class="panel-title">登录设备与有效会话</h3>
+            <div class="sessions-title-row">
+              <h3 class="panel-title">登录设备与有效会话</h3>
+              <el-tag type="success" effect="light" round class="sessions-count-tag">
+                有效会话 {{ activeSessionCount }} 个
+              </el-tag>
+            </div>
             <span class="panel-sub">展示当前有效会话及近 30 天内已退出、过期或被撤销的登录记录</span>
           </div>
         </div>
         <div class="sessions-head-actions">
-          <el-tag type="success" effect="light" round>
-            有效会话 {{ activeSessionCount }} 个
-          </el-tag>
-          <el-button plain size="small" @click="goBackPersonal">
-            <el-icon style="margin-right: 4px"><ArrowLeft /></el-icon>返回个人中心
-          </el-button>
           <el-button plain size="small" :loading="loadingSessions" @click="loadLoginSessions">
             <el-icon v-if="!loadingSessions" style="margin-right: 4px"><Refresh /></el-icon>刷新
           </el-button>
@@ -166,15 +165,13 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { ArrowLeft, Monitor, Refresh } from "@element-plus/icons-vue";
+import { Monitor, Refresh } from "@element-plus/icons-vue";
 import request from "@/utils/request.js";
 import { formatSessionTime, getSessionStatusMeta } from "@/utils/sessionFormat.js";
 import PageSkeleton from "@/components/PageSkeleton.vue";
 import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
 
-const router = useRouter();
 const loginSessions = ref([]);
 const loadingSessions = ref(false);
 const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer();
@@ -197,10 +194,6 @@ const activeSessionCount = computed(() =>
 const otherActiveSessionCount = computed(() =>
   loginSessions.value.filter((item) => item?.status === "ACTIVE" && !item?.current).length
 );
-
-const goBackPersonal = () => {
-  router.push("/main/stats");
-};
 
 const loadLoginSessions = async () => {
   const seq = beginLoad();
@@ -336,14 +329,26 @@ html.dark .bento-panel {
   color: #0284c7;
 }
 
+.sessions-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 4px;
+}
+
 .panel-title {
-  margin: 0 0 2px 0;
-  font-size: 16px;
+  margin: 0;
+  font-size: calc(16px * var(--app-font-scale, 1));
   font-weight: 700;
 }
 
+.sessions-count-tag {
+  flex-shrink: 0;
+}
+
 .panel-sub {
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   color: var(--el-text-color-secondary);
 }
 

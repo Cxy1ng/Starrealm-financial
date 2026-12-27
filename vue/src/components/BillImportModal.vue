@@ -398,8 +398,8 @@
         </div>
       </transition>
 
-      <!-- 流水核对表格容器 -->
-      <div class="modal-table-shell">
+      <!-- 流水核对桌面表格 / 移动端卡片流 -->
+      <div v-if="!isMobileWizard" class="modal-table-shell">
         <el-table
           ref="step1TableRef"
           :data="filteredTableData"
@@ -470,6 +470,87 @@
             </template>
           </el-table-column>
         </el-table>
+      </div>
+      <div v-else class="mobile-import-list-wrap">
+        <div class="mobile-select-bar">
+          <el-checkbox
+            :model-value="isAllFilteredSelected"
+            :indeterminate="isIndeterminateFiltered"
+            @change="toggleSelectAllFiltered"
+          >
+            全选当前 ({{ filteredTableData.length }} 笔)
+          </el-checkbox>
+          <span v-if="uncertainCount > 0" class="mobile-uncertain-badge num-font">
+            待确认 {{ uncertainCount }} 笔
+          </span>
+        </div>
+        <div v-if="filteredTableData.length === 0" class="mobile-import-empty">
+          当前筛选下暂无流水记录
+        </div>
+        <div v-else class="mobile-import-card-list">
+          <div
+            v-for="(row, idx) in filteredTableData"
+            :key="idx"
+            class="mobile-import-card"
+            :class="{
+              'is-uncertain': row.isUncertain || row.category === '待确认',
+              'is-selected': isRowSelected(row)
+            }"
+          >
+            <div class="mobile-card-head">
+              <div class="mobile-card-head-left">
+                <el-checkbox
+                  :model-value="isRowSelected(row)"
+                  @change="(val) => toggleMobileRowSelect(row, val)"
+                />
+                <span class="table-cell-time num-font">{{ formatTime(row.time) }}</span>
+              </div>
+              <div class="mobile-card-amount-wrap">
+                <div class="num-font amount-main" :class="row.type === '支出' ? 'amount-expense' : 'amount-income'">
+                  {{ row.type === '支出' ? '-' : '+' }}¥{{ Number(row.amount || 0).toFixed(2) }}
+                </div>
+                <div v-if="row.isForeign && row.rawAmount" class="num-font amount-sub">{{ row.rawAmount }}</div>
+              </div>
+            </div>
+            <div class="mobile-card-merchant">
+              <span class="cell-title">
+                <span>{{ getMerchantDisplay(row).title }}</span>
+                <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag" :title="'原始商户: ' + row.rawPayee">转译</span>
+              </span>
+              <div v-if="getMerchantDisplay(row).hasSub" class="mobile-card-sub">{{ getMerchantDisplay(row).sub }}</div>
+            </div>
+            <div class="mobile-card-meta-row">
+              <div class="payment-cell-badge mobile-card-payment">
+                <span class="payment-mini-icon" v-html="getPaymentMiniSvg(row.payment)"></span>
+                <span>{{ row.payment || '-' }}</span>
+              </div>
+              <span class="mobile-type-tag" :class="row.type === '收入' ? 'is-income' : 'is-expense'">
+                {{ row.type || '支出' }}
+              </span>
+            </div>
+            <div class="mobile-card-cat-row">
+              <span class="mobile-cat-label">分类</span>
+              <el-select
+                v-model="row.category"
+                size="small"
+                filterable
+                allow-create
+                default-first-option
+                class="cat-inline-select mobile-cat-select"
+                :class="{ 'is-uncertain': row.isUncertain || row.category === '待确认' }"
+                :placeholder="row.type === '收入' ? '选择收入分类' : '选择支出分类'"
+                @change="onCategoryChange(row)"
+              >
+                <el-option
+                  v-for="c in getAvailableCategoriesForType(row.type)"
+                  :key="c"
+                  :label="c"
+                  :value="c"
+                />
+              </el-select>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -545,8 +626,8 @@
         </div>
       </div>
 
-      <!-- 最终流水预检表（分类列为只读徽标） -->
-      <div class="modal-table-shell">
+      <!-- 最终流水预检桌面表 / 移动端卡片流 -->
+      <div v-if="!isMobileWizard" class="modal-table-shell">
         <el-table
           :data="tableData"
           size="small"
@@ -616,6 +697,59 @@
           </el-table-column>
         </el-table>
       </div>
+      <div v-else class="mobile-import-list-wrap">
+        <div class="mobile-import-card-list">
+          <div
+            v-for="(row, idx) in tableData"
+            :key="idx"
+            class="mobile-import-card"
+            :class="{
+              'is-conflict': row.isConflict,
+              'is-uncertain': row.isUncertain || row.category === '待确认'
+            }"
+          >
+            <div class="mobile-card-head">
+              <div class="mobile-card-head-left">
+                <span class="table-cell-time num-font">{{ formatTime(row.time) }}</span>
+                <span v-if="row.isConflict" :class="duplicatePolicy === 'auto_merge' ? 'custom-table-tag tag-status-conflict-skip' : 'custom-table-tag tag-status-conflict-keep'">
+                  {{ duplicatePolicy === 'auto_merge' ? '重复·跳过' : '重复·保留' }}
+                </span>
+                <span v-else-if="row.isForeign" class="custom-table-tag tag-status-foreign">外币折算</span>
+                <span v-else class="custom-table-tag tag-status-normal">正常入库</span>
+              </div>
+              <div class="mobile-card-amount-wrap">
+                <div class="num-font amount-main" :class="row.type === '支出' ? 'amount-expense' : 'amount-income'">
+                  {{ row.type === '支出' ? '-' : '+' }}¥{{ Number(row.amount || 0).toFixed(2) }}
+                </div>
+                <div v-if="row.isForeign && row.rawAmount" class="num-font amount-sub">{{ row.rawAmount }}</div>
+              </div>
+            </div>
+            <div class="mobile-card-merchant">
+              <span class="cell-title">
+                <span>{{ getMerchantDisplay(row).title }}</span>
+                <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag" :title="'原始商户: ' + row.rawPayee">转译</span>
+              </span>
+              <div v-if="getMerchantDisplay(row).hasSub" class="mobile-card-sub">{{ getMerchantDisplay(row).sub }}</div>
+              <div v-if="row.isConflict" class="mobile-conflict-reason">
+                {{ row.conflictReason || '疑似与历史账单或跨渠道绑卡重复' }}
+              </div>
+            </div>
+            <div class="mobile-card-meta-row">
+              <span class="cat-readonly-tag">
+                <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.7;">
+                  <rect x="2" y="2" width="8" height="8" rx="2"></rect>
+                  <path d="M4 6h4M6 4v4"></path>
+                </svg>
+                {{ row.category || '未分类' }}
+              </span>
+              <div class="payment-cell-badge mobile-card-payment">
+                <span class="payment-mini-icon" v-html="getPaymentMiniSvg(row.payment)"></span>
+                <span>{{ row.payment || '-' }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- ================= 步骤 4：完成入库 ================= -->
@@ -646,8 +780,8 @@
 
     <!-- 底部操作按钮栏 -->
     <template #footer>
-      <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-        <div :style="{ fontSize: 'calc(13px * var(--app-font-scale, 1))', color: 'var(--text-sub)' }">
+      <div class="import-dialog-footer">
+        <div class="import-footer-summary">
           <span v-if="currentStep === 0">当前渠道：<strong style="color: var(--text-main);">{{ getChannelName(currentChannel) }}</strong></span>
           <span v-else-if="currentStep === 1">
             待确认：<strong class="num-font" :style="{ color: uncertainCount > 0 ? '#f59e0b' : '#10b981' }">{{ uncertainCount }} 笔</strong>
@@ -660,7 +794,7 @@
           </span>
         </div>
 
-        <div style="display: flex; gap: 10px;">
+        <div class="import-footer-actions">
           <!-- 步骤 1 底部按钮 -->
           <template v-if="currentStep === 0">
             <el-button class="btn-action btn-toolbar-reset" @click="dialogVisible = false">取消</el-button>
@@ -692,7 +826,7 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, watch } from 'vue';
+import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue';
 import { Check, UploadFilled, Document, WarningFilled } from '@element-plus/icons-vue';
 import { ElMessage, ElNotification } from 'element-plus';
 import { request } from '@/utils/request.js';
@@ -743,6 +877,23 @@ const tableData = ref([]);
 const activeCategoryTab = ref('全部');
 const selectedRows = ref([]);
 const step1TableRef = ref(null);
+const wizardMobileMedia =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 720px)')
+    : null;
+const isMobileWizard = ref(Boolean(wizardMobileMedia?.matches));
+
+const handleWizardMobileChange = (event) => {
+  isMobileWizard.value = Boolean(event?.matches);
+};
+
+onMounted(() => {
+  wizardMobileMedia?.addEventListener('change', handleWizardMobileChange);
+});
+
+onBeforeUnmount(() => {
+  wizardMobileMedia?.removeEventListener('change', handleWizardMobileChange);
+});
 
 // 护栏横幅与批量指定
 const guardrailBannerVisible = ref(false);
@@ -1036,7 +1187,16 @@ const handleStep1Next = () => {
     guardrailBannerVisible.value = true;
     nextTick(() => {
       const firstUncertIdx = filteredTableData.value.findIndex(r => r.isUncertain || r.category === '待确认');
-      if (firstUncertIdx !== -1 && step1TableRef.value) {
+      if (firstUncertIdx === -1) return;
+      if (isMobileWizard.value) {
+        const cards = document.querySelectorAll('.import-dialog-wrap .mobile-import-card');
+        const targetCard = cards[firstUncertIdx];
+        if (targetCard) {
+          targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          targetCard.classList.add('table-row-shaking');
+          setTimeout(() => targetCard.classList.remove('table-row-shaking'), 800);
+        }
+      } else if (step1TableRef.value) {
         const rows = step1TableRef.value.$el.querySelectorAll('.el-table__row');
         if (rows[firstUncertIdx]) {
           rows[firstUncertIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1049,6 +1209,40 @@ const handleStep1Next = () => {
     return;
   }
   goToStep(2);
+};
+
+const isRowSelected = (row) => selectedRows.value.includes(row);
+
+const toggleMobileRowSelect = (row, checked) => {
+  if (!row) return;
+  if (checked) {
+    if (!selectedRows.value.includes(row)) {
+      selectedRows.value.push(row);
+    }
+  } else {
+    selectedRows.value = selectedRows.value.filter((item) => item !== row);
+  }
+};
+
+const isAllFilteredSelected = computed(() =>
+  filteredTableData.value.length > 0 &&
+  filteredTableData.value.every((row) => selectedRows.value.includes(row))
+);
+
+const isIndeterminateFiltered = computed(() => {
+  const count = filteredTableData.value.filter((row) => selectedRows.value.includes(row)).length;
+  return count > 0 && count < filteredTableData.value.length;
+});
+
+const toggleSelectAllFiltered = (checked) => {
+  if (checked) {
+    const merged = new Set(selectedRows.value);
+    filteredTableData.value.forEach((row) => merged.add(row));
+    selectedRows.value = Array.from(merged);
+  } else {
+    const visibleSet = new Set(filteredTableData.value);
+    selectedRows.value = selectedRows.value.filter((row) => !visibleSet.has(row));
+  }
 };
 
 const onCategoryChange = (row) => {
@@ -2364,6 +2558,11 @@ html:not(.dark) .amount-income {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.conflict-compare-header svg {
+  flex-shrink: 0;
 }
 .conflict-policy-hint {
   font-size: calc(12px * var(--app-font-scale, 1));
@@ -2414,12 +2613,15 @@ html:not(.dark) .amount-income {
 .conflict-info-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   flex-shrink: 0;
 }
 .conflict-amount {
   font-weight: 700;
   font-size: calc(14.5px * var(--app-font-scale, 1));
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .conflict-reason-badge {
   font-size: calc(11.5px * var(--app-font-scale, 1));
@@ -2480,6 +2682,217 @@ html:not(.dark) .conflict-reason-badge {
   filter: brightness(1.07);
 }
 
+/* ================= 移动端导入向导卡片流与页脚 ================= */
+.import-dialog-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 14px;
+  width: 100%;
+}
+
+.import-footer-summary {
+  font-size: calc(13px * var(--app-font-scale, 1));
+  color: var(--text-sub, #64748b);
+  min-width: 0;
+}
+
+.import-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.mobile-import-list-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mobile-select-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--bg-elevated, var(--table-row-alt-bg, #f8fafc));
+  border: 1px solid var(--border-subtle, var(--table-border-color, rgba(15, 23, 42, 0.08)));
+}
+
+.mobile-uncertain-badge {
+  font-size: calc(12px * var(--app-font-scale, 1));
+  font-weight: 700;
+  color: #f59e0b;
+  white-space: nowrap;
+}
+
+.mobile-import-empty {
+  text-align: center;
+  padding: 26px 12px;
+  font-size: calc(13.5px * var(--app-font-scale, 1));
+  color: var(--text-sub, #64748b);
+  border-radius: 10px;
+  border: 1px dashed var(--border-subtle, var(--table-border-color, rgba(148, 163, 184, 0.28)));
+}
+
+.mobile-import-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mobile-import-card {
+  padding: 11px 12px;
+  border-radius: 11px;
+  background: var(--bg-elevated, var(--table-row-alt-bg, #f8fafc));
+  border: 1px solid var(--border-subtle, var(--table-border-color, rgba(148, 163, 184, 0.22)));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.mobile-import-card.is-selected {
+  border-color: var(--theme-primary, #1677ff);
+  background: rgba(var(--theme-rgb, 37, 99, 235), 0.07);
+}
+
+.mobile-import-card.is-uncertain,
+.mobile-import-card.is-conflict {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.11);
+}
+
+.mobile-import-card.table-row-shaking {
+  animation: rowShakeAnim 0.75s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.mobile-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mobile-card-head-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mobile-card-amount-wrap {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.mobile-card-merchant {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mobile-card-merchant .cell-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: calc(14px * var(--app-font-scale, 1));
+  font-weight: 700;
+  color: var(--text-main, #0f172a);
+  word-break: break-word;
+}
+
+.mobile-card-sub {
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  color: var(--text-sub, #64748b);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.mobile-conflict-reason {
+  font-size: calc(12px * var(--app-font-scale, 1));
+  color: #f59e0b;
+  line-height: 1.4;
+}
+
+.mobile-card-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.mobile-card-payment {
+  min-width: 0;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  color: var(--text-regular, #475569);
+}
+
+.mobile-type-tag {
+  font-size: calc(11.5px * var(--app-font-scale, 1));
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.mobile-type-tag.is-expense {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.mobile-type-tag.is-income {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+html:not(.dark) .mobile-type-tag.is-expense {
+  color: #dc2626;
+}
+
+html:not(.dark) .mobile-type-tag.is-income {
+  color: #059669;
+}
+
+.mobile-card-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.22);
+}
+
+.mobile-cat-label {
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  font-weight: 600;
+  color: var(--text-sub, #64748b);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mobile-cat-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.mobile-cat-select :deep(.el-select__wrapper) {
+  min-height: calc(30px * var(--app-font-scale, 1)) !important;
+  height: calc(30px * var(--app-font-scale, 1)) !important;
+}
+
+.mobile-cat-select :deep(.el-select__selected-item),
+.mobile-cat-select :deep(.el-select__placeholder) {
+  font-size: calc(13px * var(--app-font-scale, 1)) !important;
+}
+
 @media (max-width: 768px) {
   .wizard-stepper {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2512,9 +2925,27 @@ html:not(.dark) .conflict-reason-badge {
     white-space: normal;
   }
 
+  .guardrail-inline-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .guardrail-inline-right {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
   .precheck-stat-grid,
   .report-card-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .import-dialog-footer {
+    flex-wrap: wrap;
+    gap: 8px 10px;
   }
 }
 
@@ -2563,15 +2994,31 @@ html:not(.dark) .conflict-reason-badge {
     white-space: normal;
   }
 
-  .precheck-stat-grid,
-  .report-card-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .conflict-info-row {
+  .precheck-stat-card,
+  .report-card-item {
     flex-direction: column;
     align-items: flex-start;
+    gap: 3px;
+    padding: 8px 10px;
+  }
+
+  .stat-val {
+    font-size: calc(16.5px * var(--app-font-scale, 1));
+  }
+
+  .stat-val.is-amount {
+    font-size: calc(13.5px * var(--app-font-scale, 1));
+  }
+
+  .conflict-compare-item {
+    flex-direction: column;
+    align-items: stretch;
     gap: 6px;
+  }
+
+  .conflict-info-left {
+    flex-wrap: wrap;
+    overflow: visible;
   }
 
   .conflict-info-right {
@@ -2581,7 +3028,9 @@ html:not(.dark) .conflict-reason-badge {
 }
 
 @media (max-width: 340px) {
-  .channel-grid {
+  .channel-grid,
+  .precheck-stat-grid,
+  .report-card-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -2598,5 +3047,26 @@ html.dark .el-dialog.import-dialog-wrap {
   --el-dialog-bg-color: #0c1322;
   background: #0c1322 !important;
   background-color: #0c1322 !important;
+}
+
+@media (max-width: 640px) {
+  html .el-dialog.import-dialog-wrap {
+    max-height: calc(100dvh - 20px) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    margin: 0 auto !important;
+  }
+
+  html .el-dialog.import-dialog-wrap .el-dialog__body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+  }
+
+  html .el-dialog.import-dialog-wrap .el-dialog__footer {
+    padding: 10px 14px 12px !important;
+    flex-shrink: 0 !important;
+  }
 }
 </style>
