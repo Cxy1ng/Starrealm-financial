@@ -1167,11 +1167,13 @@ html.dark .clock-date {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
-  overflow: hidden;
+  gap: 10px;
+  padding: 4px 2px;
+  overflow: visible;
 }
 
 .antd-breadcrumb {
+  flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -1222,8 +1224,18 @@ html.dark .clock-date {
     display: none;
   }
 
+  .antd-breadcrumb :deep(.el-breadcrumb__item:nth-last-child(2)) {
+    flex: 0 1 auto;
+    max-width: 104px;
+  }
+
+  .antd-breadcrumb :deep(.el-breadcrumb__item:last-child) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
   .antd-breadcrumb :deep(.el-breadcrumb__inner) {
-    max-width: 136px;
+    max-width: 100%;
   }
 }
 
@@ -1596,7 +1608,7 @@ html.dark .user-role-badge.is-user {
   .antd-header {
     height: calc(56px * var(--app-font-scale, 1)) !important;
     line-height: calc(56px * var(--app-font-scale, 1)) !important;
-    padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+    padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
   }
 
   .header-left {
@@ -1604,7 +1616,7 @@ html.dark .user-role-badge.is-user {
   }
 
   .header-right {
-    gap: 6px;
+    gap: 5px;
   }
 
   .antd-page-view {

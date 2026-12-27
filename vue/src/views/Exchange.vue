@@ -190,7 +190,7 @@
           <el-input
               v-model="chatInput"
               type="textarea"
-              :autosize="{ minRows: 1, maxRows: 2 }"
+              :autosize="{ minRows: 2, maxRows: 3 }"
               :placeholder="aiBanned ? '您的 AI 对话功能已被限制' : '输入理财或汇率问题，Enter 发送...'"
               :disabled="isTyping || aiBanned"
               resize="none"
@@ -367,8 +367,8 @@ const convertedResult = computed(() => {
 
 const rateStatusText = computed(() => {
   if (rateErrorMsg.value) return rateErrorMsg.value
-  if (updateTime.value) return `Finexly 汇率同步：${updateTime.value}`
-  return '切换币种或点击刷新获取 Finexly 汇率'
+  if (updateTime.value) return `数据时间：${updateTime.value}`
+  return '切换币种或点击刷新获取汇率数据'
 })
 
 const {
@@ -1362,11 +1362,10 @@ html.dark .msg-assistant .msg-bubble {
 
 .quick-prompts {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  padding: 6px 12px;
-  overflow-x: auto;
-  border-top: 1px solid rgba(148, 163, 184, 0.12);
-  white-space: nowrap;
+  padding: 8px 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .prompt-chip {
@@ -1403,24 +1402,27 @@ html.dark .chat-input-bar {
 .chat-composer-box {
   width: 100%;
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: stretch;
   gap: 6px;
-  padding: 4px 6px 4px 10px;
-  border-radius: 12px;
-  background: var(--table-row-alt-bg, #eef4fc);
-  border: 1px solid var(--table-border-color, #d3e1f4);
+  padding: 10px 12px 8px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1.5px solid rgba(100, 116, 139, 0.34);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
   box-sizing: border-box;
   transition: all 0.22s ease;
 }
 
 html.dark .chat-composer-box {
-  background: var(--table-row-alt-bg, #101829);
-  border-color: var(--table-border-color, #1e2c46);
+  background: rgba(15, 23, 42, 0.88);
+  border-color: rgba(148, 163, 184, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .chat-composer-box:focus-within {
   border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 2px rgba(var(--theme-rgb), 0.16);
+  box-shadow: 0 0 0 3px rgba(var(--theme-rgb), 0.14);
 }
 
 .chat-composer-box.is-banned {
@@ -1429,7 +1431,7 @@ html.dark .chat-composer-box {
 }
 
 .chat-inline-textarea {
-  flex: 1;
+  width: 100%;
   min-width: 0;
 }
 
@@ -1437,12 +1439,12 @@ html.dark .chat-composer-box {
   border: none !important;
   box-shadow: none !important;
   background: transparent !important;
-  padding: 3px 0 !important;
-  line-height: 1.45 !important;
+  padding: 0 !important;
+  line-height: 1.48 !important;
   resize: none !important;
   color: var(--el-text-color-primary);
-  min-height: 22px !important;
-  max-height: 48px !important;
+  min-height: 40px !important;
+  max-height: 76px !important;
   overflow-y: auto !important;
 }
 
@@ -1451,11 +1453,12 @@ html.dark .chat-composer-box {
 }
 
 .composer-right-actions {
-  display: inline-flex;
+  width: 100%;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 8px;
   flex-shrink: 0;
-  margin-bottom: 1px;
 }
 
 .exchange-effort-pill {
@@ -1563,6 +1566,35 @@ html.dark .chat-composer-box {
   .panel-header {
     flex-wrap: wrap;
     gap: 6px;
+  }
+
+  .currency-swap-row {
+    gap: 4px;
+  }
+
+  .swap-btn {
+    width: 26px !important;
+    height: 26px !important;
+  }
+
+  .currency-select {
+    min-width: 0;
+  }
+
+  .currency-select :deep(.el-select__wrapper) {
+    padding: 4px 6px !important;
+    gap: 2px !important;
+    min-height: 30px !important;
+  }
+
+  .currency-select :deep(.el-select__selected-item),
+  .currency-select :deep(.el-select__placeholder) {
+    font-size: calc(11.5px * var(--app-font-scale, 1)) !important;
+    letter-spacing: -0.02em;
+  }
+
+  .currency-select :deep(.el-select__suffix) {
+    margin-left: 0 !important;
   }
 
   .amount-convert-grid {

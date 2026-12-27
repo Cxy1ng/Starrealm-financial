@@ -540,7 +540,13 @@ onMounted(async () => {
 
 .hero-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+  max-width: 100%;
+}
+
+.hero-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 /* 精简三栏数字条 */
@@ -899,5 +905,19 @@ html.dark .home-plan-card {
   font-size: calc(12px * var(--app-font-scale, 1));
   line-height: 1.45;
   color: var(--el-text-color-secondary);
+}
+
+@media (max-width: 540px) {
+  .hero-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+    gap: 10px;
+  }
+
+  .hero-actions :deep(.el-button) {
+    width: 100%;
+    margin-left: 0 !important;
+  }
 }
 </style>

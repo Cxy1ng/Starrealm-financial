@@ -325,14 +325,14 @@
           </div>
         </template>
 
-        <el-table-column type="selection" width="38" align="center"/>
-        <el-table-column v-if="isAdmin" label="ID" prop="id" width="56" align="center" sortable class-name="num-font"/>
+        <el-table-column type="selection" :width="layoutMode === 'double' ? 36 : 38" align="center"/>
+        <el-table-column v-if="isAdmin" label="ID" prop="id" :width="layoutMode === 'double' ? 52 : 56" align="center" sortable class-name="num-font"/>
 
         <!-- 交易时间（按容器宽度自动切换单行/双行排版） -->
         <el-table-column
             label="交易时间"
             prop="time"
-            :width="layoutMode === 'double' ? Math.round(108 * currentFontScale) : Math.round(166 * currentFontScale)"
+            :width="layoutMode === 'double' ? Math.round(100 * tableColScale) : Math.round(166 * currentFontScale)"
             class-name="num-font"
             sortable
         >
@@ -348,7 +348,7 @@
         <el-table-column
             label="交易分类"
             prop="category"
-            :width="Math.round(108 * currentFontScale)"
+            :width="layoutMode === 'double' ? Math.round(92 * tableColScale) : Math.round(108 * currentFontScale)"
         >
           <template #default="{ row }">
             <el-tooltip
@@ -368,7 +368,7 @@
         </el-table-column>
 
         <!-- 商户 / 商品说明（主力弹性列：大屏单行将多余横向空间优先分配给商品说明） -->
-        <el-table-column label="商户 / 商品说明" :min-width="layoutMode === 'double' ? 180 : 250">
+        <el-table-column label="商户 / 商品说明" :min-width="layoutMode === 'double' ? 140 : 250">
           <template #default="{ row }">
             <div class="cell-merchant-product" :class="{ 'is-double-line': layoutMode === 'double' }">
               <el-tooltip v-if="row.rawPayee && row.rawPayee !== row.payee" :content="'原始商户: ' + row.rawPayee" placement="top" :show-after="180">
@@ -391,14 +391,14 @@
         </el-table-column>
 
         <!-- 账单类型徽标 -->
-        <el-table-column label="类型" prop="type" :width="Math.round(58 * currentFontScale)" align="center">
+        <el-table-column label="类型" prop="type" :width="layoutMode === 'double' ? Math.round(54 * tableColScale) : Math.round(58 * currentFontScale)" align="center">
           <template #default="{ row }">
             <span class="type-badge" :class="row.type === '支出' ? 'is-expense' : 'is-income'">{{ row.type || '支出' }}</span>
           </template>
         </el-table-column>
 
         <!-- 核心金额排版 -->
-        <el-table-column label="金额（元）" prop="amount" :width="Math.round(102 * currentFontScale)" align="right">
+        <el-table-column label="金额（元）" prop="amount" :width="layoutMode === 'double' ? Math.round(94 * tableColScale) : Math.round(102 * currentFontScale)" align="right">
           <template #default="{ row }">
             <div class="num-font amount-main" :class="row.type === '支出' ? 'amount-expense' : 'amount-income'">
               {{ row.type === '支出' ? '-' : '+' }}¥{{ Number(row.amount || 0).toFixed(2) }}
@@ -408,7 +408,7 @@
         </el-table-column>
 
         <!-- 收付款方式 -->
-        <el-table-column label="收付款方式" prop="payment" :width="Math.round(132 * currentFontScale)">
+        <el-table-column label="收付款方式" prop="payment" :width="layoutMode === 'double' ? Math.round(112 * tableColScale) : Math.round(132 * currentFontScale)">
           <template #default="{ row }">
             <el-tooltip :content="row.payment || '-'" placement="top" :show-after="200">
               <div class="payment-cell-badge">
@@ -420,7 +420,7 @@
         </el-table-column>
 
         <!-- 交易状态（带 status-dot 呼吸小圆点动效） -->
-        <el-table-column label="交易状态" prop="status" :width="Math.round(96 * currentFontScale)" align="center">
+        <el-table-column label="交易状态" prop="status" :width="layoutMode === 'double' ? Math.round(86 * tableColScale) : Math.round(96 * currentFontScale)" align="center">
           <template #default="{ row }">
             <el-tooltip :content="row.status || (row.type === '收入' ? '已入账' : '支付成功')" placement="top" :show-after="150">
               <span class="status-pill" :class="'status-' + getStatusMeta(row.status, row.type).type">
@@ -438,7 +438,7 @@
         <el-table-column
             label="操作"
             align="center"
-            :width="isUltraNarrow ? (isAdmin ? Math.round(44 * currentFontScale) : Math.round(68 * currentFontScale)) : (isAdmin ? Math.round(78 * currentFontScale) : Math.round(132 * currentFontScale))"
+            :width="isUltraNarrow ? (isAdmin ? Math.round(44 * tableColScale) : Math.round(68 * tableColScale)) : (layoutMode === 'double' ? (isAdmin ? Math.round(72 * tableColScale) : Math.round(118 * tableColScale)) : (isAdmin ? Math.round(78 * currentFontScale) : Math.round(132 * currentFontScale)))"
             fixed="right"
             class-name="bill-action-col"
         >
@@ -833,6 +833,10 @@ const isCompactFilterRow = ref(false);
 const isCompactToolbarRow = ref(false);
 const isUltraNarrow = ref(false);
 const isMobileCardView = ref(false);
+// 双行窄版列宽在大字体倍率下封顶缩放，避免桌面半屏与 1280px 视图挤压右侧辅助列
+const tableColScale = computed(() =>
+  layoutMode.value === 'double' ? Math.min(currentFontScale.value, 1.08) : currentFontScale.value
+);
 const savingBill = ref(false);
 const categoryPopoverVisible = ref(false);
 const dateRangeWrapRef = ref(null);

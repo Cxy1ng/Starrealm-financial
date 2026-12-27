@@ -36,10 +36,7 @@ export default defineConfig({
       '@element-plus/icons-vue',
       'element-plus',
       'element-plus/es',
-      'markdown-it',
-      'openai',
-      '@wangeditor/editor',
-      '@wangeditor/editor-for-vue'
+      'markdown-it'
     ]
   },
   server: {
@@ -49,14 +46,28 @@ export default defineConfig({
         './src/App.vue',
         './src/router/index.js',
         './src/views/Login.vue',
+        './src/views/Register.vue',
+        './src/views/404.vue',
         './src/views/MainFrame.vue',
         './src/views/Home.vue',
         './src/views/User.vue',
         './src/views/Admin.vue',
         './src/views/Bill.vue',
+        './src/views/Plan.vue',
+        './src/views/PlanDetail.vue',
         './src/views/Blog.vue',
+        './src/views/BlogDetail.vue',
+        './src/views/BlogEditorPage.vue',
         './src/views/AIAnalysis.vue',
-        './src/views/Personal.vue'
+        './src/views/Personal.vue',
+        './src/views/LoginSessions.vue',
+        './src/views/ExileLogs.vue',
+        './src/views/BlackRoom.vue',
+        './src/views/Notifications.vue',
+        './src/views/SiteConfig.vue',
+        './src/views/Notice.vue',
+        './src/views/Category.vue',
+        './src/views/AccountDetail.vue'
       ]
     }
   },

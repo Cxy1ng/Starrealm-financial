@@ -269,7 +269,7 @@
                 <el-input
                     v-model="aiPrefs.baseUrl"
                     clearable
-                    placeholder="输入新Base URL以覆盖现有端点（留空则使用默认）"
+                    placeholder="覆盖端点 URL（留空使用默认）"
                 />
               </div>
 
@@ -284,7 +284,7 @@
                     show-password
                     clearable
                     autocomplete="new-password"
-                    :placeholder="hasStoredKey ? '输入新API Key以覆盖现有密钥（留空则保持不变）' : '请输入 API Key (sk-...)'"
+                    :placeholder="hasStoredKey ? '覆盖 API Key（留空保持不变）' : '请输入 API Key (sk-...)'"
                 />
               </div>
 
@@ -1474,11 +1474,12 @@ html.dark .bento-panel {
 .ai-fetch-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .ai-model-select {
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
 }
 
@@ -1653,9 +1654,10 @@ html.dark .info-tile {
   font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 .bio-showcase-box {
@@ -1833,7 +1835,7 @@ html.dark .bio-showcase-box {
   transform: translateY(-1px);
 }
 
-@container vaultPanel (max-width: 360px) {
+@container vaultPanel (max-width: 300px) {
   .vault-head-actions :deep(.vault-head-btn) {
     width: calc(32px * var(--app-font-scale, 1));
     min-width: calc(32px * var(--app-font-scale, 1));
@@ -1843,6 +1845,28 @@ html.dark .bio-showcase-box {
 
   .vault-head-actions :deep(.vault-btn-label) {
     display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .profile-hero-card {
+    padding: 20px 18px;
+  }
+
+  .hero-main-row {
+    gap: 16px;
+  }
+
+  .hero-cta-column {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .hero-btn {
+    width: 100%;
+    min-width: 0;
   }
 }
 

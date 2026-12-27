@@ -2496,6 +2496,22 @@ html:not(.dark) .conflict-reason-badge {
     gap: 10px;
   }
 
+  .upload-zone-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .upload-left {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .upload-filename {
+    white-space: normal;
+  }
+
   .precheck-stat-grid,
   .report-card-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2518,7 +2534,35 @@ html:not(.dark) .conflict-reason-badge {
     white-space: normal;
   }
 
-  .channel-grid,
+  .step-main-body {
+    padding: 10px 8px;
+  }
+
+  .channel-grid {
+    gap: 8px;
+  }
+
+  .channel-card {
+    padding: 8px 6px;
+    gap: 6px;
+  }
+
+  .channel-icon-emblem {
+    width: 30px;
+    height: 30px;
+  }
+
+  .channel-icon-emblem svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .channel-name {
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    line-height: 1.25;
+    white-space: normal;
+  }
+
   .precheck-stat-grid,
   .report-card-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -2534,5 +2578,25 @@ html:not(.dark) .conflict-reason-badge {
     width: 100%;
     justify-content: space-between;
   }
+}
+
+@media (max-width: 340px) {
+  .channel-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>
+
+<style>
+html .el-dialog.import-dialog-wrap {
+  --el-dialog-bg-color: #ffffff;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+}
+
+html.dark .el-dialog.import-dialog-wrap {
+  --el-dialog-bg-color: #0c1322;
+  background: #0c1322 !important;
+  background-color: #0c1322 !important;
 }
 </style>

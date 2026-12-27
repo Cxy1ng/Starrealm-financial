@@ -1784,6 +1784,9 @@ watch(showSkeleton, (visible) => {
       bindChartResizeObserver()
       if (!hasStartedChat.value) {
         renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
+      } else {
+        scrollToBottom(true)
+        requestAnimationFrame(() => scrollToBottom(true))
       }
       if (showChartOverlay.value) {
         renderChartsOnPair(modalPie1Ref.value, modalPie2Ref.value)
@@ -3027,9 +3030,22 @@ html.dark .mica-composer-dock {
 
 .pill-count {
   font-size: 11px;
-  padding: 1px 6px;
+  padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(var(--theme-rgb), 0.18);
+  color: var(--el-color-primary);
+  font-weight: 700;
+}
+
+html.dark .pill-count {
+  background: rgba(var(--theme-rgb), 0.28);
+  color: #e2e8f0;
+}
+
+.chart-dock-trigger:hover .pill-count,
+.chart-dock-trigger.active .pill-count {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
 }
 
 .mini-chart-pill-pop-enter-active {
