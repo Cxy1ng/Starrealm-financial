@@ -12,10 +12,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
+import java.io.File;
 import java.io.OutputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -25,7 +28,6 @@ import java.util.Set;
 @RequestMapping("/files")
 public class FileController {
 
-    private static final String filePath = System.getProperty("user.dir") + "/files/";
     private static final Set<String> ALLOWED_IMAGE_EXTS = Set.of("jpg", "jpeg", "png", "gif", "webp");
     private static final long MAX_EDITOR_IMAGE_BYTES = 10L * 1024 * 1024;
 
@@ -34,6 +36,44 @@ public class FileController {
 
     @Value("${ip:localhost}")
     private String ip;
+
+    @Value("${file.upload-dir:}")
+    private String configuredUploadDir;
+
+    /**
+     * 解析真实可用的文件上传与读取目录（兼容仓库根目录与 springboot 子目录启动）
+     */
+    public static Path resolveStorageDir(String configuredDir, Path userDir) {
+        if (StrUtil.isNotBlank(configuredDir)) {
+            return Paths.get(configuredDir.trim()).toAbsolutePath().normalize();
+        }
+        Path cwd = (userDir != null ? userDir : Paths.get(System.getProperty("user.dir")))
+                .toAbsolutePath()
+                .normalize();
+        Path localFiles = cwd.resolve("files");
+        if (Files.isDirectory(localFiles)) {
+            return localFiles;
+        }
+        Path parent = cwd.getParent();
+        if (parent != null) {
+            Path parentFiles = parent.resolve("files");
+            if (Files.isDirectory(parentFiles)) {
+                return parentFiles;
+            }
+            if ("springboot".equalsIgnoreCase(String.valueOf(cwd.getFileName()))) {
+                return parentFiles;
+            }
+        }
+        return localFiles;
+    }
+
+    private Path storageDir() {
+        return resolveStorageDir(configuredUploadDir, null);
+    }
+
+    private String resolveFilePrefix() {
+        return storageDir().toString() + File.separator;
+    }
 
     @PostMapping("/upload")
     public Result upload(MultipartFile file) {
@@ -50,11 +90,12 @@ public class FileController {
             flag = System.currentTimeMillis() + "";
             ThreadUtil.sleep(1L);
         }
+        String storagePrefix = resolveFilePrefix();
         try {
-            if (!FileUtil.isDirectory(filePath)) {
-                FileUtil.mkdir(filePath);
+            if (!FileUtil.isDirectory(storagePrefix)) {
+                FileUtil.mkdir(storagePrefix);
             }
-            FileUtil.writeBytes(file.getBytes(), filePath + flag + "-" + fileName);
+            FileUtil.writeBytes(file.getBytes(), storagePrefix + flag + "-" + fileName);
         } catch (Exception e) {
             throw new CustomException(500, "文件保存失败");
         }
@@ -67,7 +108,7 @@ public class FileController {
         OutputStream os;
         try {
             if (StrUtil.isNotEmpty(flag) && !flag.contains("..") && !flag.contains("/") && !flag.contains("\\")) {
-                java.io.File targetFile = new java.io.File(filePath + flag);
+                File targetFile = storageDir().resolve(flag).toFile();
                 if (!targetFile.isFile()) {
                     response.setStatus(HttpServletResponse.SC_NOT_FOUND);
                     return;
@@ -118,11 +159,12 @@ public class FileController {
             flag = System.currentTimeMillis() + "";
             ThreadUtil.sleep(1L);
         }
+        String storagePrefix = resolveFilePrefix();
         try {
-            if (!FileUtil.isDirectory(filePath)) {
-                FileUtil.mkdir(filePath);
+            if (!FileUtil.isDirectory(storagePrefix)) {
+                FileUtil.mkdir(storagePrefix);
             }
-            FileUtil.writeBytes(file.getBytes(), filePath + flag + "-" + fileName);
+            FileUtil.writeBytes(file.getBytes(), storagePrefix + flag + "-" + fileName);
         } catch (Exception e) {
             resmap.put("errno", 1);
             resmap.put("message", "文件上传失败");
@@ -139,7 +181,28 @@ public class FileController {
         if (StrUtil.isBlank(flag) || flag.contains("..") || flag.contains("/") || flag.contains("\\")) {
             return;
         }
-        FileUtil.del(filePath + flag);
+        FileUtil.del(storageDir().resolve(flag).toFile());
+    }
+
+    /**
+     * 按完整 URL 或 /files/ 相对路径清理磁盘文件（含路径穿越过滤，供用户注销与定时销毁复用）
+     */
+    public static void deleteStoredFileByUrl(String fileUrl) {
+        deleteStoredFileByUrl(fileUrl, null);
+    }
+
+    public static void deleteStoredFileByUrl(String fileUrl, Path workingDirOverride) {
+        if (StrUtil.isBlank(fileUrl) || !fileUrl.contains("/files/")) {
+            return;
+        }
+        String fileName = fileUrl.substring(fileUrl.lastIndexOf("/files/") + 7).trim();
+        if (StrUtil.isBlank(fileName) || fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
+            return;
+        }
+        try {
+            File target = resolveStorageDir(null, workingDirOverride).resolve(fileName).toFile();
+            FileUtil.del(target);
+        } catch (Exception ignored) {}
     }
 
     private String sanitizeFileName(String original) {

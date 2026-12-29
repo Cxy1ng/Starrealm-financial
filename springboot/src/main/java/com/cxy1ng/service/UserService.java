@@ -6,6 +6,7 @@ import cn.hutool.core.util.StrUtil;
 import com.cxy1ng.common.Constants;
 import com.cxy1ng.common.enums.PermEnum;
 import com.cxy1ng.common.enums.ResultCodeEnum;
+import com.cxy1ng.controller.FileController;
 import com.cxy1ng.entity.Account;
 import com.cxy1ng.entity.User;
 import com.cxy1ng.exception.CustomException;
@@ -679,15 +680,8 @@ public class UserService {
         if (dbUser == null || dbUser.getId() == null) return;
         Integer userId = dbUser.getId();
 
-        // 1. 物理清理该用户存储在 ./files/ 下的头像文件
-        String avatar = dbUser.getAvatar();
-        if (StrUtil.isNotBlank(avatar) && avatar.contains("/files/")) {
-            String fileName = avatar.substring(avatar.lastIndexOf("/files/") + 7);
-            String filePath = System.getProperty("user.dir") + "/files/" + fileName;
-            try {
-                cn.hutool.core.io.FileUtil.del(filePath);
-            } catch (Exception ignored) {}
-        }
+        // 1. 物理清理该用户存储在 files/ 下的头像文件
+        FileController.deleteStoredFileByUrl(dbUser.getAvatar());
 
         // 2. 物理清理理财博客富文本中上传的本地插图，并级联清理博客记录
         try {
@@ -735,21 +729,14 @@ public class UserService {
     }
 
     /**
-     * 解析富文本 HTML 中引用本地 ./files/ 的图片并执行磁盘物理删除
+     * 解析富文本 HTML 中引用本地 /files/ 的图片并执行磁盘物理删除
      */
     public static void cleanupHtmlImages(String content) {
         if (StrUtil.isBlank(content)) return;
         Pattern imgPattern = Pattern.compile("<img[^>]+src=['\"]([^'\"]+)['\"]", Pattern.CASE_INSENSITIVE);
         Matcher matcher = imgPattern.matcher(content);
-        String baseDir = System.getProperty("user.dir") + "/files/";
         while (matcher.find()) {
-            String src = matcher.group(1);
-            if (StrUtil.isNotBlank(src) && src.contains("/files/")) {
-                String fileName = src.substring(src.lastIndexOf("/files/") + 7);
-                try {
-                    cn.hutool.core.io.FileUtil.del(baseDir + fileName);
-                } catch (Exception ignored) {}
-            }
+            FileController.deleteStoredFileByUrl(matcher.group(1));
         }
     }
 

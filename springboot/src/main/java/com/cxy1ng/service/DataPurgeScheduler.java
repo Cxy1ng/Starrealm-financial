@@ -1,7 +1,7 @@
 package com.cxy1ng.service;
 
-import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.StrUtil;
+import com.cxy1ng.controller.FileController;
 import com.cxy1ng.entity.*;
 import com.cxy1ng.mapper.*;
 import jakarta.annotation.Resource;
@@ -213,12 +213,6 @@ public class DataPurgeScheduler {
     }
 
     private void deleteAvatarFile(String fileUrl) {
-        if (StrUtil.isNotBlank(fileUrl) && fileUrl.contains("/files/")) {
-            String fileName = fileUrl.substring(fileUrl.lastIndexOf("/files/") + 7);
-            String filePath = System.getProperty("user.dir") + "/files/" + fileName;
-            try {
-                FileUtil.del(filePath);
-            } catch (Exception ignored) {}
-        }
+        FileController.deleteStoredFileByUrl(fileUrl);
     }
 }
