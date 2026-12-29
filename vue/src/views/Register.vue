@@ -88,13 +88,13 @@
 
         <el-form ref="formRef" :rules="data.rules" :model="data.form" size="large" @keyup.enter="register">
           <el-form-item prop="username">
-            <el-input v-model="data.form.username" placeholder="请输入用户名" prefix-icon="User" clearable />
+            <el-input v-model="data.form.username" placeholder="请输入用户名" :prefix-icon="User" clearable />
           </el-form-item>
           <el-form-item prop="pwd">
-            <el-input type="password" v-model="data.form.pwd" placeholder="请设置登录密码" prefix-icon="Lock" show-password />
+            <el-input type="password" v-model="data.form.pwd" placeholder="请设置登录密码" :prefix-icon="Lock" show-password />
           </el-form-item>
           <el-form-item prop="confirmPwd">
-            <el-input type="password" v-model="data.form.confirmPwd" placeholder="请再次输入确认密码" prefix-icon="Check" show-password />
+            <el-input type="password" v-model="data.form.confirmPwd" placeholder="请再次输入确认密码" :prefix-icon="Check" show-password />
           </el-form-item>
 
           <div class="legal-consent-row">
@@ -136,7 +136,7 @@
 import { reactive, ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { Check, Sunny, Moon } from "@element-plus/icons-vue";
+import { User, Lock, Check, Sunny, Moon } from "@element-plus/icons-vue";
 import { useDark } from "@vueuse/core";
 import { request } from "@/utils/request.js";
 import AuthMediaBackground from "@/components/AuthMediaBackground.vue";

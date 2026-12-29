@@ -93,10 +93,10 @@
 
         <el-form ref="formRef" :rules="data.rules" :model="data.form" size="large" @keyup.enter="login">
           <el-form-item prop="username">
-            <el-input v-model="data.form.username" placeholder="请输入用户名" prefix-icon="User" clearable />
+            <el-input v-model="data.form.username" placeholder="请输入用户名" :prefix-icon="User" clearable />
           </el-form-item>
           <el-form-item prop="pwd">
-            <el-input type="password" v-model="data.form.pwd" placeholder="请输入登录密码" prefix-icon="Lock" show-password />
+            <el-input type="password" v-model="data.form.pwd" placeholder="请输入登录密码" :prefix-icon="Lock" show-password />
           </el-form-item>
           <el-form-item prop="perm" class="role-form-item">
             <div class="role-segmented">
@@ -162,7 +162,7 @@
 import { reactive, ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElNotification } from "element-plus";
-import { Cpu, PieChart, Lock, Check, Sunny, Moon } from "@element-plus/icons-vue";
+import { Cpu, PieChart, User, Lock, Check, Sunny, Moon } from "@element-plus/icons-vue";
 import { useDark } from "@vueuse/core";
 import { request } from "@/utils/request.js";
 import AuthMediaBackground from "@/components/AuthMediaBackground.vue";
