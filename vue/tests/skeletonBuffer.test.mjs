@@ -124,6 +124,8 @@ test('并发乱序请求只认最新序号且 dispose 能阻止后续状态变�
 test('resolveRouteSkeletonVariant 准确映射全站所有页面骨架形态', () => {
   assert.equal(resolveRouteSkeletonVariant({ name: 'home' }, false), 'dashboard')
   assert.equal(resolveRouteSkeletonVariant({ name: 'home' }, true), 'admin-dashboard')
+  assert.equal(resolveRouteSkeletonVariant({ name: 'charts' }, false), 'charts')
+  assert.equal(resolveRouteSkeletonVariant({ name: 'siteAnalytics' }, true), 'charts')
   assert.equal(resolveRouteSkeletonVariant({ name: 'plan' }, false), 'cards')
   assert.equal(resolveRouteSkeletonVariant({ name: 'blog' }, false), 'cards')
   assert.equal(resolveRouteSkeletonVariant({ name: 'blog' }, true), 'table')

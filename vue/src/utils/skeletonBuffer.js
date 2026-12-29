@@ -165,11 +165,12 @@ export function createSkeletonBufferController({
  * 依据目标路由解析匹配的骨架屏布局变体名称
  * @param {{ name?: string, path?: string } | null | undefined} route
  * @param {boolean} [isAdmin]
- * @returns {'dashboard'|'admin-dashboard'|'cards'|'table'|'plan-detail'|'blog-detail'|'blog-editor'|'profile'|'chat'}
+ * @returns {'dashboard'|'admin-dashboard'|'charts'|'cards'|'table'|'plan-detail'|'blog-detail'|'blog-editor'|'profile'|'chat'}
  */
 export function resolveRouteSkeletonVariant(route, isAdmin = false) {
   const name = String(route?.name || '')
   if (name === 'home') return isAdmin ? 'admin-dashboard' : 'dashboard'
+  if (name === 'charts' || name === 'siteAnalytics') return 'charts'
   if (name === 'plan') return 'cards'
   if (name === 'blog') return isAdmin ? 'table' : 'cards'
   if (name === 'planDetail') return 'plan-detail'

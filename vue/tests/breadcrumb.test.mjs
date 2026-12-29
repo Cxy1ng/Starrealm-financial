@@ -27,6 +27,16 @@ test('工作台总览与核心一级菜单面包屑精准对齐侧边栏及角�
     { label: '账单审核' }
   ])
 
+  assert.deepEqual(buildBreadcrumbs({ name: 'charts', isAdmin: false }), [
+    { label: '星界', to: '/main/home' },
+    { label: '数据看板' }
+  ])
+
+  assert.deepEqual(buildBreadcrumbs({ name: 'siteAnalytics', isAdmin: true }), [
+    { label: '星界', to: '/main/home' },
+    { label: '数据看板' }
+  ])
+
   assert.deepEqual(buildBreadcrumbs({ name: 'user', isAdmin: true }), [
     { label: '星界', to: '/main/home' },
     { label: '普通用户管理' }

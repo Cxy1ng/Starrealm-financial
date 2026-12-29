@@ -34,6 +34,7 @@ export default defineConfig({
       'echarts/core',
       'echarts/charts',
       'echarts/components',
+      'echarts/features',
       'echarts/renderers',
       '@vueuse/core',
       '@element-plus/icons-vue',
@@ -61,6 +62,8 @@ export default defineConfig({
         './src/views/BlogDetail.vue',
         './src/views/BlogEditorPage.vue',
         './src/views/AIAnalysis.vue',
+        './src/views/UserDashboard.vue',
+        './src/views/AdminSiteAnalytics.vue',
         './src/views/Personal.vue',
         './src/views/LoginSessions.vue',
         './src/views/ExileLogs.vue',
@@ -71,6 +74,17 @@ export default defineConfig({
         './src/views/Category.vue',
         './src/views/AccountDetail.vue'
       ]
+    }
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/zrender')) return 'vendor-zrender'
+          if (id.includes('node_modules/echarts/lib/chart')) return 'vendor-echarts-charts'
+          if (id.includes('node_modules/echarts')) return 'vendor-echarts'
+        }
+      }
     }
   },
   css: {

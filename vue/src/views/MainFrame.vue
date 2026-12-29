@@ -58,6 +58,11 @@
             <template #title>工作台总览</template>
           </el-menu-item>
 
+          <el-menu-item index="/main/site-analytics" v-if="data.user.perm >= 10">
+            <el-icon><TrendCharts /></el-icon>
+            <template #title>数据看板</template>
+          </el-menu-item>
+
           <el-sub-menu index="1">
             <template #title>
               <el-icon><DataAnalysis /></el-icon>
@@ -66,7 +71,10 @@
             <el-menu-item index="/main/bill">
               {{ data.user.perm >= 10 ? '账单审核' : '收支账单' }}
             </el-menu-item>
-            <el-menu-item index="/main/AIAnalysis" v-if="data.user.role === 'USER'">
+            <el-menu-item index="/main/charts" v-if="data.user.role === 'USER'">
+              数据看板
+            </el-menu-item>
+            <el-menu-item index="/main/AIAnalysis" v-if="false">
               AI 智能分析
             </el-menu-item>
             <el-menu-item index="/main/plan">
@@ -404,6 +412,7 @@ import {
   Sunny,
   SwitchButton,
   Tickets,
+  TrendCharts,
   User
 } from "@element-plus/icons-vue";
 import { useDark } from "@vueuse/core";

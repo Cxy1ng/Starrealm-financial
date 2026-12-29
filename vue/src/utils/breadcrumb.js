@@ -179,6 +179,8 @@ export function buildBreadcrumbs({
   const staticRoutes = {
     home: '工作台总览',
     bill: isAdmin ? '账单审核' : '收支账单',
+    charts: '数据看板',
+    siteAnalytics: '数据看板',
     AIAnalysis: 'AI 智能分析',
     plan: isAdmin ? '存钱计划审核' : '存钱计划',
     blog: isAdmin ? '理财博客审核' : '理财博客',

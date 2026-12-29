@@ -259,7 +259,7 @@
         </div>
       </div>
       <div class="sidebar-ephemeral-notice">
-        临时会话不作云端保存，重要报告请前往「AI 智能分析」
+        临时会话不作云端保存
       </div>
     </div>
 

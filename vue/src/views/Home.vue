@@ -27,9 +27,6 @@
           <el-button type="primary" size="large" @click="router.push({ path: '/main/bill', query: { intent: 'create' } })">
             <el-icon style="margin-right: 6px"><Plus /></el-icon>记一笔账单
           </el-button>
-          <el-button size="large" plain @click="router.push('/main/AIAnalysis')">
-            <el-icon style="margin-right: 6px"><MagicStick /></el-icon>AI 账单诊断
-          </el-button>
         </div>
       </div>
 
@@ -255,7 +252,7 @@ import { request } from "@/utils/request.js";
 import { reactive, ref, computed, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { Plus, MagicStick, Coin, ArrowRight, Tickets, Memo, Lock, Clock } from "@element-plus/icons-vue";
+import { Plus, Coin, ArrowRight, Tickets, Memo, Lock, Clock } from "@element-plus/icons-vue";
 import { useTransition } from "@vueuse/core";
 import PageSkeleton from "@/components/PageSkeleton.vue";
 import BossProgressBar from "@/components/BossProgressBar.vue";

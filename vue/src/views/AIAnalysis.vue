@@ -3,8 +3,8 @@
     <div v-if="showSkeleton" class="ai-skeleton-wrap">
       <PageSkeleton variant="chat" />
     </div>
-    <!-- ================= 主舞台容器（当弹出云母饼图悬浮窗时，自动给后方舞台加上高斯模糊与微缩景深，且完全不中断流式输出） ================= -->
-    <div v-else class="stage-main-layer" :class="{ 'is-blurred-behind': showChartOverlay && hasStartedChat }">
+    <!-- ================= 主舞台容器 ================= -->
+    <div v-else class="stage-main-layer">
       <!-- 顶部云母模型状态栏 -->
       <header class="stage-header stagger-1">
         <div class="header-brand">
@@ -69,65 +69,36 @@
         </div>
       </header>
 
-      <!-- 中央可滚动内容区：未开始对话时展示双饼图看板，开始对话后平滑收起至左下角并展示流式对话流 -->
+      <!-- 中央可滚动内容区：未开始对话时展示快捷提问引导，开始对话后展示流式对话流 -->
       <div ref="chatViewportRef" class="stage-viewport" @scroll="handleViewportScroll">
-        <!-- 初始状态：居中展示收支分类双饼图，开始对话时触发向输入框左下角收缩的动画 -->
-        <Transition name="chart-dock-collapse">
-          <div v-show="!hasStartedChat" class="initial-charts-hero stagger-2">
-            <div class="hero-intro">
-              <h3 class="hero-heading">
-                <el-icon class="heading-icon"><PieChart /></el-icon>
-                <span>您的实时收支结构全景</span>
-              </h3>
-              <p class="hero-sub">
-                AI 顾问将结合您的当期收支与资产结构，为您提供定制化财务诊断与预算建议。
-              </p>
-            </div>
+        <div v-show="!hasStartedChat" class="initial-hero-stage stagger-2">
+          <div class="hero-intro">
+            <h3 class="hero-heading">
+              <span>智能财务诊断顾问</span>
+            </h3>
+            <p class="hero-sub">
+              AI 顾问将结合您的当期收支与资产结构，为您提供定制化财务诊断与预算建议。
+            </p>
+          </div>
 
-            <el-row :gutter="20" class="charts-grid">
-              <el-col :xs="24" :md="12">
-                <div class="mica-chart-box">
-                  <ModernDonutChart
-                    title="账户收入分类统计"
-                    summary-label="累计收入"
-                    empty-hint="暂无收入账单数据"
-                    :items="data.incomeList"
-                    :palette="DEFAULT_INCOME_PALETTE"
-                  />
-                </div>
-              </el-col>
-              <el-col :xs="24" :md="12">
-                <div class="mica-chart-box">
-                  <ModernDonutChart
-                    title="账户支出分类统计"
-                    summary-label="累计支出"
-                    empty-hint="暂无支出账单数据"
-                    :items="data.payList"
-                    :palette="DEFAULT_EXPENSE_PALETTE"
-                  />
-                </div>
-              </el-col>
-            </el-row>
-
-            <!-- 快捷提问引导卡片（采用 Ant Design 矢量图标替代 Emoji） -->
-            <div class="starter-prompts">
-              <div
-                  v-for="item in quickStarters"
-                  :key="item.title"
-                  class="starter-card"
-                  @click="useQuickStarter(item.prompt)"
-              >
-                <div class="starter-icon-box">
-                  <el-icon :size="20"><component :is="item.iconComp" /></el-icon>
-                </div>
-                <div class="starter-text">
-                  <div class="starter-title">{{ item.title }}</div>
-                  <div class="starter-desc">{{ item.desc }}</div>
-                </div>
+          <!-- 快捷提问引导卡片（采用矢量图标） -->
+          <div class="starter-prompts">
+            <div
+                v-for="item in quickStarters"
+                :key="item.title"
+                class="starter-card"
+                @click="useQuickStarter(item.prompt)"
+            >
+              <div class="starter-icon-box">
+                <el-icon :size="20"><component :is="item.iconComp" /></el-icon>
+              </div>
+              <div class="starter-text">
+                <div class="starter-title">{{ item.title }}</div>
+                <div class="starter-desc">{{ item.desc }}</div>
               </div>
             </div>
           </div>
-        </Transition>
+        </div>
 
         <!-- 开始聊天后：流式分析对话列表 -->
         <Transition name="chat-stream-fade">
@@ -261,56 +232,6 @@
       </div>
     </el-drawer>
 
-    <!-- ================= 云母饼图悬浮窗（开启时后方流式对话内容自动高斯模糊，且流式传输在后台继续实时更新） ================= -->
-    <Transition name="mica-modal-pop">
-      <div
-          v-if="showChartOverlay && hasStartedChat"
-          class="chart-overlay-backdrop"
-          @click.self="showChartOverlay = false"
-      >
-        <div class="mica-floating-window">
-          <div class="floating-window-header">
-            <div class="window-title-wrap">
-              <span class="window-dot"></span>
-              <span class="window-title">实时账户收支结构饼图</span>
-              <span v-if="isStreaming" class="bg-streaming-pill">
-                <span class="mini-pulse"></span>
-                后台流式输出进行中...
-              </span>
-            </div>
-            <el-button circle size="small" @click="showChartOverlay = false">
-              <el-icon><Close /></el-icon>
-            </el-button>
-          </div>
-
-          <el-row :gutter="18" class="floating-charts-row">
-            <el-col :xs="24" :md="12">
-              <div class="floating-chart-pane">
-                <ModernDonutChart
-                  title="账户收入分类统计"
-                  summary-label="累计收入"
-                  empty-hint="暂无收入账单数据"
-                  :items="data.incomeList"
-                  :palette="DEFAULT_INCOME_PALETTE"
-                />
-              </div>
-            </el-col>
-            <el-col :xs="24" :md="12">
-              <div class="floating-chart-pane">
-                <ModernDonutChart
-                  title="账户支出分类统计"
-                  summary-label="累计支出"
-                  empty-hint="暂无支出账单数据"
-                  :items="data.payList"
-                  :palette="DEFAULT_EXPENSE_PALETTE"
-                />
-              </div>
-            </el-col>
-          </el-row>
-        </div>
-      </div>
-    </Transition>
-
     <!-- ================= 子页面底部正中央悬浮云母输入坞 (Floating Dock) ================= -->
     <div v-if="!showSkeleton" class="floating-dock-wrapper">
       <!-- 当用户的 AI 对话功能被封禁时，在输入框正上方展示不可关闭的输入框同款等宽云母气泡（含小标题、Icon、封禁用语、封禁原因、封禁时间、封禁时长与联系我们按钮） -->
@@ -369,25 +290,12 @@
             @keydown.enter.exact.prevent="analyze"
         />
 
-        <!-- 输入框底部内嵌工具栏：左下角收纳后的饼图开关按钮 + 右下角镶嵌发送按钮 -->
+        <!-- 输入框底部内嵌工具栏：提示文案 + 右下角思考强度与发送按钮 -->
         <div class="dock-inner-toolbar">
           <div class="dock-bottom-left">
-            <Transition name="mini-chart-pill-pop">
-              <button
-                  v-if="hasStartedChat"
-                  type="button"
-                  class="chart-dock-trigger"
-                  :class="{ active: showChartOverlay }"
-                  @click="toggleChartOverlay"
-              >
-                <el-icon :size="14"><PieChart /></el-icon>
-                <span>{{ showChartOverlay ? '收起收支饼图' : '查看收支饼图' }}</span>
-                <span class="pill-count num-font">{{ data.incomeList.length + data.payList.length }}项</span>
-              </button>
-            </Transition>
-            <span v-if="!hasStartedChat" class="dock-hint">
+            <span class="dock-hint">
               <el-icon><InfoFilled /></el-icon>
-              <span>{{ aiBanState.banned ? '您的账单记账与图表功能仍可正常使用' : '提问后上方饼图将自动收纳至此，随时点击呼出' }}</span>
+              <span>{{ aiBanState.banned ? '您的账单记账与数据看板功能仍可正常使用' : '基于您的当期账单分类实时生成诊断分析' }}</span>
             </span>
           </div>
 
@@ -505,7 +413,6 @@ import {
   Key,
   Close,
   Promotion,
-  PieChart,
   DataLine,
   InfoFilled,
   Search,
@@ -523,10 +430,8 @@ import ContactSupportPopover from '@/components/ContactSupportPopover.vue'
 import LegalAgreementDialog from '@/components/LegalAgreementDialog.vue'
 import AiModelLogo from '@/components/AiModelLogo.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
-import ModernDonutChart from '@/components/charts/ModernDonutChart.vue'
 import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import { inspectUserPromptLocally } from '@/utils/aiGuardrail.js'
-import { DEFAULT_EXPENSE_PALETTE, DEFAULT_INCOME_PALETTE } from '@/utils/chartFormat.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import {
   DEFAULT_AI_MODEL_ID,
@@ -908,7 +813,6 @@ const currentUserKey = () => {
 }
 
 const hasStartedChat = ref(false)
-const showChartOverlay = ref(false)
 const showHistoryDrawer = ref(false)
 const inputFocused = ref(false)
 const isStreaming = ref(false)
@@ -993,7 +897,6 @@ const resetActiveDeletedViewIfNeeded = ({ notify = false } = {}) => {
   hasStartedChat.value = false
   chatList.value = []
   currentSessionId.value = null
-  showChartOverlay.value = false
   if (notify && hadVisibleChat) {
     ElMessage.info('该历史会话已删除')
   }
@@ -1274,7 +1177,6 @@ const startNewSession = () => {
   currentSessionId.value = Date.now()
   chatList.value = []
   hasStartedChat.value = false
-  showChartOverlay.value = false
   const { activeKey } = currentUserKey()
   localStorage.removeItem(activeKey)
   syncActiveSessionToBackend(true)
@@ -1296,7 +1198,6 @@ const deleteHistorySession = async (id, event) => {
     currentSessionId.value = null
     chatList.value = []
     hasStartedChat.value = false
-    showChartOverlay.value = false
     localStorage.removeItem(activeKey)
   }
 
@@ -1382,10 +1283,6 @@ const scrollToBottom = (force = false) => {
       chatViewportRef.value.scrollTop = chatViewportRef.value.scrollHeight
     }
   })
-}
-
-const toggleChartOverlay = () => {
-  showChartOverlay.value = !showChartOverlay.value
 }
 
 const useQuickStarter = (promptText) => {
@@ -1711,24 +1608,13 @@ onBeforeUnmount(() => {
   flex-direction: column;
 }
 
-/* 主舞台层：当云母饼图悬浮窗打开时，平滑施加背景高斯模糊与微缩景深 */
+/* 主舞台层 */
 .stage-main-layer {
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  transition: filter 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-              opacity 0.36s ease;
-}
-
-.stage-main-layer.is-blurred-behind {
-  filter: blur(12px) saturate(120%);
-  transform: scale(0.985);
-  opacity: 0.68;
-  pointer-events: none;
-  user-select: none;
 }
 
 /* 顶部云母状态栏 */
@@ -1934,29 +1820,15 @@ html.dark .model-build {
   padding: 4px 4px 175px 4px;
 }
 
-/* 初始双饼图英雄区 */
-.initial-charts-hero {
-  transform-origin: 22% 95%;
-}
-
-/* 饼图向底部输入框左下角收纳的缩放平移动画 */
-.chart-dock-collapse-enter-active {
-  transition: all 0.52s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.chart-dock-collapse-leave-active {
-  transition: all 0.48s cubic-bezier(0.32, 0, 0.15, 1);
-}
-.chart-dock-collapse-enter-from,
-.chart-dock-collapse-leave-to {
-  opacity: 0;
-  transform: translate3d(-180px, 280px, 0) scale(0.12);
-  filter: blur(10px);
+/* 初始引导英雄区 */
+.initial-hero-stage {
+  padding-top: 8px;
 }
 
 .hero-intro {
   text-align: center;
   max-width: 680px;
-  margin: 4px auto 18px auto;
+  margin: 4px auto 20px auto;
 }
 
 .hero-heading {
@@ -1968,33 +1840,11 @@ html.dark .model-build {
   font-weight: 700;
 }
 
-.heading-icon {
-  color: var(--el-color-primary);
-}
-
 .hero-sub {
   margin: 0;
   font-size: 13px;
   color: var(--el-text-color-secondary);
   line-height: 1.6;
-}
-
-.charts-grid {
-  margin-bottom: 18px;
-}
-
-.mica-chart-box {
-  padding: 18px;
-  border-radius: 16px;
-  background: var(--mica-bg-light);
-  backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  box-shadow: var(--mica-shadow-light);
-}
-
-html.dark .mica-chart-box {
-  background: var(--mica-bg-dark);
-  border-color: rgba(255, 255, 255, 0.08);
 }
 
 /* 快捷提问引导卡片 */
@@ -2446,108 +2296,6 @@ html.dark .history-item-card {
   color: var(--el-color-primary);
 }
 
-/* ================= 云母饼图悬浮窗 (Floating Mica Overlay) ================= */
-.chart-overlay-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px 24px 140px 24px;
-  background: rgba(15, 23, 42, 0.16);
-}
-
-.mica-floating-window {
-  width: min(1040px, 95%);
-  max-height: calc(100dvh - 150px);
-  overflow-y: auto;
-  padding: 20px 24px;
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(30px) saturate(190%);
-  -webkit-backdrop-filter: blur(30px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 28px 64px -12px rgba(15, 23, 42, 0.26);
-  transform-origin: 25% 100%;
-}
-
-html.dark .mica-floating-window {
-  background: var(--table-row-bg, #0c1322);
-  border-color: var(--table-border-color, #1e2c46);
-  box-shadow: 0 28px 64px -12px rgba(0, 0, 0, 0.65);
-}
-
-.floating-window-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-}
-
-.window-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.window-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
-}
-
-.window-title {
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.bg-streaming-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(var(--theme-rgb), 0.12);
-  color: var(--el-color-primary);
-}
-
-.mini-pulse {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--el-color-primary);
-  animation: pulseChecking 1s infinite;
-}
-
-.floating-chart-pane {
-  padding: 12px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.5);
-  border: 1px solid rgba(226, 232, 240, 0.7);
-}
-
-html.dark .floating-chart-pane {
-  background: rgba(30, 41, 59, 0.55);
-  border-color: rgba(255, 255, 255, 0.06);
-}
-
-.mica-modal-pop-enter-active,
-.mica-modal-pop-leave-active {
-  transition: all 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.mica-modal-pop-enter-from,
-.mica-modal-pop-leave-to {
-  opacity: 0;
-  transform: translateY(40px) scale(0.92);
-}
-
 /* ================= 子页面底部中央悬浮云母输入坞 ================= */
 .floating-dock-wrapper {
   position: absolute;
@@ -2831,59 +2579,6 @@ html.dark .mica-composer-dock {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-/* 左下角收纳后的饼图呼出胶囊开关 */
-.chart-dock-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(var(--theme-rgb), 0.3);
-  background: rgba(var(--theme-rgb), 0.1);
-  color: var(--el-color-primary);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.chart-dock-trigger:hover,
-.chart-dock-trigger.active {
-  background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
-  color: #ffffff;
-  border-color: transparent;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(var(--theme-rgb), 0.32);
-}
-
-.pill-count {
-  font-size: 11px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(var(--theme-rgb), 0.18);
-  color: var(--el-color-primary);
-  font-weight: 700;
-}
-
-html.dark .pill-count {
-  background: rgba(var(--theme-rgb), 0.28);
-  color: #e2e8f0;
-}
-
-.chart-dock-trigger:hover .pill-count,
-.chart-dock-trigger.active .pill-count {
-  background: rgba(255, 255, 255, 0.24);
-  color: #ffffff;
-}
-
-.mini-chart-pill-pop-enter-active {
-  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.mini-chart-pill-pop-enter-from {
-  opacity: 0;
-  transform: scale(0.5) translateY(-12px);
 }
 
 .dock-hint {
@@ -3259,18 +2954,6 @@ html.dark .markdown-body :deep(.md-styled-table td) {
 
   .stage-viewport {
     padding: 2px 2px 155px 2px;
-  }
-
-  .chart-overlay-backdrop {
-    padding: 12px 10px 100px;
-  }
-
-  .mica-floating-window {
-    width: 100%;
-    max-height: calc(100dvh - 130px);
-    overflow-y: auto;
-    padding: 14px;
-    border-radius: 16px;
   }
 
   .floating-dock-wrapper {

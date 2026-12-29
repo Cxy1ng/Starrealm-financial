@@ -312,6 +312,42 @@
       </div>
     </template>
 
+    <!-- 8.5 数据看板双端图表骨架 -->
+    <template v-else-if="variant === 'charts'">
+      <div class="sr-sk-panel sr-sk-section-card" style="margin-bottom: 16px">
+        <div class="sr-sk-row-between">
+          <div class="sr-sk-col-flex" style="gap: 8px">
+            <span class="sr-sk-line is-lg" style="width: 140px"></span>
+            <span class="sr-sk-line is-sm" style="width: 240px"></span>
+          </div>
+          <div style="display: flex; gap: 10px">
+            <span class="sr-sk-btn is-sm" style="width: 180px"></span>
+            <span class="sr-sk-btn is-sm" style="width: 160px"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sr-sk-grid-4" style="margin-bottom: 16px">
+        <div v-for="n in 4" :key="`kpi-${n}`" class="sr-sk-panel sr-sk-section-card">
+          <span class="sr-sk-line is-sm" style="width: 90px"></span>
+          <span class="sr-sk-line is-xl" style="width: 140px"></span>
+          <span class="sr-sk-line is-sm" style="width: 72%"></span>
+        </div>
+      </div>
+
+      <div class="sr-sk-panel sr-sk-section-card" style="margin-bottom: 16px">
+        <span class="sr-sk-line is-md" style="width: 180px"></span>
+        <span class="sr-sk-block" style="height: 240px"></span>
+      </div>
+
+      <div class="sr-sk-grid-2">
+        <div v-for="n in 2" :key="`c-${n}`" class="sr-sk-panel sr-sk-section-card">
+          <span class="sr-sk-line is-md" style="width: 150px"></span>
+          <span class="sr-sk-block" style="height: 220px"></span>
+        </div>
+      </div>
+    </template>
+
     <!-- 9. 通用列表表格骨架（账单 / 会话 / 治理 / 管理后台表格） -->
     <template v-else>
       <div class="sr-sk-panel sr-sk-table-panel">

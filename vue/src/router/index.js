@@ -64,6 +64,8 @@ const router = createRouter({
         { path: 'exile-logs', name: 'exileLogs', meta:{ title: '星界 - 陶片放逐'}, component: () => import('../views/ExileLogs.vue')},
         { path: 'notifications', name: 'notifications', meta:{ title: '星界 - 消息通知'}, component: () => import('../views/Notifications.vue')},
         { path: 'AIAnalysis', name: 'AIAnalysis', meta:{ title: '星界 - AI 智能分析', lockPageScroll: true}, component: () => import('../views/AIAnalysis.vue')},
+        { path: 'charts', name: 'charts', meta:{ title: '星界 - 数据看板', role: 'USER'}, component: () => import('../views/UserDashboard.vue')},
+        { path: 'site-analytics', name: 'siteAnalytics', meta:{ title: '星界 - 数据看板', requireAdmin: true}, component: () => import('../views/AdminSiteAnalytics.vue')},
         { path: 'bill', name: 'bill', meta:{ title: '星界 - 收支账单'}, component: () => import('../views/Bill.vue')},
     ]},
     { path: '/login',name: 'login', meta:{ title: '星界 - 登录'}, component: () => import('../views/Login.vue')},
@@ -121,6 +123,22 @@ router.beforeEach((to, from, next) => {
       activeRouteSkeletonSeq = null
     }
     return next('/main/home')
+  }
+
+  // 数据看板角色路由隔离
+  if (loggedIn && to.meta?.requireAdmin && Number(user?.perm || 0) < 10) {
+    if (activeRouteSkeletonSeq !== null) {
+      routeSkeletonController.end(activeRouteSkeletonSeq)
+      activeRouteSkeletonSeq = null
+    }
+    return next('/main/home')
+  }
+  if (loggedIn && to.meta?.role === 'USER' && Number(user?.perm || 0) >= 10) {
+    if (activeRouteSkeletonSeq !== null) {
+      routeSkeletonController.end(activeRouteSkeletonSeq)
+      activeRouteSkeletonSeq = null
+    }
+    return next('/main/site-analytics')
   }
 
   next()
