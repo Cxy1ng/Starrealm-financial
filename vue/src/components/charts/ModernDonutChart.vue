@@ -63,7 +63,7 @@
             </span>
             <span class="rank-metrics num-font">
               <span class="rank-pct">{{ item.pctText }}</span>
-              <span class="rank-amt">{{ formatChartMoney(item.value) }}</span>
+              <span class="rank-amt">{{ props.valueType === 'count' ? formatChartCount(item.value, props.unitLabel) : formatChartMoney(item.value) }}</span>
             </span>
           </div>
           <div class="rank-track">
@@ -97,6 +97,7 @@ import { getChartFontScale } from '@/utils/theme.js'
 import {
   DEFAULT_EXPENSE_PALETTE,
   buildModernDonutOption,
+  formatChartCount,
   formatChartMoney,
   normalizeDonutItems,
   resolveDonutCenterReadout
@@ -112,7 +113,9 @@ const props = defineProps({
   items: { type: Array, default: () => [] },
   palette: { type: Array, default: () => DEFAULT_EXPENSE_PALETTE },
   labelKey: { type: String, default: 'category' },
-  valueKey: { type: String, default: 'amount' }
+  valueKey: { type: String, default: 'amount' },
+  valueType: { type: String, default: 'money' },
+  unitLabel: { type: String, default: '笔' }
 })
 
 const isDark = useDark()
@@ -148,7 +151,9 @@ const centerReadout = computed(() =>
   resolveDonutCenterReadout(normalized.value, activeIndex.value, {
     summaryLabel: props.summaryLabel,
     emptyTitle: '暂无数据',
-    emptyHint: props.emptyHint
+    emptyHint: props.emptyHint,
+    valueType: props.valueType,
+    unitLabel: props.unitLabel
   })
 )
 
@@ -195,7 +200,9 @@ const renderChart = () => {
     buildModernDonutOption({
       items: normalized.value.items,
       isDark: isDark.value,
-      fontScale: fontScale.value
+      fontScale: fontScale.value,
+      valueType: props.valueType,
+      unitLabel: props.unitLabel
     }),
     true
   )

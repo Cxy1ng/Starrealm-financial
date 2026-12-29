@@ -63,11 +63,12 @@
       </div>
     </div>
 
-    <!-- ================= 下方双栏 Bento 网格：左栏账户档案卡片 + 右栏安全中心与 AI 密钥金库 ================= -->
+    <!-- ================= 下方双栏 Bento 网格：左栏账户档案与活跃概况 + 右栏安全中心与 AI 密钥金库 ================= -->
     <el-row :gutter="20" class="bento-grid-row stagger-2">
-      <!-- 左栏：基本资料详情磁贴 -->
+      <!-- 左栏：基本资料详情磁贴（普通用户在个人简介下方嵌入全站活跃概况卡片） -->
       <el-col :xs="24" :lg="14">
-        <div class="bento-panel profile-detail-panel">
+        <div class="left-profile-stack" :class="{ 'is-admin-stretch': data.user.role !== 'USER' }">
+        <div class="bento-panel profile-detail-panel" :class="{ 'is-full-height': data.user.role !== 'USER' }">
           <div class="panel-head">
             <div class="panel-title-group">
               <div class="panel-icon-box">
@@ -112,7 +113,7 @@
               <div class="tile-icon"><el-icon><Message /></el-icon></div>
               <div class="tile-body">
                 <span class="tile-label">电子邮箱</span>
-                <span class="tile-value num-font">{{ maskEmail(data.form.email) }}</span>
+                <span class="tile-value num-font email-tile-value">{{ maskEmail(data.form.email) }}</span>
               </div>
             </div>
 
@@ -164,6 +165,8 @@
               当前账号具备系统管理与全站数据审计权限，可统一调度公共配置、媒体资源及违规处置。
             </div>
           </div>
+        </div>
+        <PersonalActivityCard v-if="data.user.role === 'USER'" />
         </div>
       </el-col>
 
@@ -682,6 +685,7 @@ import { useThemePalette } from "@/utils/theme.js";
 import { validatePasswordRule, validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
 import { getStoredLoginUser, updateStoredLoginUser } from "@/utils/auth.js";
 import PageSkeleton from "@/components/PageSkeleton.vue";
+import PersonalActivityCard from "@/components/PersonalActivityCard.vue";
 import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
 import AiModelLogo from "@/components/AiModelLogo.vue";
 import {
@@ -1426,10 +1430,23 @@ html.dark .bento-panel {
   box-shadow: var(--mica-shadow-dark);
 }
 
-.profile-detail-panel {
-  height: 100%;
+.left-profile-stack {
   display: flex;
   flex-direction: column;
+  gap: 20px;
+}
+
+.left-profile-stack.is-admin-stretch {
+  height: 100%;
+}
+
+.profile-detail-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-detail-panel.is-full-height {
+  height: 100%;
 }
 
 .panel-head {
@@ -1602,7 +1619,7 @@ html.dark .ai-effort-pill {
 
 .info-tiles-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(220px * var(--app-font-scale, 1))), 1fr));
   gap: 14px;
   margin-bottom: 18px;
 }
@@ -1677,9 +1694,13 @@ html.dark .info-tile {
   font-weight: 600;
   color: var(--el-text-color-primary);
   white-space: normal;
-  word-break: break-word;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
   line-height: 1.4;
+}
+
+.tile-value.email-tile-value {
+  font-size: clamp(13px, calc(13.2px * var(--app-font-scale, 1)), 15.2px) !important;
 }
 
 .bio-showcase-box {
