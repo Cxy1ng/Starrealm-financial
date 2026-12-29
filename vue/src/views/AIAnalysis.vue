@@ -87,12 +87,24 @@
             <el-row :gutter="20" class="charts-grid">
               <el-col :xs="24" :md="12">
                 <div class="mica-chart-box">
-                  <div ref="inlinePie1Ref" class="echarts-box"></div>
+                  <ModernDonutChart
+                    title="账户收入分类统计"
+                    summary-label="累计收入"
+                    empty-hint="暂无收入账单数据"
+                    :items="data.incomeList"
+                    :palette="DEFAULT_INCOME_PALETTE"
+                  />
                 </div>
               </el-col>
               <el-col :xs="24" :md="12">
                 <div class="mica-chart-box">
-                  <div ref="inlinePie2Ref" class="echarts-box"></div>
+                  <ModernDonutChart
+                    title="账户支出分类统计"
+                    summary-label="累计支出"
+                    empty-hint="暂无支出账单数据"
+                    :items="data.payList"
+                    :palette="DEFAULT_EXPENSE_PALETTE"
+                  />
                 </div>
               </el-col>
             </el-row>
@@ -274,12 +286,24 @@
           <el-row :gutter="18" class="floating-charts-row">
             <el-col :xs="24" :md="12">
               <div class="floating-chart-pane">
-                <div ref="modalPie1Ref" class="echarts-modal-box"></div>
+                <ModernDonutChart
+                  title="账户收入分类统计"
+                  summary-label="累计收入"
+                  empty-hint="暂无收入账单数据"
+                  :items="data.incomeList"
+                  :palette="DEFAULT_INCOME_PALETTE"
+                />
               </div>
             </el-col>
             <el-col :xs="24" :md="12">
               <div class="floating-chart-pane">
-                <div ref="modalPie2Ref" class="echarts-modal-box"></div>
+                <ModernDonutChart
+                  title="账户支出分类统计"
+                  summary-label="累计支出"
+                  empty-hint="暂无支出账单数据"
+                  :items="data.payList"
+                  :palette="DEFAULT_EXPENSE_PALETTE"
+                />
               </div>
             </el-col>
           </el-row>
@@ -472,12 +496,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick, markRaw } from 'vue'
 import { useRouter } from 'vue-router'
-import * as echarts from 'echarts/core'
-import { PieChart as EChartsPieChart } from 'echarts/charts'
-import { TitleComponent, TooltipComponent, LegendComponent } from 'echarts/components'
-import { CanvasRenderer } from 'echarts/renderers'
-
-echarts.use([EChartsPieChart, TitleComponent, TooltipComponent, LegendComponent, CanvasRenderer])
 import request from '@/utils/request'
 import { buildApiUrl } from '@/utils/apiBase.js'
 import { ElMessage } from 'element-plus'
@@ -500,15 +518,15 @@ import {
   Lock
 } from '@element-plus/icons-vue'
 import { ArrowDown as AiArrowDownIcon, Check as AiCheckIcon } from '@element-plus/icons-vue'
-import { useDark } from '@vueuse/core'
 import MarkdownIt from 'markdown-it'
 import ContactSupportPopover from '@/components/ContactSupportPopover.vue'
 import LegalAgreementDialog from '@/components/LegalAgreementDialog.vue'
 import AiModelLogo from '@/components/AiModelLogo.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
+import ModernDonutChart from '@/components/charts/ModernDonutChart.vue'
 import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import { inspectUserPromptLocally } from '@/utils/aiGuardrail.js'
-import { getChartFontScale } from '@/utils/theme.js'
+import { DEFAULT_EXPENSE_PALETTE, DEFAULT_INCOME_PALETTE } from '@/utils/chartFormat.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import {
   DEFAULT_AI_MODEL_ID,
@@ -522,7 +540,6 @@ import {
 } from '@/utils/aiModel.js'
 
 const router = useRouter()
-const isDark = useDark()
 const legalDialogVisible = ref(false)
 const legalActiveTab = ref('agreement')
 const feedbackDialogVisible = ref(false)
@@ -866,108 +883,7 @@ const checkConnectivity = async () => {
   }
 }
 
-// ==================== 收支饼图渲染（主舞台初始饼图 + 云母悬浮窗饼图） ====================
-const inlinePie1Ref = ref(null)
-const inlinePie2Ref = ref(null)
-const modalPie1Ref = ref(null)
-const modalPie2Ref = ref(null)
-
-const buildPieOption = (titleText, subText, dark, list, palette) => {
-  const scale = getChartFontScale();
-  return {
-  title: {
-    text: titleText,
-    subtext: subText,
-    left: 'left',
-    textStyle: { fontSize: Math.round(15 * scale), fontWeight: 700, color: dark ? '#f1f5f9' : '#0f172a' },
-    subtextStyle: { fontSize: Math.round(12 * scale), color: dark ? '#94a3b8' : '#64748b' }
-  },
-  color: palette,
-  backgroundColor: 'transparent',
-  tooltip: {
-    trigger: 'item',
-    backgroundColor: dark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)',
-    borderColor: dark ? 'rgba(148, 163, 184, 0.28)' : 'rgba(203, 213, 225, 0.9)',
-    textStyle: {
-      fontSize: Math.round(13 * scale),
-      color: dark ? '#f1f5f9' : '#0f172a'
-    },
-    formatter: '{b}: ¥{c} ({d}%)'
-  },
-  legend: {
-    orient: 'horizontal',
-    bottom: 2,
-    itemWidth: 10,
-    itemHeight: 8,
-    itemGap: 6,
-    textStyle: { color: dark ? '#cbd5e1' : '#475569', fontSize: Math.round(11 * scale) }
-  },
-  series: [
-    {
-      type: 'pie',
-      radius: list.length > 4 ? ['34%', '54%'] : ['38%', '62%'],
-      center: ['50%', list.length > 4 ? '43%' : '47%'],
-      avoidLabelOverlap: false,
-      showEmptyCircle: true,
-      emptyCircleStyle: {
-        color: dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.22)',
-        borderColor: dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148, 163, 184, 0.28)',
-        borderWidth: 1
-      },
-      itemStyle: {
-        borderRadius: 10,
-        borderColor: dark ? '#1e293b' : '#ffffff',
-        borderWidth: 2
-      },
-      label: {
-        show: false,
-        position: 'center',
-        formatter: (p) => `${p.name}\n${p.percent}%`
-      },
-      emphasis: {
-        label: {
-          show: true,
-          fontSize: Math.round(16 * scale),
-          fontWeight: 'bold',
-          color: dark ? '#ffffff' : '#0f172a'
-        }
-      },
-      labelLine: { show: false },
-      data: list.map(item => ({
-        name: item.category,
-        value: item.amount
-      }))
-    }
-  ]
-  }
-}
-
-const renderChartsOnPair = (dom1, dom2) => {
-  if (!dom1 || !dom2) return
-  echarts.getInstanceByDom(dom1)?.dispose()
-  echarts.getInstanceByDom(dom2)?.dispose()
-  const chart1 = echarts.init(dom1)
-  const chart2 = echarts.init(dom2)
-  chart1.setOption(
-    buildPieOption(
-      '账户收入分类统计',
-      `共 ${data.incomeList.length} 个收入维度`,
-      isDark.value,
-      data.incomeList,
-      ['#10b981', '#06b6d4', '#3b82f6', '#8b5cf6', '#f59e0b']
-    )
-  )
-  chart2.setOption(
-    buildPieOption(
-      '账户支出分类统计',
-      `共 ${data.payList.length} 个支出维度`,
-      isDark.value,
-      data.payList,
-      ['#1677ff', '#6366f1', '#ec4899', '#f97316', '#14b8a6']
-    )
-  )
-}
-
+// ==================== 收支分类统计数据拉取 ====================
 const fetchBillCountsAndRender = async () => {
   try {
     const [incRes, payRes] = await Promise.all([
@@ -976,12 +892,6 @@ const fetchBillCountsAndRender = async () => {
     ])
     data.incomeList = incRes.data || []
     data.payList = payRes.data || []
-    nextTick(() => {
-      renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
-      if (showChartOverlay.value) {
-        renderChartsOnPair(modalPie1Ref.value, modalPie2Ref.value)
-      }
-    })
   } catch (e) {
     console.error(e)
   }
@@ -1084,9 +994,6 @@ const resetActiveDeletedViewIfNeeded = ({ notify = false } = {}) => {
   chatList.value = []
   currentSessionId.value = null
   showChartOverlay.value = false
-  nextTick(() => {
-    renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
-  })
   if (notify && hadVisibleChat) {
     ElMessage.info('该历史会话已删除')
   }
@@ -1371,9 +1278,6 @@ const startNewSession = () => {
   const { activeKey } = currentUserKey()
   localStorage.removeItem(activeKey)
   syncActiveSessionToBackend(true)
-  nextTick(() => {
-    renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
-  })
 }
 
 const deleteHistorySession = async (id, event) => {
@@ -1394,9 +1298,6 @@ const deleteHistorySession = async (id, event) => {
     hasStartedChat.value = false
     showChartOverlay.value = false
     localStorage.removeItem(activeKey)
-    nextTick(() => {
-      renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
-    })
   }
 
   broadcastHistorySync('history-deleted', { deletedId: targetSid })
@@ -1485,11 +1386,6 @@ const scrollToBottom = (force = false) => {
 
 const toggleChartOverlay = () => {
   showChartOverlay.value = !showChartOverlay.value
-  if (showChartOverlay.value) {
-    nextTick(() => {
-      renderChartsOnPair(modalPie1Ref.value, modalPie2Ref.value)
-    })
-  }
 }
 
 const useQuickStarter = (promptText) => {
@@ -1742,46 +1638,6 @@ const analyze = async () => {
   }
 }
 
-let chartResizeObserver = null
-let chartResizeRaf = null
-
-const handleResize = () => {
-  if (chartResizeRaf) cancelAnimationFrame(chartResizeRaf)
-  chartResizeRaf = requestAnimationFrame(() => {
-    if (inlinePie1Ref.value) echarts.getInstanceByDom(inlinePie1Ref.value)?.resize()
-    if (inlinePie2Ref.value) echarts.getInstanceByDom(inlinePie2Ref.value)?.resize()
-    if (modalPie1Ref.value) echarts.getInstanceByDom(modalPie1Ref.value)?.resize()
-    if (modalPie2Ref.value) echarts.getInstanceByDom(modalPie2Ref.value)?.resize()
-  })
-}
-
-const bindChartResizeObserver = () => {
-  if (typeof ResizeObserver === 'undefined') return
-  chartResizeObserver?.disconnect()
-  chartResizeObserver = new ResizeObserver(() => handleResize())
-  ;[chatViewportRef.value, inlinePie1Ref.value, inlinePie2Ref.value, modalPie1Ref.value, modalPie2Ref.value]
-    .filter(Boolean)
-    .forEach((el) => chartResizeObserver.observe(el))
-}
-
-watch(isDark, () => {
-  nextTick(() => {
-    if (!hasStartedChat.value) {
-      renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
-    }
-    if (showChartOverlay.value) {
-      renderChartsOnPair(modalPie1Ref.value, modalPie2Ref.value)
-    }
-  })
-})
-
-watch([hasStartedChat, showChartOverlay], () => {
-  nextTick(() => {
-    bindChartResizeObserver()
-    handleResize()
-  })
-})
-
 const {
   showSkeleton,
   beginLoad: beginAnalysisLoad,
@@ -1789,36 +1645,17 @@ const {
 } = useSkeletonBuffer()
 
 watch(showSkeleton, (visible) => {
-  if (!visible) {
+  if (!visible && hasStartedChat.value) {
     nextTick(() => {
-      bindChartResizeObserver()
-      if (!hasStartedChat.value) {
-        renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
-      } else {
-        scrollToBottom(true)
-        requestAnimationFrame(() => scrollToBottom(true))
-      }
-      if (showChartOverlay.value) {
-        renderChartsOnPair(modalPie1Ref.value, modalPie2Ref.value)
-      }
+      scrollToBottom(true)
+      requestAnimationFrame(() => scrollToBottom(true))
     })
   }
 })
 
-const handleFontSizeChangeForCharts = () => {
-  nextTick(() => {
-    renderChartsOnPair(inlinePie1Ref.value, inlinePie2Ref.value)
-    if (showChartOverlay.value) {
-      renderChartsOnPair(modalPie1Ref.value, modalPie2Ref.value)
-    }
-  })
-}
-
 onMounted(async () => {
   const loadSeq = beginAnalysisLoad()
-  window.addEventListener('resize', handleResize)
   analysisMobileMedia?.addEventListener('change', handleAnalysisMobileChange)
-  window.addEventListener('font-size-change', handleFontSizeChangeForCharts)
   window.addEventListener('ai-config-change', handleAiConfigChange)
   window.addEventListener('storage', handleStorageSync)
   window.addEventListener('focus', handleWindowResume)
@@ -1836,21 +1673,12 @@ onMounted(async () => {
   } finally {
     endAnalysisLoad(loadSeq)
   }
-  bindChartResizeObserver()
 })
 
 onBeforeUnmount(() => {
   stopAnalysisStream()
   persistActiveSessionState(true, true)
-  chartResizeObserver?.disconnect()
-  chartResizeObserver = null
-  if (chartResizeRaf) cancelAnimationFrame(chartResizeRaf)
-  ;[inlinePie1Ref.value, inlinePie2Ref.value, modalPie1Ref.value, modalPie2Ref.value]
-    .filter(Boolean)
-    .forEach((el) => echarts.getInstanceByDom(el)?.dispose())
-  window.removeEventListener('resize', handleResize)
   analysisMobileMedia?.removeEventListener('change', handleAnalysisMobileChange)
-  window.removeEventListener('font-size-change', handleFontSizeChangeForCharts)
   window.removeEventListener('ai-config-change', handleAiConfigChange)
   window.removeEventListener('storage', handleStorageSync)
   window.removeEventListener('focus', handleWindowResume)
@@ -2167,11 +1995,6 @@ html.dark .model-build {
 html.dark .mica-chart-box {
   background: var(--mica-bg-dark);
   border-color: rgba(255, 255, 255, 0.08);
-}
-
-.echarts-box {
-  width: 100%;
-  height: 310px;
 }
 
 /* 快捷提问引导卡片 */
@@ -2636,7 +2459,9 @@ html.dark .history-item-card {
 }
 
 .mica-floating-window {
-  width: min(920px, 94%);
+  width: min(1040px, 95%);
+  max-height: calc(100dvh - 150px);
+  overflow-y: auto;
   padding: 20px 24px;
   border-radius: 22px;
   background: rgba(255, 255, 255, 0.78);
@@ -2710,11 +2535,6 @@ html.dark .mica-floating-window {
 html.dark .floating-chart-pane {
   background: rgba(30, 41, 59, 0.55);
   border-color: rgba(255, 255, 255, 0.06);
-}
-
-.echarts-modal-box {
-  width: 100%;
-  height: 300px;
 }
 
 .mica-modal-pop-enter-active,
@@ -3439,11 +3259,6 @@ html.dark .markdown-body :deep(.md-styled-table td) {
 
   .stage-viewport {
     padding: 2px 2px 155px 2px;
-  }
-
-  .echarts-box,
-  .echarts-modal-box {
-    height: 220px;
   }
 
   .chart-overlay-backdrop {
