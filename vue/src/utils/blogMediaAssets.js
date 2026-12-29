@@ -1,17 +1,17 @@
-import auroraNeonCover from '@/assets/aurora-presets/aurora-neon-cover.png'
-import auroraNeonBanner from '@/assets/aurora-presets/aurora-neon-banner.png'
-import azureStreamCover from '@/assets/aurora-presets/azure-stream-cover.png'
-import azureStreamBanner from '@/assets/aurora-presets/azure-stream-banner.png'
-import coralDawnCover from '@/assets/aurora-presets/coral-dawn-cover.png'
-import coralDawnBanner from '@/assets/aurora-presets/coral-dawn-banner.png'
-import emeraldAuroraCover from '@/assets/aurora-presets/emerald-aurora-cover.png'
-import emeraldAuroraBanner from '@/assets/aurora-presets/emerald-aurora-banner.png'
-import pastelNebulaCover from '@/assets/aurora-presets/pastel-nebula-cover.png'
-import pastelNebulaBanner from '@/assets/aurora-presets/pastel-nebula-banner.png'
+import auroraNeonCover from '@/assets/aurora-presets/aurora-neon-cover.webp'
+import auroraNeonBanner from '@/assets/aurora-presets/aurora-neon-banner.webp'
+import azureStreamCover from '@/assets/aurora-presets/azure-stream-cover.webp'
+import azureStreamBanner from '@/assets/aurora-presets/azure-stream-banner.webp'
+import coralDawnCover from '@/assets/aurora-presets/coral-dawn-cover.webp'
+import coralDawnBanner from '@/assets/aurora-presets/coral-dawn-banner.webp'
+import emeraldAuroraCover from '@/assets/aurora-presets/emerald-aurora-cover.webp'
+import emeraldAuroraBanner from '@/assets/aurora-presets/emerald-aurora-banner.webp'
+import pastelNebulaCover from '@/assets/aurora-presets/pastel-nebula-cover.webp'
+import pastelNebulaBanner from '@/assets/aurora-presets/pastel-nebula-banner.webp'
 import planCoverFallback from '@/assets/plan-cover-fallback.jpg'
 import { BLOG_BRIGHT_GRADIENTS } from '@/utils/blogMedia.js'
 
-const PRESET_PNG_PAIRS = {
+const PRESET_WEBP_PAIRS = {
   'gradient:neon-aurora': { cover: auroraNeonCover, banner: auroraNeonBanner },
   'gradient:azure-prism': { cover: azureStreamCover, banner: azureStreamBanner },
   'gradient:coral-sunset': { cover: coralDawnCover, banner: coralDawnBanner },
@@ -21,8 +21,8 @@ const PRESET_PNG_PAIRS = {
 
 export const BLOG_VISUAL_PRESETS = BLOG_BRIGHT_GRADIENTS.map((item) => ({
   ...item,
-  coverUrl: PRESET_PNG_PAIRS[item.token]?.cover || item.svgDataUrl,
-  bannerUrl: PRESET_PNG_PAIRS[item.token]?.banner || item.svgDataUrl,
+  coverUrl: PRESET_WEBP_PAIRS[item.token]?.cover || item.svgDataUrl,
+  bannerUrl: PRESET_WEBP_PAIRS[item.token]?.banner || item.svgDataUrl,
 }))
 
 /**
@@ -38,7 +38,7 @@ export function getBlogCoverFallbackSrc() {
 export function resolveBlogCoverSrc(value) {
   const trimmed = String(value || '').trim()
   if (!trimmed) return ''
-  return PRESET_PNG_PAIRS[trimmed]?.cover || trimmed
+  return PRESET_WEBP_PAIRS[trimmed]?.cover || trimmed
 }
 
 /**
@@ -47,5 +47,5 @@ export function resolveBlogCoverSrc(value) {
 export function resolveBlogBannerSrc(value) {
   const trimmed = String(value || '').trim()
   if (!trimmed) return ''
-  return PRESET_PNG_PAIRS[trimmed]?.banner || trimmed
+  return PRESET_WEBP_PAIRS[trimmed]?.banner || trimmed
 }

@@ -56,7 +56,13 @@
             :title="preset.label"
             @click="selectPresetCover(preset.token)"
           >
-            <img :src="preset.coverUrl" :alt="preset.label" class="preset-thumb-img" />
+            <img
+              :src="preset.coverUrl"
+              :alt="preset.label"
+              loading="lazy"
+              decoding="async"
+              class="preset-thumb-img"
+            />
             <span class="preset-thumb-name">{{ preset.label }}</span>
           </button>
         </div>

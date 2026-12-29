@@ -2,11 +2,8 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import '@/utils/theme.js'
 import router from './router'
-import ElementPlus, { ElMessage } from 'element-plus'
-import 'element-plus/dist/index.css'
-import "@/assets/global.css"
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+import { ElLoading, ElMessage } from 'element-plus'
+import '@/assets/global.css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import './assets/css-vars.css'
 
@@ -44,11 +41,6 @@ import { MotionPlugin } from '@vueuse/motion'
 const app = createApp(App)
 
 app.use(MotionPlugin)
+app.use(ElLoading)
 app.use(router)
-app.use(ElementPlus, {
-    locale: zhCn,
-})
-for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-    app.component(key, component)
-}
 app.mount('#app')

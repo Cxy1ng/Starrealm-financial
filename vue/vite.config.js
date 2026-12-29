@@ -31,11 +31,13 @@ export default defineConfig({
       'vue-router',
       'axios',
       'dayjs',
-      'echarts',
+      'echarts/core',
+      'echarts/charts',
+      'echarts/components',
+      'echarts/renderers',
       '@vueuse/core',
       '@element-plus/icons-vue',
-      'element-plus',
-      'element-plus/es',
+      'element-plus/es/locale/lang/zh-cn',
       'markdown-it'
     ]
   },

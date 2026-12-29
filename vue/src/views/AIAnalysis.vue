@@ -472,7 +472,12 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick, markRaw } from 'vue'
 import { useRouter } from 'vue-router'
-import * as echarts from 'echarts'
+import * as echarts from 'echarts/core'
+import { PieChart as EChartsPieChart } from 'echarts/charts'
+import { TitleComponent, TooltipComponent, LegendComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+
+echarts.use([EChartsPieChart, TitleComponent, TooltipComponent, LegendComponent, CanvasRenderer])
 import request from '@/utils/request'
 import { buildApiUrl } from '@/utils/apiBase.js'
 import { ElMessage } from 'element-plus'
@@ -881,7 +886,12 @@ const buildPieOption = (titleText, subText, dark, list, palette) => {
   backgroundColor: 'transparent',
   tooltip: {
     trigger: 'item',
-    textStyle: { fontSize: Math.round(13 * scale) },
+    backgroundColor: dark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)',
+    borderColor: dark ? 'rgba(148, 163, 184, 0.28)' : 'rgba(203, 213, 225, 0.9)',
+    textStyle: {
+      fontSize: Math.round(13 * scale),
+      color: dark ? '#f1f5f9' : '#0f172a'
+    },
     formatter: '{b}: ¥{c} ({d}%)'
   },
   legend: {
@@ -936,8 +946,8 @@ const renderChartsOnPair = (dom1, dom2) => {
   if (!dom1 || !dom2) return
   echarts.getInstanceByDom(dom1)?.dispose()
   echarts.getInstanceByDom(dom2)?.dispose()
-  const chart1 = echarts.init(dom1, isDark.value ? 'dark' : null)
-  const chart2 = echarts.init(dom2, isDark.value ? 'dark' : null)
+  const chart1 = echarts.init(dom1)
+  const chart2 = echarts.init(dom2)
   chart1.setOption(
     buildPieOption(
       '账户收入分类统计',

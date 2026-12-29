@@ -173,7 +173,7 @@ function buildAuroraCss(preset) {
 }
 
 /**
- * 理财博客默认预设流光极光 / 星界霓虹背景元信息（纯 JS 定义，高清 PNG 由 blogMediaAssets.js 绑定）
+ * 理财博客默认预设流光极光 / 星界霓虹背景元信息（纯 JS 定义，高清 WebP 由 blogMediaAssets.js 绑定）
  */
 export const BLOG_BRIGHT_GRADIENTS = [
   {

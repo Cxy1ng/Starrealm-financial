@@ -142,10 +142,16 @@
                   type="button"
                   class="preset-swatch-btn"
                   :class="{ active: form.cover === preset.token }"
-                  :style="{ backgroundImage: `url('${preset.coverUrl}')`, backgroundSize: 'cover', backgroundPosition: 'center' }"
                   :title="preset.label"
                   @click="selectPresetCover(preset.token)"
               >
+                <img
+                    :src="preset.coverUrl"
+                    :alt="preset.label"
+                    loading="lazy"
+                    decoding="async"
+                    class="preset-swatch-img"
+                />
                 <span v-if="form.cover === preset.token" class="swatch-check" :class="{ 'is-bright': !preset.isNeonDark }">✓</span>
               </button>
             </div>
@@ -221,10 +227,16 @@
                   type="button"
                   class="preset-swatch-btn"
                   :class="{ active: form.banner === preset.token }"
-                  :style="{ backgroundImage: `url('${preset.bannerUrl}')`, backgroundSize: 'cover', backgroundPosition: 'center' }"
                   :title="preset.label"
                   @click="selectPresetBanner(preset.token)"
               >
+                <img
+                    :src="preset.bannerUrl"
+                    :alt="preset.label"
+                    loading="lazy"
+                    decoding="async"
+                    class="preset-swatch-img"
+                />
                 <span v-if="form.banner === preset.token" class="swatch-check" :class="{ 'is-bright': !preset.isNeonDark }">✓</span>
               </button>
             </div>
@@ -1090,10 +1102,20 @@ html.dark .cover-preview-frame {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
   cursor: pointer;
   padding: 0;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.preset-swatch-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
 
 html.dark .preset-swatch-btn {
@@ -1111,6 +1133,8 @@ html.dark .preset-swatch-btn {
 }
 
 .swatch-check {
+  position: relative;
+  z-index: 1;
   color: #ffffff;
   font-size: 12px;
   font-weight: 800;

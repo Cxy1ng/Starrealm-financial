@@ -1,15 +1,18 @@
 <template>
-  <RouterView v-slot="{ Component }">
-    <Transition name="root-fade" mode="out-in">
-      <component :is="Component" />
-    </Transition>
-  </RouterView>
-  <GlobalSplashOverlay />
+  <el-config-provider :locale="zhCn">
+    <RouterView v-slot="{ Component }">
+      <Transition name="root-fade" mode="out-in">
+        <component :is="Component" />
+      </Transition>
+    </RouterView>
+    <GlobalSplashOverlay />
+  </el-config-provider>
 </template>
 
 <script setup>
 import { useDark } from '@vueuse/core'
 import { useRouter } from 'vue-router'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import GlobalSplashOverlay from '@/components/GlobalSplashOverlay.vue'
 import { useThemePalette } from '@/utils/theme.js'
 import { useSplashTransition } from '@/composables/useSplashTransition.js'
