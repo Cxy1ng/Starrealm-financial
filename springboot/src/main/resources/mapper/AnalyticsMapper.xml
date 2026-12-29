@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cxy1ng.mapper.AnalyticsMapper">
+
+    <select id="selectUserBillsInRange" resultType="com.cxy1ng.entity.Bill">
+        select id, time, category, type, amount, payment
+        from bill
+        where user_id = #{userId}
+          and deleted_at is null
+          and time &gt;= #{startTime}
+          and time &lt;= #{endTime}
+        order by time asc, id asc
+    </select>
+
+    <select id="selectUserEarliestBillDate" resultType="java.lang.String">
+        select DATE_FORMAT(MIN(time), '%Y-%m-%d')
+        from bill
+        where user_id = #{userId}
+          and deleted_at is null
+    </select>
+
+    <select id="countUserActiveBills" resultType="int">
+        select count(*)
+        from bill
+        where user_id = #{userId}
+          and deleted_at is null
+    </select>
+
+    <select id="selectUserPaymentCounts" resultType="java.util.LinkedHashMap">
+        select COALESCE(NULLIF(trim(payment), ''), '现金及其他') as payment,
+               count(*) as cnt
+        from bill
+        where user_id = #{userId}
+          and deleted_at is null
+        group by COALESCE(NULLIF(trim(payment), ''), '现金及其他')
+        order by cnt desc
+    </select>
+
+    <select id="selectUserPlanProgressSummary" resultType="java.util.LinkedHashMap">
+        select p.id as planId,
+               COALESCE(p.money, 0) as targetMoney,
+               COALESCE(SUM(CASE WHEN pd.deleted_at is null THEN pd.money ELSE 0 END), 0) as savedMoney
+        from plan p
+        left join plan_detail pd on pd.plan_id = p.id
+        where p.deleted_at is null
+          and (
+              p.user_id = #{userId}
+              or (
+                  COALESCE(p.plan_mode, 'SOLO') = 'SHARED'
+                  and exists (
+                      select 1 from plan_member pm
+                      where pm.plan_id = p.id
+                        and pm.user_id = #{userId}
+                        and pm.status = 'ACTIVE'
+                  )
+              )
+          )
+        group by p.id, p.money
+    </select>
+
+    <select id="selectUserPlanDetailStatsInRange" resultType="java.util.LinkedHashMap">
+        select count(*) as detailCount,
+               COALESCE(SUM(pd.money), 0) as netSaved
+        from plan_detail pd
+        inner join plan p on pd.plan_id = p.id
+        where pd.deleted_at is null
+          and p.deleted_at is null
+          and (
+              pd.contributor_user_id = #{userId}
+              or (pd.contributor_user_id is null and p.user_id = #{userId})
+          )
+          and pd.date &gt;= #{startDate}
+          and pd.date &lt;= #{endDate}
+    </select>
+
+    <select id="selectUserDailyPlanDetailCounts" resultType="java.util.LinkedHashMap">
+        select LEFT(pd.date, 10) as dayStr,
+               count(*) as cnt
+        from plan_detail pd
+        inner join plan p on pd.plan_id = p.id
+        where pd.deleted_at is null
+          and p.deleted_at is null
+          and (
+              pd.contributor_user_id = #{userId}
+              or (pd.contributor_user_id is null and p.user_id = #{userId})
+          )
+          and pd.date &gt;= #{startDate}
+          and pd.date &lt;= #{endDate}
+        group by LEFT(pd.date, 10)
+    </select>
+
+    <select id="selectUserBlogSummary" resultType="java.util.LinkedHashMap">
+        select count(*) as totalCount,
+               COALESCE(SUM(CASE WHEN COALESCE(visibility, 'PRIVATE') = 'PUBLIC' THEN 1 ELSE 0 END), 0) as publicCount,
+               COALESCE(SUM(CASE WHEN COALESCE(visibility, 'PRIVATE') &lt;&gt; 'PUBLIC' THEN 1 ELSE 0 END), 0) as privateCount,
+               COALESCE(SUM(COALESCE(view_count, 0)), 0) as viewTotal
+        from blog
+        where user_id = #{userId}
+          and deleted_at is null
+    </select>
+
+    <select id="selectUserDailyBlogCounts" resultType="java.util.LinkedHashMap">
+        select LEFT(date, 10) as dayStr,
+               count(*) as cnt
+        from blog
+        where user_id = #{userId}
+          and deleted_at is null
+          and date &gt;= #{startDate}
+          and date &lt;= #{endDate}
+        group by LEFT(date, 10)
+    </select>
+
+    <select id="countUserActiveSessions" resultType="int">
+        select count(*)
+        from login_session
+        where account_type = 'USER'
+          and account_id = #{userId}
+          and status = 'ACTIVE'
+    </select>
+
+    <select id="countUserSelfRollbacks" resultType="int">
+        select count(*)
+        from audit_log
+        where operator_type = 'USER'
+          and operator_id = #{userId}
+          and rollback_status = 'ROLLED_BACK'
+    </select>
+
+    <select id="selectAdminAccountOverview" resultType="java.util.LinkedHashMap">
+        select
+            (select count(*) from user where deleted_at is null and deregister_deadline is null) as userCount,
+            (select count(*) from admin where deleted_at is null and COALESCE(perm, 10) &lt; 15) as adminCount,
+            (select count(*) from admin where deleted_at is null and perm = 15) as superAdminCount,
+            (select count(distinct account_id) from login_session
+             where account_type = 'USER'
+               and COALESCE(last_active_time, login_time) &gt;= #{sevenDaysAgo}) as recentActiveUsers7d
+    </select>
+
+    <select id="selectAdminSessionOverview" resultType="java.util.LinkedHashMap">
+        select
+            COALESCE(SUM(CASE WHEN status = 'ACTIVE' THEN 1 ELSE 0 END), 0) as activeSessionCount,
+            COALESCE(SUM(CASE WHEN status = 'ACTIVE' and remember_me = 1 THEN 1 ELSE 0 END), 0) as rememberMeSessionCount,
+            COALESCE(SUM(CASE WHEN status = 'REVOKED' and revoke_reason like '%同设备%' THEN 1 ELSE 0 END), 0) as autoReplacedCount
+        from login_session
+    </select>
+
+    <select id="selectAdminDailyActiveAccounts" resultType="java.util.LinkedHashMap">
+        select DATE_FORMAT(login_time, '%Y-%m-%d') as dayStr,
+               count(distinct CONCAT(account_type, ':', account_id)) as cnt
+        from login_session
+        where login_time &gt;= #{startTime}
+          and login_time &lt;= #{endTime}
+        group by DATE_FORMAT(login_time, '%Y-%m-%d')
+        order by dayStr asc
+    </select>
+
+    <select id="selectAdminDailyBillCounts" resultType="java.util.LinkedHashMap">
+        select DATE_FORMAT(time, '%Y-%m-%d') as dayStr,
+               count(*) as cnt
+        from bill
+        where deleted_at is null
+          and time &gt;= #{startTime}
+          and time &lt;= #{endTime}
+        group by DATE_FORMAT(time, '%Y-%m-%d')
+        order by dayStr asc
+    </select>
+
+    <select id="selectAdminDailyPlanAndBlogCounts" resultType="java.util.LinkedHashMap">
+        select t.dayStr,
+               SUM(t.cnt) as cnt
+        from (
+            select LEFT(pd.date, 10) as dayStr, count(*) as cnt
+            from plan_detail pd
+            where pd.deleted_at is null
+              and pd.date &gt;= #{startDate}
+              and pd.date &lt;= #{endDate}
+            group by LEFT(pd.date, 10)
+            union all
+            select LEFT(b.date, 10) as dayStr, count(*) as cnt
+            from blog b
+            where b.deleted_at is null
+              and b.date &gt;= #{startDate}
+              and b.date &lt;= #{endDate}
+            group by LEFT(b.date, 10)
+        ) t
+        group by t.dayStr
+        order by t.dayStr asc
+    </select>
+
+    <select id="selectAdminBillPaymentCounts" resultType="java.util.LinkedHashMap">
+        select COALESCE(NULLIF(trim(payment), ''), '现金及其他') as payment,
+               count(*) as cnt
+        from bill
+        where deleted_at is null
+          and time &gt;= #{startTime}
+          and time &lt;= #{endTime}
+        group by COALESCE(NULLIF(trim(payment), ''), '现金及其他')
+    </select>
+
+    <select id="selectAdminAuditModuleWeekdayMatrix" resultType="java.util.LinkedHashMap">
+        select module,
+               DAYOFWEEK(create_time) as dow,
+               count(*) as cnt
+        from audit_log
+        where create_time &gt;= #{startTime}
+          and create_time &lt;= #{endTime}
+        group by module, DAYOFWEEK(create_time)
+    </select>
+
+    <select id="selectAdminGovernanceStats" resultType="java.util.LinkedHashMap">
+        select
+            (select count(*) from audit_log where create_time &gt;= #{startTime} and create_time &lt;= #{endTime} and rollback_status = 'NONE') as normalAuditCount,
+            (select count(*) from audit_log where create_time &gt;= #{startTime} and create_time &lt;= #{endTime} and rollback_status = 'ROLLED_BACK' and operator_type = 'USER') as userRollbackCount,
+            (select count(*) from audit_log where create_time &gt;= #{startTime} and create_time &lt;= #{endTime} and rollback_status = 'ROLLED_BACK' and operator_type &lt;&gt; 'USER') as adminRollbackCount,
+            (select count(*) from audit_log where create_time &gt;= #{startTime} and create_time &lt;= #{endTime} and rollback_status = 'EXPIRED_PURGED') as purgedCount,
+            (select count(*) from plan where deleted_at is null and COALESCE(is_hidden, 0) = 1) as hiddenPlansCount,
+            (select count(*) from blog where deleted_at is null and COALESCE(is_hidden, 0) = 1) as hiddenBlogsCount,
+            (select count(*) from plan where deleted_at is null and COALESCE(republish_count, 0) &gt; 0) +
+            (select count(*) from blog where deleted_at is null and COALESCE(republish_count, 0) &gt; 0) as republishedCount
+    </select>
+
+    <select id="selectAdminEarliestActivityDate" resultType="java.lang.String">
+        select MIN(t.minDay)
+        from (
+            select DATE_FORMAT(MIN(time), '%Y-%m-%d') as minDay from bill where deleted_at is null
+            union all
+            select DATE_FORMAT(MIN(login_time), '%Y-%m-%d') as minDay from login_session
+            union all
+            select DATE_FORMAT(MIN(create_time), '%Y-%m-%d') as minDay from audit_log
+        ) t
+        where t.minDay is not null
+    </select>
+
+</mapper>
