@@ -265,17 +265,25 @@ export function validateBillDateRange({
     }
   }
 
+  const lang = normalizeLocaleCode(getLocalePrefs().locale)
+  const dateErr = {
+    incomplete: { 'zh-CN': '请选择完整的开始日期和结束日期', 'en-US': 'Select both start and end dates', 'ja-JP': '開始日と終了日の両方を指定してください', 'de-DE': 'Start- und Enddatum auswählen' },
+    invalid: { 'zh-CN': '请输入有效的日期（格式如 2026-12-06）', 'en-US': 'Enter a valid date (e.g. 2026-12-06)', 'ja-JP': '有効な日付を入力してください（例: 2026-12-06）', 'de-DE': 'Gültiges Datum eingeben (z. B. 2026-12-06)' },
+    future: { 'zh-CN': '不能选择晚于今天的日期', 'en-US': 'Date cannot be later than today', 'ja-JP': '今日より後の日付は選択できません', 'de-DE': 'Datum darf nicht in der Zukunft liegen' },
+    order: { 'zh-CN': '开始日期不能晚于结束日期', 'en-US': 'Start date cannot exceed end date', 'ja-JP': '開始日は終了日以前にしてください', 'de-DE': 'Startdatum darf nicht nach Enddatum liegen' }
+  }
+
   if (!startStr || !endStr) {
     return {
       valid: false,
-      message: '请选择完整的开始日期和结束日期',
+      message: dateErr.incomplete[lang],
     }
   }
 
   if (!parseStrictYmdDate(startStr) || !parseStrictYmdDate(endStr)) {
     return {
       valid: false,
-      message: '请输入有效的日期（格式如 2026-12-06）',
+      message: dateErr.invalid[lang],
     }
   }
 
@@ -283,14 +291,14 @@ export function validateBillDateRange({
   if (todayYmd && (startStr > todayYmd || endStr > todayYmd)) {
     return {
       valid: false,
-      message: '不能选择晚于今天的日期',
+      message: dateErr.future[lang],
     }
   }
 
   if (startStr > endStr) {
     return {
       valid: false,
-      message: '开始日期不能晚于结束日期',
+      message: dateErr.order[lang],
     }
   }
 
@@ -408,7 +416,18 @@ export function buildBillQueryParams({
  * @param {Date} [anchorToday=new Date()] 当天日期基准
  * @returns {Array<{ text: string, value: () => [Date, Date] }>}
  */
-export function buildBillRangeShortcuts(anchorToday) {
+import { getLocalePrefs, normalizeLocaleCode } from './localePrefs.js'
+
+const SHORTCUT_TEXTS = {
+  today: { 'zh-CN': '今天', 'en-US': 'Today', 'ja-JP': '今日', 'de-DE': 'Heute' },
+  last7: { 'zh-CN': '近 7 天', 'en-US': 'Last 7 Days', 'ja-JP': '過去7日', 'de-DE': '7 Tage' },
+  thisMonth: { 'zh-CN': '本月', 'en-US': 'This Month', 'ja-JP': '今月', 'de-DE': 'Dieser Monat' },
+  lastMonth: { 'zh-CN': '上月', 'en-US': 'Last Month', 'ja-JP': '先月', 'de-DE': 'Letzter Monat' },
+  last3Months: { 'zh-CN': '近 3 个月', 'en-US': 'Last 3 Months', 'ja-JP': '過去3ヶ月', 'de-DE': '3 Monate' }
+}
+
+export function buildBillRangeShortcuts(anchorToday, localeOverride) {
+  const lang = normalizeLocaleCode(localeOverride || getLocalePrefs().locale)
   const getTodayEnd = () => {
     const base = anchorToday instanceof Date ? new Date(anchorToday.getTime()) : new Date()
     base.setHours(23, 59, 59, 999)
@@ -417,7 +436,7 @@ export function buildBillRangeShortcuts(anchorToday) {
 
   return [
     {
-      text: '今天',
+      text: SHORTCUT_TEXTS.today[lang],
       value: () => {
         const end = getTodayEnd()
         const start = new Date(end.getFullYear(), end.getMonth(), end.getDate(), 0, 0, 0, 0)
@@ -425,7 +444,7 @@ export function buildBillRangeShortcuts(anchorToday) {
       },
     },
     {
-      text: '近 7 天',
+      text: SHORTCUT_TEXTS.last7[lang],
       value: () => {
         const end = getTodayEnd()
         const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 6, 0, 0, 0, 0)
@@ -433,7 +452,7 @@ export function buildBillRangeShortcuts(anchorToday) {
       },
     },
     {
-      text: '本月',
+      text: SHORTCUT_TEXTS.thisMonth[lang],
       value: () => {
         const end = getTodayEnd()
         const start = new Date(end.getFullYear(), end.getMonth(), 1, 0, 0, 0, 0)
@@ -441,7 +460,7 @@ export function buildBillRangeShortcuts(anchorToday) {
       },
     },
     {
-      text: '上月',
+      text: SHORTCUT_TEXTS.lastMonth[lang],
       value: () => {
         const now = getTodayEnd()
         const start = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0)
@@ -450,7 +469,7 @@ export function buildBillRangeShortcuts(anchorToday) {
       },
     },
     {
-      text: '近 3 个月',
+      text: SHORTCUT_TEXTS.last3Months[lang],
       value: () => {
         const end = getTodayEnd()
         const start = new Date(end.getFullYear(), end.getMonth() - 2, 1, 0, 0, 0, 0)

@@ -7,7 +7,7 @@
           <el-input
               v-model="data.keyword"
               class="filter-keyword-input"
-              placeholder="搜索账单关键词"
+              :placeholder="t('bill.keywordPh')"
               clearable
               :prefix-icon="Search"
               @keyup.enter="handleSearch"
@@ -17,10 +17,10 @@
               <button
                   type="button"
                   class="inline-search-btn"
-                  title="查询"
+                  :title="t('bill.searchTitle')"
                   @click.stop="handleSearch"
               >
-                查询
+                {{ t('bill.searchBtn') }}
               </button>
             </template>
           </el-input>
@@ -42,11 +42,11 @@
                 <span class="trigger-main">
                   <template v-if="data.category">
                     <span class="cat-pill trigger-cat-pill" :class="getCategoryClass(data.category)">
-                      {{ data.category }}
+                      {{ translateCategoryName(data.category, currentLocaleRef) }}
                     </span>
-                    <span v-if="data.type" class="trigger-type-tag">{{ data.type }}</span>
+                    <span v-if="data.type" class="trigger-type-tag">{{ translateBillType(data.type, currentLocaleRef) }}</span>
                   </template>
-                  <span v-else class="trigger-placeholder">全部分类</span>
+                  <span v-else class="trigger-placeholder">{{ t('bill.allCategories') }}</span>
                 </span>
                 <span class="trigger-suffix">
                   <el-icon
@@ -65,21 +65,21 @@
 
             <div class="category-popover-panel">
               <div class="category-popover-header">
-                <span class="popover-title">按收支选择分类</span>
+                <span class="popover-title">{{ t('bill.categoryPickerTitle') }}</span>
                 <button
                     v-if="data.category"
                     type="button"
                     class="popover-clear-btn"
                     @click="clearCategoryFilter"
                 >
-                  全部
+                  {{ t('bill.clearCategoryAll') }}
                 </button>
               </div>
               <div class="category-columns-grid">
                 <div class="category-col">
                   <div class="category-col-heading is-expense">
                     <span class="col-dot"></span>
-                    <span>支出</span>
+                    <span>{{ t('bill.expense') }}</span>
                   </div>
                   <div class="category-pill-list">
                     <button
@@ -90,15 +90,15 @@
                         :class="{ 'is-selected': isCategorySelected(item) }"
                         @click="selectCategoryFilter(item)"
                     >
-                      <span class="cat-pill" :class="getCategoryClass(item.name)">{{ item.name }}</span>
+                      <span class="cat-pill" :class="getCategoryClass(item.name)">{{ translateCategoryName(item.name, currentLocaleRef) }}</span>
                     </button>
-                    <span v-if="!groupedCategories.expense.length" class="category-empty-tip">暂无支出分类</span>
+                    <span v-if="!groupedCategories.expense.length" class="category-empty-tip">{{ t('bill.noExpenseCategories') }}</span>
                   </div>
                 </div>
                 <div class="category-col is-income-col">
                   <div class="category-col-heading is-income">
                     <span class="col-dot"></span>
-                    <span>收入</span>
+                    <span>{{ t('bill.income') }}</span>
                   </div>
                   <div class="category-pill-list">
                     <button
@@ -109,9 +109,9 @@
                         :class="{ 'is-selected': isCategorySelected(item) }"
                         @click="selectCategoryFilter(item)"
                     >
-                      <span class="cat-pill" :class="getCategoryClass(item.name)">{{ item.name }}</span>
+                      <span class="cat-pill" :class="getCategoryClass(item.name)">{{ translateCategoryName(item.name, currentLocaleRef) }}</span>
                     </button>
-                    <span v-if="!groupedCategories.income.length" class="category-empty-tip">暂无收入分类</span>
+                    <span v-if="!groupedCategories.income.length" class="category-empty-tip">{{ t('bill.noIncomeCategories') }}</span>
                   </div>
                 </div>
               </div>
@@ -130,9 +130,9 @@
                 v-model="data.dateRange"
                 type="daterange"
                 unlink-panels
-                range-separator="至"
-                start-placeholder="开始日期"
-                end-placeholder="结束日期"
+                :range-separator="t('bill.rangeSep')"
+                :start-placeholder="t('bill.startDatePh')"
+                :end-placeholder="t('bill.endDatePh')"
                 format="YYYY-MM-DD"
                 value-format="YYYY-MM-DD"
                 :shortcuts="dateShortcuts"
@@ -149,11 +149,11 @@
               class="btn-action btn-toolbar-reset"
               :class="{ 'is-icon-only': isUltraNarrow }"
               :icon="Refresh"
-              title="重置筛选"
-              aria-label="重置筛选"
+              :title="t('bill.resetFilterTitle')"
+              :aria-label="t('bill.resetFilterTitle')"
               @click="reset"
           >
-            <span v-if="!isUltraNarrow">重置</span>
+            <span v-if="!isUltraNarrow">{{ t('bill.resetBtn') }}</span>
           </el-button>
         </div>
       </div>
@@ -164,50 +164,50 @@
               class="btn-action btn-toolbar-create"
               :class="{ 'is-icon-only': isUltraNarrow }"
               :icon="Plus"
-              title="新建账单"
-              aria-label="新建账单"
+              :title="t('bill.createBtn')"
+              :aria-label="t('bill.createBtn')"
               @click="handleAdd"
           >
-            <span v-if="!isUltraNarrow">新建账单</span>
+            <span v-if="!isUltraNarrow">{{ t('bill.createBtn') }}</span>
           </el-button>
           <el-button
               class="btn-action btn-toolbar-delete"
               :class="{ 'is-icon-only': isUltraNarrow }"
               :icon="Delete"
               :disabled="!data.ids.length"
-              title="批量删除"
-              aria-label="批量删除"
+              :title="t('bill.batchDeleteBtn')"
+              :aria-label="t('bill.batchDeleteBtn')"
               @click="delBatch"
           >
-            <span v-if="!isUltraNarrow">批量删除</span>
+            <span v-if="!isUltraNarrow">{{ t('bill.batchDeleteBtn') }}</span>
           </el-button>
           <el-button
               class="btn-action btn-toolbar-import"
               :class="{ 'is-icon-only': isUltraNarrow }"
               :icon="Upload"
-              title="导入账单"
-              aria-label="导入账单"
+              :title="t('bill.importTitle')"
+              :aria-label="t('bill.importTitle')"
               @click="importModalVisible = true"
           >
-            <span v-if="!isUltraNarrow">导入</span>
+            <span v-if="!isUltraNarrow">{{ t('bill.importBtn') }}</span>
           </el-button>
           <el-button
               class="btn-action btn-toolbar-export"
               :class="{ 'is-icon-only': isUltraNarrow }"
               :icon="Download"
-              title="导出账单"
-              aria-label="导出账单"
+              :title="t('bill.exportTitle')"
+              :aria-label="t('bill.exportTitle')"
               @click="exportData"
           >
-            <span v-if="!isUltraNarrow">导出</span>
+            <span v-if="!isUltraNarrow">{{ t('bill.exportBtn') }}</span>
           </el-button>
         </div>
 
         <div class="toolbar-right">
           <div class="kpi-strip" v-if="data.total !== undefined">
             <div class="kpi-item">
-              <span>{{ isUltraNarrow ? '共' : '共计流水' }}</span>
-              <span class="kpi-val num-font" style="color: var(--text-main);">{{ data.total }} 笔</span>
+              <span>{{ isUltraNarrow ? t('bill.totalShort') : t('bill.totalFull') }}</span>
+              <span class="kpi-val num-font" style="color: var(--text-main);">{{ t('bill.countUnit', { count: data.total }) }}</span>
             </div>
           </div>
         </div>
@@ -226,16 +226,16 @@
               :indeterminate="isMobilePageIndeterminate"
               @change="toggleMobileSelectAll"
           >
-            全选本页
+            {{ t('bill.selectAllPage') }}
           </el-checkbox>
           <span v-if="data.ids.length" class="mobile-selected-hint num-font">
-            已选 {{ data.ids.length }} 笔
+            {{ t('bill.selectedCount', { count: data.ids.length }) }}
           </span>
         </div>
 
         <div v-if="!data.tableData.length" class="empty-table-placeholder">
-          <div class="empty-table-title">暂无收支账单数据</div>
-          <div class="empty-table-sub">当前没有任何账单记录，您可以点击上方「新建账单」或「导入」添加账单</div>
+          <div class="empty-table-title">{{ t('bill.emptyTitle') }}</div>
+          <div class="empty-table-sub">{{ t('bill.emptySub') }}</div>
         </div>
 
         <div
@@ -253,7 +253,7 @@
                   @change="(checked) => toggleMobileCardRow(row, checked)"
               />
               <span class="cat-pill" :class="getCategoryClass(row.category)">
-                {{ row.category || '未分类' }}
+                {{ translateCategoryName(row.category, currentLocaleRef) }}
               </span>
               <span class="status-pill" :class="'status-' + getStatusMeta(row.status, row.type).type">
                 <span class="status-dot"></span>
@@ -261,13 +261,13 @@
               </span>
             </div>
             <div class="num-font amount-main" :class="row.type === '支出' ? 'amount-expense' : 'amount-income'">
-              {{ row.type === '支出' ? '-' : '+' }}¥{{ Number(row.amount || 0).toFixed(2) }}
+              {{ row.type === '支出' ? '-' : '+' }}{{ formatBillAmount(row.amount) }}
             </div>
           </div>
 
           <div class="mobile-card-merchant">
-            <span class="cell-title">{{ getMerchantDisplay(row).title }}</span>
-            <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag">转译</span>
+            <span class="cell-title">{{ getMerchantTitleText(row) }}</span>
+            <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag">{{ t('bill.translatedTag') }}</span>
             <span v-if="getMerchantDisplay(row).hasSub" class="mobile-card-sub">
               · {{ getMerchantDisplay(row).sub }}
             </span>
@@ -278,7 +278,7 @@
               <span class="num-font">{{ splitDateTime(row.time).date }} {{ splitDateTime(row.time).clock }}</span>
               <span v-if="row.payment && row.payment !== '/'" class="payment-cell-badge">
                 <span class="payment-mini-icon" v-html="getPaymentMiniSvg(row.payment)"></span>
-                <span class="payment-label-text">{{ row.payment }}</span>
+                <span class="payment-label-text">{{ translatePaymentChannel(row.payment, currentLocaleRef) }}</span>
               </span>
             </div>
             <div class="table-action-group" @click.stop>
@@ -286,22 +286,22 @@
                   v-if="!isAdmin"
                   type="button"
                   class="action-link-btn is-edit"
-                  title="编辑"
-                  aria-label="编辑"
+                  :title="t('bill.editBtn')"
+                  :aria-label="t('bill.editBtn')"
                   @click.stop="handleUpdate(row)"
               >
                 <el-icon><Edit /></el-icon>
-                <span>编辑</span>
+                <span>{{ t('bill.editBtn') }}</span>
               </button>
               <button
                   type="button"
                   class="action-link-btn is-del"
-                  title="删除"
-                  aria-label="删除"
+                  :title="t('bill.deleteBtn')"
+                  :aria-label="t('bill.deleteBtn')"
                   @click.stop="handleDelete(row.id)"
               >
                 <el-icon><Delete /></el-icon>
-                <span>删除</span>
+                <span>{{ t('bill.deleteBtn') }}</span>
               </button>
             </div>
           </div>
@@ -320,19 +320,19 @@
       >
         <template #empty>
           <div class="empty-table-placeholder">
-            <div class="empty-table-title">暂无收支账单数据</div>
-            <div class="empty-table-sub">当前没有任何账单记录，您可以点击上方「新建账单」或「导入」添加账单</div>
+            <div class="empty-table-title">{{ t('bill.emptyTitle') }}</div>
+            <div class="empty-table-sub">{{ t('bill.emptySub') }}</div>
           </div>
         </template>
 
-        <el-table-column type="selection" :width="layoutMode === 'double' ? 36 : 38" align="center"/>
-        <el-table-column v-if="isAdmin" label="ID" prop="id" :width="layoutMode === 'double' ? 52 : 56" align="center" sortable class-name="num-font"/>
+        <el-table-column type="selection" :width="layoutMode === 'double' ? 34 : 38" align="center"/>
+        <el-table-column v-if="isAdmin" :label="t('bill.colId')" prop="id" :width="layoutMode === 'double' ? 50 : 56" align="center" sortable class-name="num-font"/>
 
         <!-- 交易时间（按容器宽度自动切换单行/双行排版） -->
         <el-table-column
-            label="交易时间"
+            :label="t('bill.colTime')"
             prop="time"
-            :width="layoutMode === 'double' ? Math.round(100 * tableColScale) : Math.round(166 * currentFontScale)"
+            :width="layoutMode === 'double' ? Math.round(96 * tableColScale) : Math.round(162 * currentFontScale)"
             class-name="num-font"
             sortable
         >
@@ -346,39 +346,39 @@
 
         <!-- 柔和色点分类徽标（大屏单行溢出省略+悬浮全称，小屏双行模式下自动折两行显示） -->
         <el-table-column
-            label="交易分类"
+            :label="t('bill.colCategory')"
             prop="category"
-            :width="layoutMode === 'double' ? Math.round(92 * tableColScale) : Math.round(108 * currentFontScale)"
+            :width="layoutMode === 'double' ? Math.round((isCompactLocale ? 84 : 96) * tableColScale) : Math.round((isCompactLocale ? 108 : 122) * currentFontScale)"
         >
           <template #default="{ row }">
             <el-tooltip
-                :content="row.category || '未分类'"
+                :content="translateCategoryName(row.category, currentLocaleRef)"
                 placement="top"
                 :show-after="180"
-                :disabled="!shouldShowCategoryTooltip(row.category, layoutMode)"
+                :disabled="!shouldShowCategoryTooltip(translateCategoryName(row.category, currentLocaleRef), layoutMode)"
             >
               <span
                   class="cat-pill"
                   :class="[getCategoryClass(row.category), { 'is-double-line': layoutMode === 'double' }]"
               >
-                <span class="cat-pill-text">{{ row.category || '未分类' }}</span>
+                <span class="cat-pill-text">{{ translateCategoryName(row.category, currentLocaleRef) }}</span>
               </span>
             </el-tooltip>
           </template>
         </el-table-column>
 
         <!-- 商户 / 商品说明（主力弹性列：大屏单行将多余横向空间优先分配给商品说明） -->
-        <el-table-column label="商户 / 商品说明" :min-width="layoutMode === 'double' ? 140 : 250">
+        <el-table-column :label="t('bill.colMerchant')" :min-width="layoutMode === 'double' ? 112 : 180">
           <template #default="{ row }">
             <div class="cell-merchant-product" :class="{ 'is-double-line': layoutMode === 'double' }">
-              <el-tooltip v-if="row.rawPayee && row.rawPayee !== row.payee" :content="'原始商户: ' + row.rawPayee" placement="top" :show-after="180">
+              <el-tooltip v-if="row.rawPayee && row.rawPayee !== row.payee" :content="t('bill.rawMerchantTip', { raw: row.rawPayee })" placement="top" :show-after="180">
                 <span class="cell-title">
-                  <span>{{ getMerchantDisplay(row).title }}</span>
-                  <span class="cleaned-tag">转译</span>
+                  <span>{{ getMerchantTitleText(row) }}</span>
+                  <span class="cleaned-tag">{{ t('bill.translatedTag') }}</span>
                 </span>
               </el-tooltip>
-              <el-tooltip v-else :content="getMerchantDisplay(row).title" placement="top" :show-after="250">
-                <span class="cell-title">{{ getMerchantDisplay(row).title }}</span>
+              <el-tooltip v-else :content="getMerchantTitleText(row)" placement="top" :show-after="250">
+                <span class="cell-title">{{ getMerchantTitleText(row) }}</span>
               </el-tooltip>
               <template v-if="getMerchantDisplay(row).hasSub">
                 <span class="cell-divider">·</span>
@@ -391,38 +391,44 @@
         </el-table-column>
 
         <!-- 账单类型徽标 -->
-        <el-table-column label="类型" prop="type" :width="layoutMode === 'double' ? Math.round(54 * tableColScale) : Math.round(58 * currentFontScale)" align="center">
+        <el-table-column :label="t('bill.colType')" prop="type" :width="layoutMode === 'double' ? Math.round((isCompactLocale ? 52 : 70) * tableColScale) : Math.round((isCompactLocale ? 58 : 74) * currentFontScale)" align="center">
           <template #default="{ row }">
-            <span class="type-badge" :class="row.type === '支出' ? 'is-expense' : 'is-income'">{{ row.type || '支出' }}</span>
+            <span class="type-badge" :class="row.type === '支出' ? 'is-expense' : 'is-income'">{{ translateBillType(row.type || '支出', currentLocaleRef) }}</span>
           </template>
         </el-table-column>
 
         <!-- 核心金额排版 -->
-        <el-table-column label="金额（元）" prop="amount" :width="layoutMode === 'double' ? Math.round(94 * tableColScale) : Math.round(102 * currentFontScale)" align="right">
+        <el-table-column :label="t('bill.colAmountUnit', { currency: localePrefsRef.currency })" prop="amount" :width="layoutMode === 'double' ? Math.round(90 * tableColScale) : Math.round(112 * currentFontScale)" align="right">
           <template #default="{ row }">
             <div class="num-font amount-main" :class="row.type === '支出' ? 'amount-expense' : 'amount-income'">
-              {{ row.type === '支出' ? '-' : '+' }}¥{{ Number(row.amount || 0).toFixed(2) }}
+              {{ row.type === '支出' ? '-' : '+' }}{{ formatBillAmount(row.amount) }}
             </div>
             <div v-if="row.rawAmount" class="num-font amount-sub">{{ row.rawAmount }}</div>
           </template>
         </el-table-column>
 
         <!-- 收付款方式 -->
-        <el-table-column label="收付款方式" prop="payment" :width="layoutMode === 'double' ? Math.round(112 * tableColScale) : Math.round(132 * currentFontScale)">
+        <el-table-column :label="t('bill.colPayment')" prop="payment" :width="layoutMode === 'double' ? Math.round(102 * tableColScale) : Math.round(128 * currentFontScale)">
           <template #default="{ row }">
-            <el-tooltip :content="row.payment || '-'" placement="top" :show-after="200">
+            <el-tooltip :content="row.payment ? translatePaymentChannel(row.payment, currentLocaleRef) : '-'" placement="top" :show-after="200">
               <div class="payment-cell-badge">
                 <span class="payment-mini-icon" v-html="getPaymentMiniSvg(row.payment)"></span>
-                <span class="payment-label-text">{{ row.payment || '-' }}</span>
+                <span class="payment-label-text">{{ row.payment ? translatePaymentChannel(row.payment, currentLocaleRef) : '-' }}</span>
               </div>
             </el-tooltip>
           </template>
         </el-table-column>
 
         <!-- 交易状态（带 status-dot 呼吸小圆点动效） -->
-        <el-table-column label="交易状态" prop="status" :width="layoutMode === 'double' ? Math.round(86 * tableColScale) : Math.round(96 * currentFontScale)" align="center">
+        <el-table-column
+            :label="t('bill.colStatus')"
+            prop="status"
+            :width="layoutMode === 'double' ? Math.round((isCompactLocale ? 92 : 104) * tableColScale) : Math.round((isCompactLocale ? 108 : 118) * currentFontScale)"
+            align="center"
+            class-name="bill-status-col"
+        >
           <template #default="{ row }">
-            <el-tooltip :content="row.status || (row.type === '收入' ? '已入账' : '支付成功')" placement="top" :show-after="150">
+            <el-tooltip :content="getStatusMeta(row.status, row.type).label" placement="top" :show-after="150">
               <span class="status-pill" :class="'status-' + getStatusMeta(row.status, row.type).type">
                 <span class="status-dot"></span>
                 <span>{{ getStatusMeta(row.status, row.type).label }}</span>
@@ -431,14 +437,14 @@
           </template>
         </el-table-column>
 
-        <el-table-column v-if="isAdmin" label="用户ID" prop="userId" width="74" align="center" show-overflow-tooltip/>
-        <el-table-column v-if="isAdmin" label="归属用户" prop="userName" width="110" show-overflow-tooltip/>
+        <el-table-column v-if="isAdmin" :label="t('bill.colUserId')" prop="userId" width="76" align="center" show-overflow-tooltip/>
+        <el-table-column v-if="isAdmin" :label="t('bill.colUserName')" prop="userName" width="110" show-overflow-tooltip/>
 
         <!-- 操作链接按钮组 -->
         <el-table-column
-            label="操作"
+            :label="t('bill.colActions')"
             align="center"
-            :width="isUltraNarrow ? (isAdmin ? Math.round(44 * tableColScale) : Math.round(68 * tableColScale)) : (layoutMode === 'double' ? (isAdmin ? Math.round(72 * tableColScale) : Math.round(118 * tableColScale)) : (isAdmin ? Math.round(78 * currentFontScale) : Math.round(132 * currentFontScale)))"
+            :width="billActionColWidth"
             fixed="right"
             class-name="bill-action-col"
         >
@@ -448,22 +454,22 @@
                   v-if="!isAdmin"
                   type="button"
                   class="action-link-btn is-edit"
-                  title="编辑"
-                  aria-label="编辑"
+                  :title="t('bill.editBtn')"
+                  :aria-label="t('bill.editBtn')"
                   @click.stop="handleUpdate(scope.row)"
               >
                 <el-icon><Edit /></el-icon>
-                <span v-if="!isUltraNarrow">编辑</span>
+                <span v-if="!isUltraNarrow">{{ t('bill.editBtn') }}</span>
               </button>
               <button
                   type="button"
                   class="action-link-btn is-del"
-                  title="删除"
-                  aria-label="删除"
+                  :title="t('bill.deleteBtn')"
+                  :aria-label="t('bill.deleteBtn')"
                   @click.stop="handleDelete(scope.row.id)"
               >
                 <el-icon><Delete /></el-icon>
-                <span v-if="!isUltraNarrow">删除</span>
+                <span v-if="!isUltraNarrow">{{ t('bill.deleteBtn') }}</span>
               </button>
             </div>
           </template>
@@ -473,9 +479,11 @@
       <!-- 底部统计与分页 -->
       <div class="table-pagination-row">
         <div class="pagination-info">
-          共 <strong class="num-font">{{ data.total }}</strong> 条 · 当前显示第
-          <strong class="num-font">{{ data.total ? (data.pageNum - 1) * data.pageSize + 1 : 0 }}</strong> -
-          <strong class="num-font">{{ Math.min(data.pageNum * data.pageSize, data.total) }}</strong> 条
+          {{ t('bill.paginationInfo', {
+            total: data.total,
+            from: data.total ? (data.pageNum - 1) * data.pageSize + 1 : 0,
+            to: Math.min(data.pageNum * data.pageSize, data.total)
+          }) }}
         </div>
         <el-pagination
             @current-change="load"
@@ -503,7 +511,7 @@
     >
       <template #header>
         <div class="bill-dialog-header-title">
-          <span>账单详情</span>
+          <span>{{ t('bill.detailTitle') }}</span>
           <span v-if="isAdmin && detailRow.id" class="bill-dialog-id-badge num-font">#{{ detailRow.id }}</span>
         </div>
       </template>
@@ -514,18 +522,18 @@
               class="bill-detail-hero-amount num-font"
               :class="detailRow.type === '收入' ? 'amount-income' : 'amount-expense'"
           >
-            {{ detailRow.type === '收入' ? '+' : '-' }}¥{{ Number(detailRow.amount || 0).toFixed(2) }}
+            {{ detailRow.type === '收入' ? '+' : '-' }}{{ formatBillAmount(detailRow.amount) }}
           </div>
           <div v-if="detailRow.rawAmount" class="bill-detail-raw-amt num-font">{{ detailRow.rawAmount }}</div>
           <div class="bill-detail-hero-meta">
             <span class="cat-pill" :class="getCategoryClass(detailRow.category)">
-              {{ detailRow.category || '未分类' }}
+              {{ translateCategoryName(detailRow.category, currentLocaleRef) }}
             </span>
-            <span class="num-font">{{ detailRow.time ? formatBillDateTimeInput(detailRow.time) : '-' }}</span>
+            <span class="num-font">{{ detailRow.time ? formatLocalizedDate(detailRow.time, { ...localePrefsRef, withTime: true }) : '-' }}</span>
           </div>
         </div>
         <el-tooltip
-            :content="detailRow.status || (detailRow.type === '收入' ? '已入账' : '支付成功')"
+            :content="getStatusMeta(detailRow.status, detailRow.type).label"
             placement="top"
             :show-after="150"
         >
@@ -538,57 +546,57 @@
 
       <div class="bill-detail-kv-grid">
         <div class="bill-detail-kv-item">
-          <div class="bill-detail-kv-label">收款方 / 商户</div>
+          <div class="bill-detail-kv-label">{{ t('bill.detailPayeeLabel') }}</div>
           <div
               class="bill-detail-kv-val"
-              :class="{ 'is-empty': (!detailRow.payee || detailRow.payee === '/') && getMerchantDisplay(detailRow).title === '其他收支' }"
+              :class="{ 'is-empty': (!detailRow.payee || detailRow.payee === '/') && getMerchantDisplay(detailRow).isOtherFallback }"
           >
-            {{ (detailRow.payee && detailRow.payee !== '/') ? detailRow.payee : (getMerchantDisplay(detailRow).title !== '其他收支' ? getMerchantDisplay(detailRow).title : '-') }}
+            {{ (detailRow.payee && detailRow.payee !== '/') ? detailRow.payee : (!getMerchantDisplay(detailRow).isOtherFallback ? getMerchantTitleText(detailRow) : '-') }}
           </div>
           <div v-if="detailRow.rawPayee && detailRow.rawPayee !== detailRow.payee" class="bill-detail-raw-payee">
-            原始商户: {{ detailRow.rawPayee }}
+            {{ t('bill.rawMerchantTip', { raw: detailRow.rawPayee }) }}
           </div>
         </div>
 
         <div class="bill-detail-kv-item">
-          <div class="bill-detail-kv-label">收付款方式</div>
+          <div class="bill-detail-kv-label">{{ t('bill.detailPaymentLabel') }}</div>
           <div class="bill-detail-kv-val" :class="{ 'is-empty': !detailRow.payment || detailRow.payment === '/' }">
             <span v-if="detailRow.payment && detailRow.payment !== '/'" class="bill-detail-payment-val">
               <span class="payment-mini-icon" v-html="getPaymentMiniSvg(detailRow.payment)"></span>
-              <span>{{ detailRow.payment }}</span>
+              <span>{{ translatePaymentChannel(detailRow.payment, currentLocaleRef) }}</span>
             </span>
             <span v-else>-</span>
           </div>
         </div>
 
         <div class="bill-detail-kv-item bill-detail-span-2">
-          <div class="bill-detail-kv-label">交易说明</div>
+          <div class="bill-detail-kv-label">{{ t('bill.detailDescLabel') }}</div>
           <div class="bill-detail-kv-val" :class="{ 'is-empty': !detailRow.detail || detailRow.detail === '/' }">
-            {{ (detailRow.detail && detailRow.detail !== '/') ? detailRow.detail : '暂无商品说明' }}
+            {{ (detailRow.detail && detailRow.detail !== '/') ? detailRow.detail : t('bill.noProductDesc') }}
           </div>
         </div>
 
         <div class="bill-detail-kv-item bill-detail-span-2">
-          <div class="bill-detail-kv-label">备注</div>
+          <div class="bill-detail-kv-label">{{ t('bill.detailCommentLabel') }}</div>
           <div class="bill-detail-kv-val" :class="{ 'is-empty': !detailRow.comment }">
-            {{ detailRow.comment || '无备注' }}
+            {{ detailRow.comment || t('bill.noComment') }}
           </div>
         </div>
         <div v-if="isAdmin" class="bill-detail-kv-item bill-detail-span-2">
-          <div class="bill-detail-kv-label">归属普通用户</div>
-          <div class="bill-detail-kv-val">{{ detailRow.userName || ('用户 #' + (detailRow.userId || '-')) }}</div>
+          <div class="bill-detail-kv-label">{{ t('bill.ownerUserLabel') }}</div>
+          <div class="bill-detail-kv-val">{{ detailRow.userName || (`#${detailRow.userId || '-'}`) }}</div>
         </div>
       </div>
 
       <template #footer>
         <div class="bill-detail-footer">
           <el-button type="danger" plain @click="handleDelete(detailRow.id)">
-            <el-icon style="margin-right: 4px;"><Delete /></el-icon>删除
+            <el-icon style="margin-right: 4px;"><Delete /></el-icon>{{ t('bill.deleteBtn') }}
           </el-button>
           <div class="bill-detail-footer-right">
-            <el-button @click="detailVisible = false">关闭</el-button>
+            <el-button @click="detailVisible = false">{{ t('common.close') }}</el-button>
             <el-button v-if="!isAdmin" type="primary" @click="switchDetailToEdit">
-              <el-icon style="margin-right: 4px;"><Edit /></el-icon>编辑此账单
+              <el-icon style="margin-right: 4px;"><Edit /></el-icon>{{ t('bill.editThisBill') }}
             </el-button>
           </div>
         </div>
@@ -606,24 +614,24 @@
     >
       <template #header>
         <div class="bill-dialog-header-title">
-          <span>{{ data.form.id ? '编辑账单' : '新建账单' }}</span>
+          <span>{{ data.form.id ? t('bill.editTitle') : t('bill.createTitle') }}</span>
           <span v-if="isAdmin && data.form.id" class="bill-dialog-id-badge num-font">#{{ data.form.id }}</span>
         </div>
       </template>
 
       <el-form
           ref="formRef"
-          :rules="data.rules"
+          :rules="formRules"
           :model="data.form"
           label-position="top"
           class="bill-editor-form-grid"
       >
-        <el-form-item v-if="isAdmin && !data.form.id" label="归属普通用户" prop="userId" class="bill-form-span-2">
+        <el-form-item v-if="isAdmin && !data.form.id" :label="t('bill.ownerUserLabel')" prop="userId" class="bill-form-span-2">
           <el-select
               v-model="data.form.userId"
               style="width: 100%;"
               filterable
-              placeholder="请选择归属普通用户"
+              :placeholder="t('bill.ownerSelectPh')"
           >
             <el-option
                 v-for="u in normalUsers"
@@ -635,15 +643,15 @@
         </el-form-item>
 
         <!-- 第1排：收支类型切换 + 金额 -->
-        <el-form-item label="账单类型" prop="type">
-          <div class="bill-type-switcher" role="radiogroup" aria-label="账单类型">
+        <el-form-item :label="t('bill.billTypeLabel')" prop="type">
+          <div class="bill-type-switcher" role="radiogroup" :aria-label="t('bill.billTypeLabel')">
             <button
                 type="button"
                 class="bill-type-opt"
                 :class="{ 'is-active-expense': data.form.type === '支出' }"
                 @click="handleFormTypeChange('支出')"
             >
-              支出
+              {{ t('bill.expense') }}
             </button>
             <button
                 type="button"
@@ -651,12 +659,12 @@
                 :class="{ 'is-active-income': data.form.type === '收入' }"
                 @click="handleFormTypeChange('收入')"
             >
-              收入
+              {{ t('bill.income') }}
             </button>
           </div>
         </el-form-item>
 
-        <el-form-item label="金额（元）" prop="amount">
+        <el-form-item :label="t('bill.colAmountUnit', { currency: localePrefsRef.currency })" prop="amount">
           <el-input
               v-model="data.form.amount"
               class="bill-amount-input num-font"
@@ -665,37 +673,37 @@
               inputmode="decimal"
           >
             <template #prefix>
-              <span class="bill-amount-prefix">¥</span>
+              <span class="bill-amount-prefix">{{ currencySymbol }}</span>
             </template>
           </el-input>
         </el-form-item>
 
         <!-- 第2排：交易分类胶囊选择 + 交易时间 -->
-        <el-form-item label="交易分类" prop="category">
+        <el-form-item :label="t('bill.categoryLabel')" prop="category">
           <el-select
               v-model="data.form.category"
               style="width: 100%;"
-              :placeholder="`请选择${data.form.type === '收入' ? '收入' : '支出'}分类`"
+              :placeholder="t('bill.categorySelectPh', { type: translateBillType(data.form.type, currentLocaleRef) })"
               popper-class="bill-editor-cat-popper"
           >
             <template #label="{ value }">
               <span v-if="value" class="cat-pill editor-selected-pill" :class="getCategoryClass(value)">
-                {{ value }}
+                {{ translateCategoryName(value, currentLocaleRef) }}
               </span>
             </template>
-            <el-option v-for="item in data.categoryList" :key="item.id" :label="item.name" :value="item.name">
-              <span class="cat-pill" :class="getCategoryClass(item.name)">{{ item.name }}</span>
+            <el-option v-for="item in data.categoryList" :key="item.id" :label="translateCategoryName(item.name, currentLocaleRef)" :value="item.name">
+              <span class="cat-pill" :class="getCategoryClass(item.name)">{{ translateCategoryName(item.name, currentLocaleRef) }}</span>
             </el-option>
           </el-select>
         </el-form-item>
 
-        <el-form-item label="交易时间" prop="time">
+        <el-form-item :label="t('bill.timeLabel')" prop="time">
           <el-date-picker
               v-model="data.form.time"
               type="datetime"
               value-format="YYYY-MM-DD HH:mm:ss"
               format="YYYY-MM-DD HH:mm:ss"
-              placeholder="选择日期与时间"
+              :placeholder="t('bill.timeSelectPh')"
               :disabled-date="disabledDate"
               style="width: 100%;"
               class="num-font"
@@ -703,14 +711,14 @@
         </el-form-item>
 
         <!-- 第3排：收款方 + 收付款方式(可选可输) -->
-        <el-form-item label="收款方 / 商户" prop="payee">
-          <el-input v-model="data.form.payee" placeholder="商户或对方名称" clearable />
+        <el-form-item :label="t('bill.detailPayeeLabel')" prop="payee">
+          <el-input v-model="data.form.payee" :placeholder="t('bill.payeePh')" clearable />
           <div v-if="data.form.rawPayee && data.form.rawPayee !== data.form.payee" class="bill-form-raw-hint">
-            原始商户: {{ data.form.rawPayee }}
+            {{ t('bill.rawMerchantTip', { raw: data.form.rawPayee }) }}
           </div>
         </el-form-item>
 
-        <el-form-item label="收付款方式" prop="payment">
+        <el-form-item :label="t('bill.detailPaymentLabel')" prop="payment">
           <el-select
               v-model="data.form.payment"
               style="width: 100%;"
@@ -718,7 +726,7 @@
               allow-create
               default-first-option
               popper-class="bill-payment-select-popper"
-              placeholder="选择或输入渠道/卡号"
+              :placeholder="t('bill.paymentSelectPh')"
           >
             <template #prefix>
               <span
@@ -731,12 +739,12 @@
             <el-option-group
                 v-for="group in paymentOptionGroups"
                 :key="group.key"
-                :label="group.label"
+                :label="translatePaymentGroup(group.key, currentLocaleRef)"
             >
-              <el-option v-for="opt in group.options" :key="opt" :label="opt" :value="opt">
+              <el-option v-for="opt in group.options" :key="opt" :label="translatePaymentChannel(opt, currentLocaleRef)" :value="opt">
                 <span class="payment-opt-row">
                   <span class="payment-mini-icon" v-html="getPaymentMiniSvg(opt)"></span>
-                  <span>{{ opt }}</span>
+                  <span>{{ translatePaymentChannel(opt, currentLocaleRef) }}</span>
                 </span>
               </el-option>
             </el-option-group>
@@ -744,39 +752,39 @@
         </el-form-item>
 
         <!-- 第4排：交易说明 + 交易状态(可选可输) -->
-        <el-form-item label="交易说明" prop="detail">
-          <el-input v-model="data.form.detail" placeholder="商品明细或收支说明" clearable />
+        <el-form-item :label="t('bill.detailDescLabel')" prop="detail">
+          <el-input v-model="data.form.detail" :placeholder="t('bill.detailPh')" clearable />
         </el-form-item>
 
-        <el-form-item label="交易状态" prop="status">
+        <el-form-item :label="t('bill.statusLabel')" prop="status">
           <el-select
               v-model="data.form.status"
               style="width: 100%;"
               filterable
               allow-create
               default-first-option
-              placeholder="选择或输入状态"
+              :placeholder="t('bill.statusSelectPh')"
           >
-            <el-option v-for="opt in statusSelectOptions" :key="opt" :label="opt" :value="opt" />
+            <el-option v-for="opt in statusSelectOptions" :key="opt" :label="translateBillStatus(opt, currentLocaleRef)" :value="opt" />
           </el-select>
         </el-form-item>
 
         <!-- 第5排：通栏备注 -->
-        <el-form-item label="备注" prop="comment" class="bill-form-span-2">
+        <el-form-item :label="t('bill.detailCommentLabel')" prop="comment" class="bill-form-span-2">
           <el-input
               v-model="data.form.comment"
               type="textarea"
               :rows="2"
-              placeholder="补充说明（可选）"
+              :placeholder="t('bill.commentPh')"
           />
         </el-form-item>
       </el-form>
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button @click="data.formVisible = false">取消</el-button>
+          <el-button @click="data.formVisible = false">{{ t('common.cancel') }}</el-button>
           <el-button type="primary" :loading="savingBill" :disabled="savingBill" @click="save">
-            {{ data.form.id ? '保存修改' : '确认记账' }}
+            {{ data.form.id ? t('bill.saveChangesBtn') : t('bill.confirmCreateBtn') }}
           </el-button>
         </div>
       </template>
@@ -790,17 +798,26 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import { Delete, Edit, Search, Refresh, Plus, Download, Upload, ArrowDown, CircleClose } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { request } from "@/utils/request.js";
 import { buildApiUrl } from "@/utils/apiBase.js";
-import dayjs from "dayjs";
 import BillImportModal from "@/components/BillImportModal.vue";
 import PageSkeleton from "@/components/PageSkeleton.vue";
 import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
 import { getStoredLoginUser } from "@/utils/auth.js";
 import { getChartFontScale } from "@/utils/theme.js";
 import { promptGovernanceReason } from "@/utils/governance.js";
+import { currentLocaleRef, localePrefsRef } from "@/i18n/index.js";
+import {
+  translateCategoryName,
+  translateBillType,
+  translateBillStatus,
+  translatePaymentChannel,
+  translatePaymentGroup
+} from "@/i18n/enums.js";
+import { formatCurrencyAmount, formatLocalizedDate, getCurrencySymbol } from "@/utils/localePrefs.js";
 import {
   BILL_STATUS_PRESETS,
   buildBillQueryParams,
@@ -818,6 +835,25 @@ import {
   shouldShowCategoryTooltip,
   validateBillDateRange,
 } from "@/utils/billFilter.js";
+
+const { t } = useI18n();
+const isCompactLocale = computed(() => currentLocaleRef.value === 'zh-CN' || currentLocaleRef.value === 'ja-JP');
+const currencySymbol = computed(() => getCurrencySymbol(localePrefsRef.value.currency));
+const formatBillAmount = (val) => formatCurrencyAmount(Math.abs(Number(val || 0)), localePrefsRef.value);
+const billActionColWidth = computed(() => {
+  if (isUltraNarrow.value) {
+    return isAdmin.value ? Math.round(44 * tableColScale.value) : Math.round(68 * tableColScale.value);
+  }
+  const compact = isCompactLocale.value;
+  if (layoutMode.value === 'double') {
+    return isAdmin.value
+      ? Math.round((compact ? 72 : 90) * tableColScale.value)
+      : Math.round((compact ? 114 : 148) * tableColScale.value);
+  }
+  return isAdmin.value
+    ? Math.round((compact ? 78 : 96) * currentFontScale.value)
+    : Math.round((compact ? 132 : 168) * currentFontScale.value);
+});
 
 const detailVisible = ref(false);
 const detailRow = ref({});
@@ -856,7 +892,7 @@ const getMerchantDisplay = (row) => {
   // 1. 当收款方为空或无效符号时，智能从商品说明/交易摘要中提取商户名与业务子项
   if (isInvalidPayee) {
     if (!detail) {
-      return { title: '其他收支', sub: '', hasSub: false };
+      return { title: '其他收支', sub: '', hasSub: false, isOtherFallback: true };
     }
 
     // 匹配如 "网易BUFF出售-印花|TYLOO (全息) | 2020 RMR" -> brand: "网易BUFF", sub: "出售 印花|TYLOO..."
@@ -901,6 +937,11 @@ const getMerchantDisplay = (row) => {
   return { title: payee, sub: detail, hasSub: true };
 };
 
+const getMerchantTitleText = (row) => {
+  const disp = getMerchantDisplay(row);
+  return disp.isOtherFallback ? translateCategoryName('其他收支', currentLocaleRef.value) : disp.title;
+};
+
 const {
   showSkeleton,
   isRefreshing,
@@ -924,45 +965,46 @@ const data = reactive({
   formVisible: false,
   ids: [],
   rows: [],
-  rules: {
-    userId: [
-      {
-        validator: (_rule, val, callback) => {
-          if (isAdmin.value && !data.form.id && !val) {
-            callback(new Error('管理员代建账单必须选择归属普通用户'));
-            return;
-          }
-          callback();
-        },
-        trigger: 'change',
-      }
-    ],
-    category: [
-      { required: true, message: '请选择账单分类', trigger: 'change' },
-    ],
-    type: [
-      { required: true, message: '请选择收支类型', trigger: 'change' },
-    ],
-    payment: [
-      { required: true, message: '请选择或输入收付款方式', trigger: 'change' },
-    ],
-    amount: [
-      { required: true, message: '请输入有效的金额', trigger: 'blur' },
-      { pattern: /^(([1-9]{1}\d*)|([0]{1}))(\.(\d){1,2})?$/, message: '金额只能以数字形式输入，最多保留2位小数', trigger: 'blur' },
-      {
-        validator: (_rule, val, callback) => {
-          if (val !== undefined && val !== null && String(val).trim() !== '' && Number(val) <= 0) {
-            callback(new Error('金额需大于 0'));
-            return;
-          }
-          callback();
-        },
-        trigger: 'blur',
-      }
-    ]
-  },
   categoryList: []
 });
+
+const formRules = computed(() => ({
+  userId: [
+    {
+      validator: (_rule, val, callback) => {
+        if (isAdmin.value && !data.form.id && !val) {
+          callback(new Error(t('bill.ruleOwnerRequired')));
+          return;
+        }
+        callback();
+      },
+      trigger: 'change',
+    }
+  ],
+  category: [
+    { required: true, message: t('bill.ruleCategoryRequired'), trigger: 'change' },
+  ],
+  type: [
+    { required: true, message: t('bill.ruleTypeRequired'), trigger: 'change' },
+  ],
+  payment: [
+    { required: true, message: t('bill.rulePaymentRequired'), trigger: 'change' },
+  ],
+  amount: [
+    { required: true, message: t('bill.ruleAmountRequired'), trigger: 'blur' },
+    { pattern: /^(([1-9]{1}\d*)|([0]{1}))(\.(\d){1,2})?$/, message: t('bill.ruleAmountPattern'), trigger: 'blur' },
+    {
+      validator: (_rule, val, callback) => {
+        if (val !== undefined && val !== null && String(val).trim() !== '' && Number(val) <= 0) {
+          callback(new Error(t('bill.ruleAmountPositive')));
+          return;
+        }
+        callback();
+      },
+      trigger: 'blur',
+    }
+  ]
+}));
 
 const historyPayments = ref([]);
 const normalUsers = ref([]);
@@ -1348,7 +1390,7 @@ const handleAdd = () => {
 
 const handleUpdate = (row) => {
   if (isAdmin.value) {
-    ElMessage.warning('管理员无权编辑用户账单');
+    ElMessage.warning(t('bill.adminCannotEdit'));
     return;
   }
   const copy = JSON.parse(JSON.stringify(row));
@@ -1378,9 +1420,9 @@ const handleFormTypeChange = (nextType) => {
 const handleDelete = async (id) => {
   if (isAdmin.value) {
     const reason = await promptGovernanceReason({
-      title: '管理员删除账单确认',
-      message: '删除该账单后将通知对应用户，并保留 30 天冷静期，请填写删除理由：',
-      confirmText: '确认删除',
+      title: t('bill.adminDelTitle'),
+      message: t('bill.adminDelMsg'),
+      confirmText: t('bill.adminDelConfirm'),
     });
     if (!reason) return;
     request.delete('/bills/' + id, { params: { reason } }).then(res => {
@@ -1388,7 +1430,7 @@ const handleDelete = async (id) => {
         if (detailVisible.value && detailRow.value?.id === id) {
           detailVisible.value = false;
         }
-        ElMessage.success('操作成功');
+        ElMessage.success(t('bill.opSuccess'));
         handleBillsMutated();
       } else {
         ElMessage.error(res.msg);
@@ -1396,9 +1438,9 @@ const handleDelete = async (id) => {
     });
     return;
   }
-  ElMessageBox.confirm('确定删除该账单吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
-    confirmButtonText: '确认',
-    cancelButtonText: '取消',
+  ElMessageBox.confirm(t('bill.userDelMsg'), t('bill.delTitle'), {
+    confirmButtonText: t('common.confirm'),
+    cancelButtonText: t('common.cancel'),
     type: 'warning',
   }).then(() => {
     request.delete('/bills/' + id).then(res => {
@@ -1406,7 +1448,7 @@ const handleDelete = async (id) => {
         if (detailVisible.value && detailRow.value?.id === id) {
           detailVisible.value = false;
         }
-        ElMessage.success('操作成功');
+        ElMessage.success(t('bill.opSuccess'));
         handleBillsMutated();
       } else {
         ElMessage.error(res.msg);
@@ -1435,7 +1477,7 @@ const add = () => {
   request.post('/bills', buildBillSavePayload(data.form)).then(res => {
     if (res.code === 200) {
       data.formVisible = false;
-      ElMessage.success('操作成功');
+      ElMessage.success(t('bill.opSuccess'));
       handleBillsMutated();
     } else {
       ElMessage.error(res.msg);
@@ -1452,7 +1494,7 @@ const update = () => {
   request.put('/bills/' + payload.id, payload).then(res => {
     if (res.code === 200) {
       data.formVisible = false;
-      ElMessage.success('操作成功');
+      ElMessage.success(t('bill.opSuccess'));
       handleBillsMutated();
     } else {
       ElMessage.error(res.msg);
@@ -1464,19 +1506,19 @@ const update = () => {
 
 const delBatch = async () => {
   if (data.ids.length === 0) {
-    ElMessage.warning('请至少选择一行账单记录');
+    ElMessage.warning(t('bill.selectBatchWarn'));
     return;
   }
   if (isAdmin.value) {
     const reason = await promptGovernanceReason({
-      title: '管理员批量删除账单确认',
-      message: `确认删除选中的 ${data.ids.length} 笔账单吗？将向相关用户发送通知并填写审计理由：`,
-      confirmText: '确认删除',
+      title: t('bill.adminBatchDelTitle'),
+      message: t('bill.adminBatchDelMsg', { count: data.ids.length }),
+      confirmText: t('bill.adminDelConfirm'),
     });
     if (!reason) return;
     request.delete('/bills/batch', { data: { ids: data.ids, reason } }).then(res => {
       if (res.code === 200) {
-        ElMessage.success('操作成功');
+        ElMessage.success(t('bill.opSuccess'));
         handleBillsMutated();
       } else {
         ElMessage.error(res.msg);
@@ -1484,14 +1526,14 @@ const delBatch = async () => {
     });
     return;
   }
-  ElMessageBox.confirm('确定删除选中的账单吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
-    confirmButtonText: '确认',
-    cancelButtonText: '取消',
+  ElMessageBox.confirm(t('bill.userBatchDelMsg'), t('bill.delTitle'), {
+    confirmButtonText: t('common.confirm'),
+    cancelButtonText: t('common.cancel'),
     type: 'warning',
   }).then(() => {
     request.delete('/bills/batch', { data: data.ids }).then(res => {
       if (res.code === 200) {
-        ElMessage.success('操作成功');
+        ElMessage.success(t('bill.opSuccess'));
         handleBillsMutated();
       } else {
         ElMessage.error(res.msg);
@@ -1520,7 +1562,7 @@ const exportData = () => {
   window.open(buildApiUrl(`/bills/export?${searchParams.toString()}`));
 };
 
-const dateShortcuts = buildBillRangeShortcuts();
+const dateShortcuts = computed(() => buildBillRangeShortcuts(undefined, currentLocaleRef.value));
 
 const disabledDate = (time) => {
   return isBillDateDisabled(time);
@@ -1528,8 +1570,8 @@ const disabledDate = (time) => {
 
 const splitDateTime = (timeStr) => {
   if (!timeStr) return { date: '-', clock: '' };
-  const formatted = dayjs(timeStr).format('YYYY-MM-DD HH:mm:ss');
-  const parts = formatted.split(' ');
+  const formatted = formatLocalizedDate(timeStr, { ...localePrefsRef.value, withTime: true });
+  const parts = String(formatted).split(' ');
   return { date: parts[0] || '', clock: parts[1] || '' };
 };
 
@@ -1550,21 +1592,22 @@ const STATUS_TAXONOMY = [
 const getStatusMeta = (statusStr, billType) => {
   const isIncome = billType === '收入';
   const raw = String(statusStr || '').trim();
+  const locale = currentLocaleRef.value;
   if (!raw) {
-    return { label: isIncome ? '已入账' : '支付成功', type: 'success' };
+    return { label: translateBillStatus(isIncome ? '已入账' : '支付成功', locale), type: 'success' };
   }
   for (const item of STATUS_TAXONOMY) {
     if (item.regex.test(raw)) {
-      return { label: item.label, type: item.type };
+      return { label: translateBillStatus(item.label, locale), type: item.type };
     }
   }
   if (/对方已收钱|已转账|转账成功|转账到/.test(raw)) {
-    return { label: isIncome ? '收款成功' : '转账成功', type: 'success' };
+    return { label: translateBillStatus(isIncome ? '收款成功' : '转账成功', locale), type: 'success' };
   }
   if (/支付成功|扣款成功|消费成功|交易成功|已完成/.test(raw)) {
-    return { label: isIncome ? '已入账' : '支付成功', type: 'success' };
+    return { label: translateBillStatus(isIncome ? '已入账' : '支付成功', locale), type: 'success' };
   }
-  return { label: raw, type: 'success' };
+  return { label: translateBillStatus(raw, locale), type: 'success' };
 };
 
 const miniSvgMap = {
@@ -2337,7 +2380,8 @@ html:not(.dark) .type-badge.is-income {
   margin-top: 1px;
 }
 
-/* 操作链接按钮 */
+/* 交易状态与操作链接按钮容器：禁用省略号裁剪，避免状态胶囊右侧露出单个白点 */
+.custom-bill-table :deep(td.bill-status-col > .cell),
 .custom-bill-table :deep(td.bill-action-col > .cell) {
   display: flex;
   align-items: center;

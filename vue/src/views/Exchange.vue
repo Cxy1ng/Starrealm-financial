@@ -8,19 +8,19 @@
           <span class="panel-icon-badge">
             <el-icon><Coin /></el-icon>
           </span>
-          <span class="panel-title">实时汇率快算</span>
+          <span class="panel-title">{{ t('exchange.rateTitle') }}</span>
         </div>
         <div class="panel-actions">
           <span v-if="showRateSkeleton" class="sr-rate-badge-skeleton" aria-hidden="true"></span>
           <span v-else-if="exchangeRate" class="rate-badge num-font">
             1 {{ data.form.base }} = {{ Number(exchangeRate).toFixed(4) }} {{ data.form.target }}
           </span>
-          <el-tooltip content="刷新实时汇率" placement="top">
+          <el-tooltip :content="t('exchange.refreshRateTip')" placement="top">
             <button
                 type="button"
                 class="refresh-icon-btn"
                 :disabled="data.loading"
-                title="刷新实时汇率"
+                :title="t('exchange.refreshRateTip')"
                 @click="fetchExchangeRate"
             >
               <el-icon :class="{ 'is-loading': data.loading }"><Refresh /></el-icon>
@@ -35,12 +35,12 @@
           <el-option
               v-for="c in data.currencies"
               :key="c.code"
-              :label="`${c.name} (${c.code})`"
+              :label="`${t('exchange.currencies.' + c.code)} (${c.code})`"
               :value="c.code"
           />
         </el-select>
 
-        <el-button circle size="small" class="swap-btn" @click="swapCurrencies" title="互换币种">
+        <el-button circle size="small" class="swap-btn" @click="swapCurrencies" :title="t('exchange.swapTip')">
           <el-icon><Switch /></el-icon>
         </el-button>
 
@@ -48,7 +48,7 @@
           <el-option
               v-for="c in data.currencies"
               :key="c.code"
-              :label="`${c.name} (${c.code})`"
+              :label="`${t('exchange.currencies.' + c.code)} (${c.code})`"
               :value="c.code"
           />
         </el-select>
@@ -57,17 +57,17 @@
       <!-- 金额输入与本地实时乘算结果：修改金额不触发任何网络请求，直接在本地用 amount * exchangeRate 实时计算 -->
       <div class="amount-convert-grid">
         <div class="amount-box">
-          <span class="box-label">持有金额 ({{ data.form.base }})</span>
+          <span class="box-label">{{ t('exchange.holdAmount', { code: data.form.base }) }}</span>
           <el-input
               v-model.number="data.form.amount"
               type="number"
               min="0"
-              placeholder="请输入兑换金额"
+              :placeholder="t('exchange.amountPh')"
               class="num-font"
           />
         </div>
         <div class="amount-box result-highlight">
-          <span class="box-label">折算金额 ({{ data.form.target }})</span>
+          <span class="box-label">{{ t('exchange.convertedAmount', { code: data.form.target }) }}</span>
           <div v-if="showRateSkeleton" class="sr-converted-skeleton" aria-hidden="true"></div>
           <div v-else class="converted-val num-font">
             {{ convertedResult }}
@@ -77,7 +77,7 @@
 
       <div class="exchange-foot">
         <span>{{ rateStatusText }}</span>
-        <el-button link size="small" type="primary" @click="askRateAdvice">询问 AI 换汇建议 →</el-button>
+        <el-button link size="small" type="primary" @click="askRateAdvice">{{ t('exchange.askRateAdviceBtn') }}</el-button>
       </div>
     </div>
 
@@ -94,22 +94,22 @@
               <span class="model-main-name">{{ activeModelDisplay.displayName }}</span>
               <span v-if="activeModelDisplay.badge" class="model-sub-ver num-font">{{ activeModelDisplay.badge }}</span>
             </div>
-            <div class="model-status-row" @click="checkConnectivity" title="点击刷新服务状态">
+            <div class="model-status-row" @click="checkConnectivity" :title="t('exchange.statusTitleClick')">
               <span class="status-dot" :class="connStatus.state"></span>
               <span class="status-text">
-                {{ isTyping ? '对方正在输入...' : connStatus.message }}
+                {{ isTyping ? t('exchange.typingLabel') : connStatusText }}
               </span>
             </div>
           </div>
         </div>
 
         <div class="chat-header-tools">
-          <el-tooltip content="检查服务状态" placement="top">
+          <el-tooltip :content="t('exchange.checkStatusTip')" placement="top">
             <el-button circle size="small" text @click="checkConnectivity" :loading="connStatus.checking">
               <el-icon><Refresh /></el-icon>
             </el-button>
           </el-tooltip>
-          <el-tooltip content="清空对话记录" placement="top">
+          <el-tooltip :content="t('exchange.clearChatTip')" placement="top">
             <el-button circle size="small" text @click="clearChat">
               <el-icon><Delete /></el-icon>
             </el-button>
@@ -137,7 +137,7 @@
                 <span></span>
                 <span></span>
               </div>
-              <span class="tg-typing-label">{{ activeModelDisplay.brandName }} 正在输入</span>
+              <span class="tg-typing-label">{{ t('exchange.brandTyping', { brand: activeModelDisplay.brandName }) }}</span>
             </div>
 
             <!-- 正常/流式输出中的气泡 -->
@@ -159,11 +159,11 @@
                 <div class="sidebar-footer-left">
                   <button type="button" class="sidebar-copy-btn" @click="copyMessageText(msg.content)">
                     <el-icon><CopyDocument /></el-icon>
-                    <span>复制</span>
+                    <span>{{ t('exchange.copyBtn') }}</span>
                   </button>
                   <span class="sidebar-footer-time num-font">{{ msg.time }}</span>
                 </div>
-                <span class="sidebar-footer-disclaimer">AI可能会犯错，仅供参考</span>
+                <span class="sidebar-footer-disclaimer">{{ t('exchange.aiDisclaimer') }}</span>
               </div>
             </div>
             <div v-if="msg.role === 'user'" class="msg-time num-font">{{ msg.time }}</div>
@@ -173,25 +173,25 @@
 
       <!-- 快捷提问胶囊 -->
       <div class="quick-prompts">
-        <span class="prompt-chip" @click="sendQuickPrompt('现在美元兑人民币适合换汇吗？')">
-          <el-icon><TrendCharts /></el-icon> 换汇时机分析
+        <span class="prompt-chip" @click="sendQuickPrompt(t('exchange.quickPrompt1Text'))">
+          <el-icon><TrendCharts /></el-icon> {{ t('exchange.quickPrompt1Chip') }}
         </span>
-        <span class="prompt-chip" @click="sendQuickPrompt('如何用 50/30/20 法则规划月薪？')">
-          <el-icon><PieChart /></el-icon> 50/30/20 存钱法
+        <span class="prompt-chip" @click="sendQuickPrompt(t('exchange.quickPrompt2Text'))">
+          <el-icon><PieChart /></el-icon> {{ t('exchange.quickPrompt2Chip') }}
         </span>
-        <span class="prompt-chip" @click="sendQuickPrompt('帮我制定一份低风险稳健理财方案')">
-          <el-icon><Aim /></el-icon> 稳健配置建议
+        <span class="prompt-chip" @click="sendQuickPrompt(t('exchange.quickPrompt3Text'))">
+          <el-icon><Aim /></el-icon> {{ t('exchange.quickPrompt3Chip') }}
         </span>
       </div>
 
-      <!-- 底部客服消息发送栏：嵌入式自适应高度输入框（最高 2 行并支持滚动，无内容时隐藏发送按钮以释放全部空间展示占位文案） -->
+      <!-- 底部客服消息发送栏 -->
       <div class="chat-input-bar">
         <div class="chat-composer-box" :class="{ 'has-content': chatInput.trim().length > 0, 'is-banned': aiBanned }">
           <el-input
               v-model="chatInput"
               type="textarea"
               :autosize="{ minRows: 2, maxRows: 3 }"
-              :placeholder="aiBanned ? '您的 AI 对话功能已被限制' : '输入理财或汇率问题，Enter 发送...'"
+              :placeholder="aiBanned ? t('exchange.inputBannedPh') : t('exchange.inputPh')"
               :disabled="isTyping || aiBanned"
               resize="none"
               class="chat-inline-textarea"
@@ -208,9 +208,9 @@
                   type="button"
                   class="exchange-effort-pill"
                   :disabled="isTyping || aiBanned"
-                  :title="`思考强度：${activeReasoningOption.label}（${activeReasoningOption.desc}）`"
+                  :title="t('exchange.effortTooltip', { label: t(`personal.effortOptions.${activeReasoningOption.value}.label`), desc: t(`personal.effortOptions.${activeReasoningOption.value}.desc`) })"
               >
-                <span>思考:{{ activeReasoningOption.shortLabel }}</span>
+                <span>{{ t('exchange.effortShortPrefix', { short: t(`personal.effortOptions.${activeReasoningOption.value}.label`) }) }}</span>
                 <el-icon :size="11"><AiArrowDownIcon /></el-icon>
               </button>
               <template #dropdown>
@@ -222,8 +222,8 @@
                   >
                     <div class="exchange-effort-row" :class="{ 'is-selected': activeModelState.reasoningEffort === opt.value }">
                       <div class="exchange-effort-text">
-                        <span class="exchange-effort-title">{{ opt.label }}</span>
-                        <span class="exchange-effort-desc">{{ opt.desc }}</span>
+                        <span class="exchange-effort-title">{{ t(`personal.effortOptions.${opt.value}.label`) }}</span>
+                        <span class="exchange-effort-desc">{{ t(`personal.effortOptions.${opt.value}.desc`) }}</span>
                       </div>
                       <el-icon v-if="activeModelState.reasoningEffort === opt.value" :size="13"><AiCheckIcon /></el-icon>
                     </div>
@@ -237,8 +237,8 @@
                   v-if="isTyping"
                   type="button"
                   class="embedded-send-circle-btn is-stop"
-                  title="停止生成"
-                  aria-label="停止生成"
+                  :title="t('exchange.stopBtnTip')"
+                  :aria-label="t('exchange.stopBtnTip')"
                   @click="stopExchangeStream"
               >
                 <span class="stop-stream-square"></span>
@@ -248,8 +248,8 @@
                   type="button"
                   class="embedded-send-circle-btn"
                   :disabled="!chatInput.trim() || aiBanned"
-                  :title="aiBanned ? '已封禁' : '发送消息 (Enter)'"
-                  aria-label="发送消息"
+                  :title="aiBanned ? t('exchange.sendDisabledTip') : t('exchange.sendBtnTip')"
+                  :aria-label="t('exchange.sendAria')"
                   @click="sendMessage"
               >
                 <el-icon><Promotion /></el-icon>
@@ -259,7 +259,7 @@
         </div>
       </div>
       <div class="sidebar-ephemeral-notice">
-        临时会话不作云端保存
+        {{ t('exchange.ephemeralNotice') }}
       </div>
     </div>
 
@@ -272,7 +272,8 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { reactive, ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import {
   Refresh,
@@ -295,6 +296,7 @@ import AiModelLogo from '@/components/AiModelLogo.vue'
 import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import { inspectUserPromptLocally } from '@/utils/aiGuardrail.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
+import { currentLocaleRef } from '@/i18n/index.js'
 import {
   DEFAULT_AI_MODEL_ID,
   DEFAULT_REASONING_EFFORT,
@@ -307,6 +309,7 @@ import {
   setSiteModelMappings
 } from '@/utils/aiModel.js'
 
+const { t } = useI18n()
 const legalDialogVisible = ref(false)
 const legalActiveTab = ref('agreement')
 
@@ -320,7 +323,7 @@ const handleSidebarMarkdownClick = (event) => {
     legalDialogVisible.value = true
   } else if (href === '#xingjie-feedback') {
     event.preventDefault()
-    ElMessage.info('申诉与反馈请联系官方邮箱：starrealm@contact-us.com（工作时间 09:00-12:00, 14:00-18:00）')
+    ElMessage.info(t('exchange.appealInfo'))
   }
 }
 
@@ -367,8 +370,8 @@ const convertedResult = computed(() => {
 
 const rateStatusText = computed(() => {
   if (rateErrorMsg.value) return rateErrorMsg.value
-  if (updateTime.value) return `数据时间：${updateTime.value}`
-  return '切换币种或点击刷新获取汇率数据'
+  if (updateTime.value) return t('exchange.rateUpdated', { time: updateTime.value })
+  return t('exchange.rateIdle')
 })
 
 const {
@@ -400,10 +403,10 @@ const fetchExchangeRate = async () => {
       updateTime.value = formatRateSyncTime(res.data.updateTime)
     } else {
       exchangeRate.value = 0
-      rateErrorMsg.value = res.msg || '汇率服务暂未配置，请联系管理员'
+      rateErrorMsg.value = res.msg || t('exchange.rateServiceMissing')
     }
   } catch (err) {
-    rateErrorMsg.value = '汇率服务暂不可用'
+    rateErrorMsg.value = t('exchange.rateServiceUnavailable')
   } finally {
     data.loading = false
     endRateLoad(loadSeq)
@@ -423,7 +426,17 @@ const connStatus = reactive({
   checking: false,
   connected: false,
   state: 'checking',
-  message: '正在检测模型连通性...'
+  messageKey: 'exchange.statusChecking',
+  rawMessage: '',
+  latencySuffix: ''
+})
+
+const connStatusText = computed(() => {
+  if (connStatus.messageKey) {
+    const base = t(connStatus.messageKey)
+    return connStatus.latencySuffix ? `${base} · ${connStatus.latencySuffix}` : base
+  }
+  return connStatus.rawMessage || t('exchange.statusDefaultOnline')
 })
 
 const defaultModelMeta = resolveModelDisplayFromPayload({ modelId: DEFAULT_AI_MODEL_ID })
@@ -453,7 +466,7 @@ const activeReasoningOption = computed(() =>
 )
 
 const buildGreetingContent = (brandName) =>
-  `您好！我是您的智能外汇与私人理财客服助手 **${brandName}**。有任何换汇或理财问题都可以问我。`
+  t('exchange.greeting', { brand: brandName })
 
 const applyAiRuntimeMeta = (payload = {}, { forceEffort = false } = {}) => {
   const resolved = resolveModelDisplayFromPayload(payload)
@@ -502,7 +515,9 @@ const handleAiConfigChange = async (event) => {
 const checkConnectivity = async () => {
   connStatus.checking = true
   connStatus.state = 'checking'
-  connStatus.message = '正在检测连通性...'
+  connStatus.messageKey = 'exchange.statusChecking'
+  connStatus.rawMessage = ''
+  connStatus.latencySuffix = ''
   try {
     const res = await request.get('/deepseek/status')
     if (res.code === 200 && res.data) {
@@ -510,16 +525,35 @@ const checkConnectivity = async () => {
       aiBanned.value = !!res.data.aiBanned
       connStatus.connected = !!res.data.connected
       connStatus.state = res.data.state || (res.data.connected ? 'online' : 'error')
-      connStatus.message = res.data.message || (res.data.connected ? '在线' : '未连接')
+      const serverMsg = String(res.data.message || '').trim()
+      const onlineMatch = serverMsg.match(/^(?:已连接|在线)(?:\s*[·•|]\s*(.+))?$/)
+      const offlineMatch = serverMsg.match(/^(?:未连接|未配置\s*API\s*Key)(?:\s*[·•|]\s*(.+))?$/i)
+      if (!serverMsg || onlineMatch) {
+        connStatus.messageKey = res.data.connected ? 'exchange.statusDefaultOnline' : 'exchange.statusOffline'
+        connStatus.latencySuffix = onlineMatch?.[1] ? onlineMatch[1].trim() : ''
+        connStatus.rawMessage = ''
+      } else if (offlineMatch) {
+        connStatus.messageKey = 'exchange.statusOffline'
+        connStatus.latencySuffix = offlineMatch?.[1] ? offlineMatch[1].trim() : ''
+        connStatus.rawMessage = ''
+      } else {
+        connStatus.messageKey = ''
+        connStatus.latencySuffix = ''
+        connStatus.rawMessage = serverMsg
+      }
     } else {
       connStatus.connected = false
       connStatus.state = 'error'
-      connStatus.message = '状态检测失败'
+      connStatus.messageKey = 'exchange.statusFailed'
+      connStatus.rawMessage = ''
+      connStatus.latencySuffix = ''
     }
   } catch (e) {
     connStatus.connected = false
     connStatus.state = 'error'
-    connStatus.message = '服务不可达'
+    connStatus.messageKey = 'exchange.statusUnreachable'
+    connStatus.rawMessage = ''
+    connStatus.latencySuffix = ''
   } finally {
     connStatus.checking = false
   }
@@ -564,7 +598,8 @@ const clearChat = () => {
   messages.value = [
     {
       role: 'assistant',
-      content: '对话已重置。请问有什么理财或外汇问题可以帮您？',
+      isGreeting: true,
+      content: t('exchange.chatReset'),
       time: nowTimeStr(),
       waitingFirstToken: false,
       streaming: false
@@ -572,21 +607,27 @@ const clearChat = () => {
   ]
 }
 
+watch(currentLocaleRef, () => {
+  if (messages.value.length === 1 && messages.value[0].isGreeting) {
+    messages.value[0].content = buildGreetingContent(activeModelState.brandName)
+  }
+})
+
 const copyMessageText = async (text) => {
   try {
     await navigator.clipboard.writeText(text || '')
-    ElMessage.success('回复内容已复制到剪贴板')
+    ElMessage.success(t('exchange.copied'))
   } catch {
-    ElMessage.warning('复制失败')
+    ElMessage.warning(t('exchange.copyFailed'))
   }
 }
 
 const askRateAdvice = () => {
   const { base, target, amount } = data.form
   const rateInfo = exchangeRate.value
-    ? `当前 Finexly 实时汇率约为 1 ${base} = ${Number(exchangeRate.value).toFixed(4)} ${target}，本地折算结果为 ${convertedResult.value} ${target}`
-    : '当前尚未获取实时汇率'
-  sendQuickPrompt(`我准备将 ${amount} ${base} 兑换为 ${target}（${rateInfo}），请帮我分析一下近期汇率走势与换汇建议。`)
+    ? t('exchange.adviceWithRate', { base, rate: Number(exchangeRate.value).toFixed(4), target, result: convertedResult.value })
+    : t('exchange.adviceNoRate')
+  sendQuickPrompt(t('exchange.askAdvicePrompt', { amount, base, target, rateInfo }))
 }
 
 const sendQuickPrompt = (text) => {
@@ -597,7 +638,7 @@ const sendQuickPrompt = (text) => {
 
 const sendMessage = async () => {
   if (aiBanned.value) {
-    ElMessage.error('您的 AI 对话功能处于封禁期，无法发送消息')
+    ElMessage.error(t('exchange.aiBannedSendError'))
     return
   }
   const text = chatInput.value.trim()
@@ -616,7 +657,7 @@ const sendMessage = async () => {
   if (!currentUser.hasApiKey) {
     const noKeyReply = reactive({
       role: 'assistant',
-      content: '当前账户尚未配置个人 DeepSeek API Key。请前往【个人中心 & 安全设置】填入并保存您的专属密钥后再进行咨询。',
+      content: t('exchange.noApiKeyReply'),
       time: nowTimeStr(),
       waitingFirstToken: false,
       streaming: false
@@ -642,14 +683,14 @@ const sendMessage = async () => {
       const vioRes = await request.post('/deepseek/violations', {
         category: localGuard.category,
         snippet: localGuard.snippet,
-        source: '侧边栏拦截'
+        source: t('exchange.violationSource')
       })
       if (vioRes.code === 200 && vioRes.data) {
         if (vioRes.data.aiBanned === 1 || vioRes.data.aiBanned === true) {
           aiBanned.value = true
           connStatus.connected = false
           connStatus.state = 'error'
-          connStatus.message = `AI 对话已封禁 (${vioRes.data.aiBanDuration || '受限'})`
+          connStatus.message = t('exchange.aiBannedStatus', { duration: vioRes.data.aiBanDuration || t('exchange.restrictedFallback') })
         }
       }
     } catch {
@@ -674,7 +715,7 @@ const sendMessage = async () => {
   const historyPayload = [
     {
       role: 'system',
-      content: `你是星界 (Star Realm) 内置的智能外汇与理财客服助手（模型标识：${activeModelDisplay.value.fullLabel}）。当前用户上方汇率计算器状态为：${data.form.amount} ${data.form.base} -> ${data.form.target}（Finexly 单价汇率：${exchangeRate.value || '未查询'}，本地折算：${convertedResult.value}）。请用简洁、友好、条理清晰的中文回答。`
+      content: `You are Star Realm built-in FX & personal finance assistant (${activeModelDisplay.value.fullLabel}). Current converter: ${data.form.amount} ${data.form.base} -> ${data.form.target} (rate: ${exchangeRate.value || 'unfetched'}, converted: ${convertedResult.value}). ${t('exchange.systemLangRule')}`
     },
     ...messages.value
       .slice(0, -1)
@@ -687,7 +728,8 @@ const sendMessage = async () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'token': userToken || ''
+        'token': userToken || '',
+        'Accept-Language': currentLocaleRef.value || 'zh-CN'
       },
       signal: activeStreamController.signal,
       body: JSON.stringify({
@@ -700,7 +742,7 @@ const sendMessage = async () => {
     const contentType = response.headers.get('content-type') || ''
     if (!response.ok || contentType.includes('application/json')) {
       const errJson = await response.json().catch(() => null)
-      throw new Error(errJson?.msg || `请求异常 (${response.status})，请检查 API Key 配置`)
+      throw new Error(errJson?.msg || t('exchange.reqErrorFallback', { status: response.status }))
     }
 
     const reader = response.body.getReader()
@@ -741,25 +783,25 @@ const sendMessage = async () => {
     if (aiMsg.waitingFirstToken) {
       aiMsg.waitingFirstToken = false
       if (!aiMsg.content) {
-        aiMsg.content = '暂未获取到有效回复，请检查您的 API 密钥额度或网络连接。'
+        aiMsg.content = t('exchange.emptyReplyFallback')
       }
     }
     aiMsg.streaming = false
     aiMsg.time = nowTimeStr()
     connStatus.connected = true
     connStatus.state = 'online'
-    connStatus.message = '在线 · 流式响应正常'
+    connStatus.message = t('exchange.statusOnline')
   } catch (err) {
     aiMsg.waitingFirstToken = false
     aiMsg.streaming = false
     aiMsg.time = nowTimeStr()
     if (err?.name === 'AbortError') {
-      aiMsg.content = aiMsg.content ? `${aiMsg.content}\n\n*（已停止生成）*` : '*（已停止生成）*'
+      aiMsg.content = aiMsg.content ? `${aiMsg.content}\n\n${t('exchange.stoppedTag')}` : t('exchange.stoppedTag')
     } else {
-      aiMsg.content = `**连接提示**：${err.message || '请前往【个人中心】配置有效的 AI API 密钥，或联系管理员配置。'}`
+      aiMsg.content = t('exchange.connErrorPrefix', { msg: err.message || t('exchange.connErrorFallback') })
       connStatus.connected = false
       connStatus.state = 'error'
-      connStatus.message = '未就绪 · 请检查密钥'
+      connStatus.message = t('exchange.statusCheckKey')
     }
   } finally {
     activeStreamController = null

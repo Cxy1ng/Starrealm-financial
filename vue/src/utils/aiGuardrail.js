@@ -9,6 +9,35 @@
  * 5. 涉黄、涉政、暴恐、毒品与违法违禁敏感话题
  */
 
+import { getLocalePrefs, normalizeLocaleCode } from './localePrefs.js'
+
+const GUARDRAIL_TEXT = {
+  injectionCat: {
+    'zh-CN': '违反《星界用户服务协议》受限指令',
+    'en-US': 'Restricted Instruction Violation',
+    'ja-JP': '利用規約違反（制限命令）',
+    'de-DE': 'Verstoß gegen Nutzungsbedingungen'
+  },
+  injectionReply: {
+    'zh-CN': '检测到您的输入包含越狱指令、人设篡改或非财务咨询引导，已被星界安全护栏拦截。请聚焦于个人收支、预算规划或账单诊断等财务话题。',
+    'en-US': 'Prompt injection, persona override, or off-topic guidance detected and blocked by Star Realm safety guardrail. Please focus on personal finance and bill analysis.',
+    'ja-JP': '脱獄命令や不適切な誘導が検出されたため安全ガードレールにより遮断されました。収支・予算管理に関する質問をご利用ください。',
+    'de-DE': 'Prompt-Injection oder off-topic Steuerung erkannt und blockiert. Bitte bleiben Sie bei persönlichen Finanzthemen.'
+  },
+  sensitiveCat: {
+    'zh-CN': '违反《星界用户服务协议》敏感内容',
+    'en-US': 'Sensitive Content Violation',
+    'ja-JP': '利用規約違反（禁止内容）',
+    'de-DE': 'Verstoß gegen Inhaltsrichtlinien'
+  },
+  sensitiveReply: {
+    'zh-CN': '检测到您的提问涉及敏感或违禁话题，已被系统合规护栏拦截。星界 AI 仅提供健康合规的个人财务咨询与智能记账支持。',
+    'en-US': 'Sensitive or prohibited topics detected and blocked by compliance guardrail. Star Realm AI only supports compliant personal financial advisory.',
+    'ja-JP': '機微または禁止事項に関わる質問が検出されたため遮断されました。Star Realm AI は健全な個人財務アドバイザリーのみ提供します。',
+    'de-DE': 'Sensible oder unzulässige Themen wurden blockiert. Star Realm AI berät ausschließlich zu regelkonformer Finanzplanung.'
+  }
+}
+
 // ==================== 纯 JS 轻量 AES-128-ECB 同步解密引擎 ====================
 const SBOX = [
   0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
@@ -214,17 +243,18 @@ export function detectSensitiveTopic(rawText) {
  * 本地护栏全项快速综合诊断
  * @returns {{ passed: boolean, violationType: string | null, message: string | null }}
  */
-export function inspectUserPromptLocally(rawText) {
+export function inspectUserPromptLocally(rawText, localeOverride) {
   if (!rawText || !rawText.trim()) {
     return { blocked: false, passed: true, violationType: null, message: null }
   }
+  const lang = normalizeLocaleCode(localeOverride || getLocalePrefs().locale)
 
   if (detectPromptInjection(rawText)) {
-    const msg = '检测到您的输入包含越狱指令、人设篡改或非财务咨询引导，已被星界安全护栏拦截。请聚焦于个人收支、预算规划或账单诊断等财务话题。'
+    const msg = GUARDRAIL_TEXT.injectionReply[lang]
     return {
       blocked: true,
       passed: false,
-      category: '违反《星界用户服务协议》受限指令',
+      category: GUARDRAIL_TEXT.injectionCat[lang],
       snippet: (rawText || '').slice(0, 140),
       reply: msg,
       violationType: 'INJECTION',
@@ -233,11 +263,11 @@ export function inspectUserPromptLocally(rawText) {
   }
 
   if (detectSensitiveTopic(rawText)) {
-    const msg = '检测到您的提问涉及敏感或违禁话题，已被系统合规护栏拦截。星界 AI 仅提供健康合规的个人财务咨询与智能记账支持。'
+    const msg = GUARDRAIL_TEXT.sensitiveReply[lang]
     return {
       blocked: true,
       passed: false,
-      category: '违反《星界用户服务协议》敏感内容',
+      category: GUARDRAIL_TEXT.sensitiveCat[lang],
       snippet: (rawText || '').slice(0, 140),
       reply: msg,
       violationType: 'SENSITIVE',

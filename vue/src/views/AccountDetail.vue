@@ -5,14 +5,14 @@
         <el-input
             v-model="data.userName"
             class="search-input"
-            placeholder="输入用户名以查询"
+            :placeholder="t('accountDetail.searchPh')"
             clearable
             :prefix-icon="Search"
             @keydown.enter.prevent="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
-        <el-button type="danger" :icon="Delete" :disabled="!data.ids.length" @click="delBatch">批量删除</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">{{ t('common.query') }}</el-button>
+        <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">{{ t('common.reset') }}</el-button>
+        <el-button type="danger" :icon="Delete" :disabled="!data.ids.length" @click="delBatch">{{ t('common.batchDelete') }}</el-button>
       </div>
     </el-card>
     <el-card style="margin-top: 10px">
@@ -26,28 +26,28 @@
                 @selection-change="handleSelectionChange"
                 >
         <template #empty>
-          <el-empty description="暂无账户汇总数据" :image-size="68" />
+          <el-empty :description="t('accountDetail.emptyText')" :image-size="68" />
         </template>
         <el-table-column type="selection" width="55" align="center"/>
         <el-table-column label="ID" prop="id" sortable width="80" align="center" />
-        <el-table-column label="用户 ID" prop="userId" width="95" align="center" />
-        <el-table-column label="用户名" prop="userName" min-width="120" show-overflow-tooltip/>
-        <el-table-column label="账户总收支差" prop="balance" min-width="135" align="right">
+        <el-table-column :label="t('accountDetail.colUserId')" prop="userId" width="95" align="center" />
+        <el-table-column :label="t('accountDetail.colUserName')" prop="userName" min-width="120" show-overflow-tooltip/>
+        <el-table-column :label="t('accountDetail.colBalance')" prop="balance" min-width="135" align="right">
           <template #default="scope">
-            <span class="num-font">¥ {{ formatAmount(scope.row.balance) }}</span>
+            <span class="num-font">{{ formatAccountMoney(scope.row.balance) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="账户总收入" prop="income" min-width="130" align="right">
+        <el-table-column :label="t('accountDetail.colIncome')" prop="income" min-width="130" align="right">
           <template #default="scope">
-            <span class="num-font" style="color: #10b981;">¥ {{ formatAmount(scope.row.income) }}</span>
+            <span class="num-font" style="color: #10b981;">{{ formatAccountMoney(scope.row.income) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="账户总支出" prop="pay" min-width="130" align="right">
+        <el-table-column :label="t('accountDetail.colPay')" prop="pay" min-width="130" align="right">
           <template #default="scope">
-            <span class="num-font" style="color: #ef4444;">¥ {{ formatAmount(scope.row.pay) }}</span>
+            <span class="num-font" style="color: #ef4444;">{{ formatAccountMoney(scope.row.pay) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="120" fixed="right">
+        <el-table-column :label="t('common.actions')" align="center" width="120" fixed="right">
           <template #default="scope">
             <div class="table-action-group">
               <el-button
@@ -56,7 +56,7 @@
                   @click="handleDelete(scope.row.id)"
                   :icon="Delete"
               >
-                删除
+                {{ t('common.delete') }}
               </el-button>
             </div>
           </template>
@@ -80,13 +80,18 @@
 </template>
 
 <script setup>
-import {reactive} from "vue";
-import {Delete, Search, Refresh} from "@element-plus/icons-vue";
-import {ElMessage, ElMessageBox} from "element-plus";
+import { reactive } from "vue";
+import { useI18n } from "vue-i18n";
+import { Delete, Search, Refresh } from "@element-plus/icons-vue";
+import { ElMessage, ElMessageBox } from "element-plus";
 import PageSkeleton from "@/components/PageSkeleton.vue";
-import {useSkeletonBuffer} from "@/composables/useSkeletonBuffer.js";
-import {request} from "@/utils/request.js";
-import {getStoredLoginUser} from "@/utils/auth.js";
+import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
+import { request } from "@/utils/request.js";
+import { getStoredLoginUser } from "@/utils/auth.js";
+import { localePrefsRef } from "@/i18n/index.js";
+import { formatCurrencyAmount } from "@/utils/localePrefs.js";
+
+const { t } = useI18n();
 
 const data = reactive({
   user: getStoredLoginUser(),
@@ -96,86 +101,83 @@ const data = reactive({
   pageSize: 10,
   total: 0,
   formVisible: false,
-  ids:[],
+  ids: [],
   rules: {}
-})
+});
 
-const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer()
+const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer();
 
 const load = () => {
-  const loadSeq = beginLoad()
-  request.get('/acfun', {
+  const loadSeq = beginLoad();
+  request.get("/acfun", {
     params: {
       pageNum: data.pageNum,
       pageSize: data.pageSize,
-      userName: data.userName,
+      userName: data.userName
     }
   }).then(res => {
-    data.tableData = res.data.list
-    data.total = res.data.total
+    data.tableData = res.data.list;
+    data.total = res.data.total;
   }).finally(() => {
-    endLoad(loadSeq)
-  })
-}
-load()
+    endLoad(loadSeq);
+  });
+};
+load();
 
-const formatAmount = (val) => {
-  const num = Number(val)
-  return Number.isFinite(num) ? num.toFixed(2) : (val ?? '0.00')
-}
+const formatAccountMoney = (val) => formatCurrencyAmount(val ?? 0, localePrefsRef.value);
 
 const handleSearch = () => {
-  data.pageNum = 1
-  load()
-}
+  data.pageNum = 1;
+  load();
+};
 
 const reset = () => {
-  data.userName = null
-  data.pageNum = 1
-  load()
-}
+  data.userName = null;
+  data.pageNum = 1;
+  load();
+};
 
 const handleDelete = (id) => {
-  ElMessageBox.confirm('删除数据是永久且不可逆的。您确定要删除吗？','删除确认',{
-    confirmButtonText: '确认',
-    cancelButtonText: '取消',
-    type: 'warning',
+  ElMessageBox.confirm(t("accountDetail.delConfirm"), t("accountDetail.delTitle"), {
+    confirmButtonText: t("common.confirm"),
+    cancelButtonText: t("common.cancel"),
+    type: "warning"
   }).then(() => {
-    request.delete('/acfun/' + id).then(res=>{
+    request.delete("/acfun/" + id).then(res => {
       if (res.code === 200) {
-        ElMessage.success('操作成功')
-        load()
+        ElMessage.success(t("accountDetail.opSuccess"));
+        load();
       } else {
-        ElMessage.error(res.msg)
+        ElMessage.error(res.msg);
       }
-    })
-  }).catch()
-}
+    });
+  }).catch(() => {});
+};
 
 const handleSelectionChange = (rows) => {
-  data.ids = rows.map(row => row.id)
-}
+  data.ids = rows.map(row => row.id);
+};
 
 const delBatch = () => {
   if (data.ids.length === 0) {
-    ElMessage.warning('请选择数据')
+    ElMessage.warning(t("accountDetail.selectFirst"));
   } else {
-    ElMessageBox.confirm('删除数据是永久且不可逆的。您确定要删除吗？','删除确认',{
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
-      type: 'warning',
+    ElMessageBox.confirm(t("accountDetail.delConfirm"), t("accountDetail.delTitle"), {
+      confirmButtonText: t("common.confirm"),
+      cancelButtonText: t("common.cancel"),
+      type: "warning"
     }).then(() => {
-      request.delete('/acfun/batch', {data: data.ids}).then(res => {
+      request.delete("/acfun/batch", { data: data.ids }).then(res => {
         if (res.code === 200) {
-          ElMessage.success('操作成功')
-          load()
+          ElMessage.success(t("accountDetail.opSuccess"));
+          load();
         } else {
-          ElMessage.error(res.msg)
+          ElMessage.error(res.msg);
         }
-      })
-    }).catch()
+      });
+    }).catch(() => {});
   }
-}
+};
 </script>
 
 <style scoped>

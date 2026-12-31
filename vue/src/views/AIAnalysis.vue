@@ -16,22 +16,22 @@
               <span class="model-name">{{ activeModelDisplay.displayName }}</span>
               <span v-if="activeModelDisplay.badge" class="model-build num-font">{{ activeModelDisplay.badge }}</span>
             </div>
-            <div class="conn-status-pill" @click="checkConnectivity" title="点击刷新服务状态">
+            <div class="conn-status-pill" @click="checkConnectivity" :title="t('ai.statusClickTitle')">
               <span class="status-dot" :class="connStatus.state"></span>
               <span class="status-label">
-                {{ isStreaming ? '正在生成财务诊断分析...' : connStatus.message }}
+                {{ statusPillText }}
               </span>
             </div>
           </div>
         </div>
 
         <div class="header-actions">
-          <el-tooltip content="检查服务状态" placement="bottom">
+          <el-tooltip :content="t('ai.checkStatusTip')" placement="bottom">
             <el-button circle class="header-icon-btn" @click="checkConnectivity" :loading="connStatus.checking">
               <el-icon v-if="!connStatus.checking"><Refresh /></el-icon>
             </el-button>
           </el-tooltip>
-          <el-tooltip v-if="hasStartedChat" content="开启新对话" placement="bottom">
+          <el-tooltip v-if="hasStartedChat" :content="t('ai.newChatTip')" placement="bottom">
             <el-button
                 circle
                 type="primary"
@@ -41,7 +41,7 @@
               <el-icon><Plus /></el-icon>
             </el-button>
           </el-tooltip>
-          <el-tooltip :content="`历史对话存档 (${chatHistoryList.length})`" placement="bottom">
+          <el-tooltip :content="t('ai.historyTip', { count: chatHistoryList.length })" placement="bottom">
             <el-button
                 circle
                 type="success"
@@ -55,7 +55,7 @@
               </span>
             </el-button>
           </el-tooltip>
-          <el-tooltip content="API 密钥与模型设置" placement="bottom">
+          <el-tooltip :content="t('ai.apiSettingsTip')" placement="bottom">
             <el-button
                 circle
                 type="primary"
@@ -74,10 +74,10 @@
         <div v-show="!hasStartedChat" class="initial-hero-stage stagger-2">
           <div class="hero-intro">
             <h3 class="hero-heading">
-              <span>智能财务诊断顾问</span>
+              <span>{{ t('ai.heroTitle') }}</span>
             </h3>
             <p class="hero-sub">
-              AI 顾问将结合您的当期收支与资产结构，为您提供定制化财务诊断与预算建议。
+              {{ t('ai.heroSub') }}
             </p>
           </div>
 
@@ -127,10 +127,10 @@
                       <span v-if="msg.waitingFirstToken || msg.streaming" class="shimmer-status-pill">
                         <span class="shimmer-dot"></span>
                         <span class="shimmer-marquee-text">
-                          {{ msg.waitingFirstToken ? '深度思考中……' : '正在生成……' }}
+                          {{ msg.waitingFirstToken ? t('ai.deepThinking') : t('ai.generating') }}
                         </span>
                       </span>
-                      <span v-else class="ai-done-tag">分析完成 · {{ msg.time }}</span>
+                      <span v-else class="ai-done-tag">{{ t('ai.doneTag', { time: formatMsgDisplayTime(msg.time) }) }}</span>
                     </div>
                   </div>
 
@@ -142,7 +142,7 @@
                         <span></span>
                         <span></span>
                       </div>
-                      <span class="tg-text shimmer-marquee-text">正在结合您的实时收支分类数据深度思考中……</span>
+                      <span class="tg-text shimmer-marquee-text">{{ t('ai.typingHint') }}</span>
                     </div>
 
                     <!-- 正常消息或流式输出中的 Markdown 报告卡片 -->
@@ -153,30 +153,30 @@
                       <div class="report-meta-bar">
                         <span class="meta-left">
                           <el-icon><DataLine /></el-icon>
-                          <span>基于本账户实时收支分类数据生成</span>
+                          <span>{{ t('ai.reportSourceTag') }}</span>
                         </span>
-                        <span class="num-font">{{ msg.time }}</span>
+                        <span class="num-font">{{ formatMsgDisplayTime(msg.time) }}</span>
                       </div>
                       <div
                           class="markdown-body"
                           @click="handleMarkdownBlockCopy($event)"
-                          v-html="renderMessageHtml(msg)"
+                          v-html="renderMessageHtml(msg, currentLocaleRef)"
                       ></div>
                       <!-- 每条 AI 消息底部独立小工具栏：仅在流式生成完全结束后才显示，包含复制、完成时间与免责提示语 -->
                       <div v-if="!msg.waitingFirstToken && !msg.streaming" class="ai-msg-footer-bar">
                         <div class="ai-footer-left">
                           <button type="button" class="ai-msg-action-btn" @click="copyFullMessage(msg.content)">
                             <el-icon><CopyDocument /></el-icon>
-                            <span>复制</span>
+                            <span>{{ t('ai.copyBtn') }}</span>
                           </button>
                           <span class="ai-footer-divider"></span>
                           <span class="ai-footer-time num-font">
-                            <el-icon style="vertical-align: -2px; margin-right: 3px"><Clock /></el-icon>生成时间：{{ msg.time }}
+                            <el-icon style="vertical-align: -2px; margin-right: 3px"><Clock /></el-icon>{{ t('ai.generatedAt', { time: formatMsgDisplayTime(msg.time) }) }}
                           </span>
                         </div>
                         <div class="ai-footer-right">
                           <span class="ai-disclaimer-badge">
-                            <el-icon style="vertical-align: -2px; margin-right: 3px"><InfoFilled /></el-icon>AI可能会犯错，仅供参考
+                            <el-icon style="vertical-align: -2px; margin-right: 3px"><InfoFilled /></el-icon>{{ t('ai.disclaimer') }}
                           </span>
                         </div>
                       </div>
@@ -202,7 +202,7 @@
     <!-- ================= 历史对话存档抽屉 ================= -->
     <el-drawer
         v-model="showHistoryDrawer"
-        title="历史账单分析存档"
+        :title="t('ai.drawerTitle')"
         direction="rtl"
         :size="isMobileAnalysis ? '100%' : '400px'"
         destroy-on-close
@@ -210,8 +210,8 @@
       <div class="history-drawer-body">
         <div v-if="chatHistoryList.length === 0" class="history-empty">
           <el-icon :size="36" style="color: var(--el-text-color-secondary)"><Collection /></el-icon>
-          <p>暂无历史对话存档</p>
-          <span class="history-empty-sub">每次清空或重新开始对话时会自动存档当前会话</span>
+          <p>{{ t('ai.drawerEmpty') }}</p>
+          <span class="history-empty-sub">{{ t('ai.drawerEmptySub') }}</span>
         </div>
         <div v-else class="history-list">
           <div
@@ -226,7 +226,7 @@
                 <el-icon><Delete /></el-icon>
               </el-button>
             </div>
-            <div class="hist-time num-font">存档时间：{{ hist.time }}</div>
+            <div class="hist-time num-font">{{ t('ai.archiveTime', { time: formatMsgDisplayTime(hist.time) }) }}</div>
           </div>
         </div>
       </div>
@@ -243,25 +243,25 @@
             </div>
             <div class="ban-notice-text">
               <div class="ban-headline-row">
-                <span class="ban-headline">AI 智能对话功能已受限</span>
+                <span class="ban-headline">{{ t('ai.banHeadline') }}</span>
                 <span class="ban-level-pill num-font">
-                  封禁时长：{{ aiBanState.banDuration || '24小时' }}
+                  {{ t('ai.banDurationPill', { duration: localizedBanDuration }) }}
                 </span>
               </div>
               <div class="ban-statement">
-                因检测到您的账户存在违反
-                <button type="button" class="legal-inline-link" @click="openLegalDoc('agreement')">《星界用户服务协议》</button>
-                的提问行为，当前 AI 智能对话功能已暂停使用。
+                {{ t('ai.banStatementPrefix') }}
+                <button type="button" class="legal-inline-link" @click="openLegalDoc('agreement')">{{ t('ai.banStatementAgreement') }}</button>
+                {{ t('ai.banStatementSuffix') }}
               </div>
               <div class="ban-sub-reason">
-                封禁原因：{{ aiBanState.banReason || '多次发送违反《星界用户服务协议》的受限或敏感内容' }}
+                {{ t('ai.banReasonLabel', { reason: aiBanState.banReason || t('ai.banDefaultReason') }) }}
               </div>
               <div class="ban-meta-row num-font">
-                <span><el-icon style="vertical-align: -2px; margin-right: 3px"><Clock /></el-icon>封禁时间：{{ aiBanState.banTime || '刚刚' }}</span>
+                <span><el-icon style="vertical-align: -2px; margin-right: 3px"><Clock /></el-icon>{{ t('ai.banTimeLabel', { time: aiBanState.banTime ? formatMsgDisplayTime(aiBanState.banTime) : t('ai.banTimeJustNow') }) }}</span>
                 <span class="meta-divider">|</span>
-                <span>封禁时长：<strong>{{ aiBanState.banDuration || '24小时' }}</strong></span>
+                <span>{{ t('ai.banDurationLabel') }}<strong>{{ localizedBanDuration }}</strong></span>
                 <span class="meta-divider" v-if="aiBanState.banExpireTime">|</span>
-                <span v-if="aiBanState.banExpireTime">预计解封：{{ aiBanState.banExpireTime }}</span>
+                <span v-if="aiBanState.banExpireTime">{{ t('ai.banExpireLabel', { time: formatMsgDisplayTime(aiBanState.banExpireTime) }) }}</span>
               </div>
             </div>
           </div>
@@ -270,7 +270,7 @@
             <ContactSupportPopover
                 variant="banner"
                 placement="top-end"
-                button-text="联系我们"
+                :button-text="t('ai.contactBtn')"
             />
           </div>
         </div>
@@ -283,7 +283,7 @@
             type="textarea"
             :disabled="aiBanState.banned"
             :autosize="{ minRows: 2, maxRows: 5 }"
-            :placeholder="aiBanState.banned ? '您的 AI 对话权限已被限制，暂无法发送消息，请点击上方「联系我们」申诉解封...' : '请输入您想咨询的财务问题 (Enter 发送)...'"
+            :placeholder="aiBanState.banned ? t('ai.bannedInputPh') : t('ai.normalInputPh')"
             class="dock-textarea"
             @focus="inputFocused = true"
             @blur="inputFocused = false"
@@ -295,7 +295,7 @@
           <div class="dock-bottom-left">
             <span class="dock-hint">
               <el-icon><InfoFilled /></el-icon>
-              <span>{{ aiBanState.banned ? '您的账单记账与数据看板功能仍可正常使用' : '基于您的当期账单分类实时生成诊断分析' }}</span>
+              <span>{{ aiBanState.banned ? t('ai.bannedHint') : t('ai.normalHint') }}</span>
             </span>
           </div>
 
@@ -310,9 +310,9 @@
                   type="button"
                   class="effort-switch-pill"
                   :disabled="isStreaming || aiBanState.banned"
-                  :title="`思考强度：${activeReasoningOption.label}（${activeReasoningOption.desc}）`"
+                  :title="t('ai.effortTitle', { label: t(`aiModel.effort.${activeReasoningOption.value}.label`), desc: t(`aiModel.effort.${activeReasoningOption.value}.desc`) })"
               >
-                <span class="effort-pill-label">思考：{{ activeReasoningOption.shortLabel }}</span>
+                <span class="effort-pill-label">{{ t('ai.effortPill', { short: t(`aiModel.effort.${activeReasoningOption.value}.shortLabel`) }) }}</span>
                 <el-icon :size="12"><AiArrowDownIcon /></el-icon>
               </button>
               <template #dropdown>
@@ -324,8 +324,8 @@
                   >
                     <div class="effort-menu-row" :class="{ 'is-selected': activeModelState.reasoningEffort === opt.value }">
                       <div class="effort-menu-text">
-                        <span class="effort-menu-title">{{ opt.label }}</span>
-                        <span class="effort-menu-desc">{{ opt.desc }}</span>
+                        <span class="effort-menu-title">{{ t(`aiModel.effort.${opt.value}.label`) }}</span>
+                        <span class="effort-menu-desc">{{ t(`aiModel.effort.${opt.value}.desc`) }}</span>
                       </div>
                       <el-icon v-if="activeModelState.reasoningEffort === opt.value" :size="14"><AiCheckIcon /></el-icon>
                     </div>
@@ -339,7 +339,7 @@
                   v-if="isStreaming"
                   type="danger"
                   class="embedded-send-btn is-stop-btn"
-                  aria-label="停止生成"
+                  :aria-label="t('ai.sendTipStop')"
                   @click="stopAnalysisStream"
               >
                 <span class="stop-stream-square"></span>
@@ -370,32 +370,32 @@
     <!-- 误判反馈 / 联系我们弹窗（当点击拦截提示中的“提交反馈”链接时呼出） -->
     <el-dialog
         v-model="feedbackDialogVisible"
-        title="提交反馈 · 客户支持与申诉"
+        :title="t('ai.feedbackTitle')"
         width="min(calc(420px * var(--app-font-scale, 1)), 92vw)"
         append-to-body
         destroy-on-close
     >
       <div class="feedback-dialog-body">
         <p class="feedback-tip">
-          如果您认为刚才的提示词拦截属于误判，或对 AI 对话限制有疑问，请通过以下方式联系我们：
+          {{ t('ai.feedbackTip') }}
         </p>
         <div class="feedback-info-box">
           <div class="feedback-row">
-            <span class="fb-label">官方邮箱：</span>
+            <span class="fb-label">{{ t('ai.feedbackEmail') }}</span>
             <span class="fb-val num-font">starrealm@contact-us.com</span>
           </div>
           <div class="feedback-row">
-            <span class="fb-label">传真电话：</span>
+            <span class="fb-label">{{ t('ai.feedbackFax') }}</span>
             <span class="fb-val num-font">+86 (021) 5089-6657 / FAX-6657</span>
           </div>
           <div class="feedback-row">
-            <span class="fb-label">工作时间：</span>
+            <span class="fb-label">{{ t('ai.feedbackHours') }}</span>
             <span class="fb-val num-font">09:00 - 12:00 ， 14:00 - 18:00</span>
           </div>
         </div>
       </div>
       <template #footer>
-        <el-button type="primary" @click="feedbackDialogVisible = false">我知道了</el-button>
+        <el-button type="primary" @click="feedbackDialogVisible = false">{{ t('ai.feedbackAck') }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -404,8 +404,12 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick, markRaw } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import request from '@/utils/request'
 import { buildApiUrl } from '@/utils/apiBase.js'
+import { currentLocaleRef, localePrefsRef } from '@/i18n/index.js'
+import { translateBanDuration } from '@/i18n/enums.js'
+import { formatLocalizedDate } from '@/utils/localePrefs.js'
 import { ElMessage } from 'element-plus'
 import {
   Refresh,
@@ -445,9 +449,17 @@ import {
 } from '@/utils/aiModel.js'
 
 const router = useRouter()
+const { t } = useI18n()
 const legalDialogVisible = ref(false)
 const legalActiveTab = ref('agreement')
 const feedbackDialogVisible = ref(false)
+
+const formatMsgDisplayTime = (timeVal) => {
+  if (!timeVal) return ''
+  const str = String(timeVal).trim()
+  if (/^\d{2}:\d{2}(:\d{2})?$/.test(str)) return str
+  return formatLocalizedDate(str, { ...localePrefsRef.value, withTime: true })
+}
 
 const openLegalDoc = (tab = 'agreement') => {
   legalActiveTab.value = tab
@@ -471,8 +483,8 @@ md.renderer.rules.fence = (tokens, idx) => {
     `<div class="md-block-toolbar">` +
       `<span class="md-block-tag"><span class="md-tag-dot"></span>${escapeHtml(lang.toUpperCase())}</span>` +
       `<button type="button" class="md-copy-btn" data-copy-kind="code">` +
-        `<span class="md-copy-label">复制代码</span>` +
-        `<span class="md-copied-popover">已复制到剪贴板</span>` +
+        `<span class="md-copy-label">${escapeHtml(t('ai.copyCodeBtn'))}</span>` +
+        `<span class="md-copied-popover">${escapeHtml(t('ai.copiedTooltip'))}</span>` +
       `</button>` +
     `</div>` +
     `<pre class="md-pre"><code>${escapeHtml(rawCode)}</code></pre>` +
@@ -483,10 +495,10 @@ md.renderer.rules.fence = (tokens, idx) => {
 md.renderer.rules.table_open = () => {
   return `<div class="md-block-card md-table-card">` +
     `<div class="md-block-toolbar">` +
-      `<span class="md-block-tag"><span class="md-tag-dot"></span>数据透视表</span>` +
+      `<span class="md-block-tag"><span class="md-tag-dot"></span>${escapeHtml(t('ai.pivotTableTag'))}</span>` +
       `<button type="button" class="md-copy-btn" data-copy-kind="table">` +
-        `<span class="md-copy-label">复制表格</span>` +
-        `<span class="md-copied-popover">表格已复制</span>` +
+        `<span class="md-copy-label">${escapeHtml(t('ai.copyTableBtn'))}</span>` +
+        `<span class="md-copied-popover">${escapeHtml(t('ai.tableCopiedTooltip'))}</span>` +
       `</button>` +
     `</div>` +
     `<div class="md-table-scroll"><table class="md-styled-table">`
@@ -544,14 +556,14 @@ const handleMarkdownBlockCopy = async (event) => {
     btn.classList.add('is-copied')
     const labelEl = btn.querySelector('.md-copy-label')
     const oldText = labelEl ? labelEl.textContent : ''
-    if (labelEl) labelEl.textContent = '已复制 ✓'
-    ElMessage.success({ message: kind === 'table' ? '表格内容已复制到剪贴板' : '代码已复制到剪贴板', duration: 1600 })
+    if (labelEl) labelEl.textContent = t('ai.copiedCheck')
+    ElMessage.success({ message: kind === 'table' ? t('ai.tableCopiedToast') : t('ai.codeCopiedToast'), duration: 1600 })
     setTimeout(() => {
       btn.classList.remove('is-copied')
       if (labelEl && oldText) labelEl.textContent = oldText
     }, 1800)
   } catch {
-    ElMessage.warning('复制失败，请手动选中复制')
+    ElMessage.warning(t('ai.copyManualWarn'))
   }
 }
 
@@ -602,33 +614,51 @@ const data = reactive({
   input: ''
 })
 
-const quickStarters = [
+const quickStarters = computed(() => [
   {
     iconComp: markRaw(Search),
-    title: '全面总结收支结构',
-    desc: '剖析核心收入来源与最大支出项',
-    prompt: '请帮我全面总结当前的收支结构特点，指出最大支出项并给出优化建议。'
+    title: t('ai.starters.0.title'),
+    desc: t('ai.starters.0.desc'),
+    prompt: t('ai.starters.0.prompt')
   },
   {
     iconComp: markRaw(Aim),
-    title: '结余率与抗风险评估',
-    desc: '诊断储蓄空间与应急资金健康度',
-    prompt: '根据我的收支分类数据，评估我的净结余率与财务抗风险能力，并给出具体的存钱计划建议。'
+    title: t('ai.starters.1.title'),
+    desc: t('ai.starters.1.desc'),
+    prompt: t('ai.starters.1.prompt')
   },
   {
     iconComp: markRaw(TrendCharts),
-    title: '定制月度节流方案',
-    desc: '找出可削减的非必要开支比例',
-    prompt: '帮我看看哪些支出分类存在节流空间，制定一份可落地的月度预算控制方案。'
+    title: t('ai.starters.2.title'),
+    desc: t('ai.starters.2.desc'),
+    prompt: t('ai.starters.2.prompt')
   }
-]
+])
 
 // ==================== 模型连通性状态检测 & AI 阶梯封禁状态 ====================
 const connStatus = reactive({
   checking: false,
   connected: false,
   state: 'checking',
-  message: '正在检测模型连通性...'
+  messageKey: 'ai.connChecking',
+  rawMessage: '',
+  latencySuffix: ''
+})
+
+const localizedBanDuration = computed(() =>
+  translateBanDuration(aiBanState.banDuration || '24小时', currentLocaleRef.value)
+)
+
+const statusPillText = computed(() => {
+  if (isStreaming.value) return t('ai.streamingLabel')
+  if (aiBanState.banned) {
+    return t('ai.connBanned', { duration: translateBanDuration(aiBanState.banDuration || '受限', currentLocaleRef.value) })
+  }
+  if (connStatus.messageKey) {
+    const base = t(connStatus.messageKey)
+    return connStatus.latencySuffix ? `${base} · ${connStatus.latencySuffix}` : base
+  }
+  return connStatus.rawMessage || t('ai.connOnline')
 })
 
 const aiBanState = reactive({
@@ -657,7 +687,8 @@ const applyBanMetaFromPayload = (payload = {}) => {
   if (isBanned) {
     connStatus.connected = false
     connStatus.state = 'error'
-    connStatus.message = `AI 对话已封禁 (${aiBanState.banDuration || '受限'})`
+    connStatus.messageKey = ''
+    connStatus.rawMessage = ''
   }
 }
 
@@ -685,9 +716,9 @@ const activeReasoningOption = computed(() =>
 )
 
 const sendButtonTooltip = computed(() => {
-  if (aiBanState.banned) return '当前账号 AI 功能已受限'
-  if (isStreaming.value) return '停止生成'
-  return '发送消息 (Enter)'
+  if (aiBanState.banned) return t('ai.sendTipBanned')
+  if (isStreaming.value) return t('ai.sendTipStop')
+  return t('ai.sendTipSend')
 })
 
 const analysisMobileMedia =
@@ -763,7 +794,9 @@ const handleAiConfigChange = async (event) => {
 const checkConnectivity = async () => {
   connStatus.checking = true
   connStatus.state = 'checking'
-  connStatus.message = '正在检测连通性...'
+  connStatus.messageKey = 'ai.connChecking'
+  connStatus.rawMessage = ''
+  connStatus.latencySuffix = ''
   try {
     const res = await request.get('/deepseek/status')
     if (res.code === 200 && res.data) {
@@ -772,17 +805,36 @@ const checkConnectivity = async () => {
       if (!aiBanState.banned) {
         connStatus.connected = !!res.data.connected
         connStatus.state = res.data.state || (res.data.connected ? 'online' : 'error')
-        connStatus.message = res.data.message || (res.data.connected ? '在线' : '未连接')
+        const serverMsg = String(res.data.message || '').trim()
+        const onlineMatch = serverMsg.match(/^(?:已连接|在线)(?:\s*[·•|]\s*(.+))?$/)
+        const offlineMatch = serverMsg.match(/^(?:未连接|未配置\s*API\s*Key)(?:\s*[·•|]\s*(.+))?$/i)
+        if (!serverMsg || onlineMatch) {
+          connStatus.messageKey = res.data.connected ? 'ai.connOnline' : 'ai.connDisconnected'
+          connStatus.latencySuffix = onlineMatch?.[1] ? onlineMatch[1].trim() : ''
+          connStatus.rawMessage = ''
+        } else if (offlineMatch) {
+          connStatus.messageKey = 'ai.connDisconnected'
+          connStatus.latencySuffix = offlineMatch?.[1] ? offlineMatch[1].trim() : ''
+          connStatus.rawMessage = ''
+        } else {
+          connStatus.messageKey = ''
+          connStatus.latencySuffix = ''
+          connStatus.rawMessage = serverMsg
+        }
       }
     } else {
       connStatus.connected = false
       connStatus.state = 'error'
-      connStatus.message = '状态检测失败'
+      connStatus.messageKey = 'ai.connFailed'
+      connStatus.rawMessage = ''
+      connStatus.latencySuffix = ''
     }
   } catch {
     connStatus.connected = false
     connStatus.state = 'error'
-    connStatus.message = '服务不可达'
+    connStatus.messageKey = 'ai.connUnreachable'
+    connStatus.rawMessage = ''
+    connStatus.latencySuffix = ''
   } finally {
     connStatus.checking = false
   }
@@ -898,7 +950,7 @@ const resetActiveDeletedViewIfNeeded = ({ notify = false } = {}) => {
   chatList.value = []
   currentSessionId.value = null
   if (notify && hadVisibleChat) {
-    ElMessage.info('该历史会话已删除')
+    ElMessage.info(t('ai.sessionDeletedInfo'))
   }
   return true
 }
@@ -950,13 +1002,13 @@ const applyRemoteChatState = (payload = {}, { applyActiveSessionIfEmpty = false,
 
 // 提取第一条 AI 回复的首行有效文本作为存档标题（若尚未生成完毕则回退到用户首条提问首行）
 const extractArchiveTitle = (messages = []) => {
-  const firstAi = messages.find(m => m.role === 'assistant' && m.content && !m.waitingFirstToken && !m.content.startsWith('**智能分析中断**'))
-  const rawSource = firstAi?.content || messages.find(m => m.role === 'user')?.content || '财务深度诊断会话'
+  const firstAi = messages.find(m => m.role === 'assistant' && m.content && !m.waitingFirstToken && !m.content.startsWith('**智能分析中断**') && !m.content.startsWith('**Analysis Interrupted**') && !m.content.startsWith('**分析が中断されました**') && !m.content.startsWith('**Analyse unterbrochen**'))
+  const rawSource = firstAi?.content || messages.find(m => m.role === 'user')?.content || t('ai.defaultArchiveTitle')
   const lines = String(rawSource)
     .split(/\r?\n/)
     .map(l => l.replace(/^[#>*\-\d.\s`]+/, '').replace(/[*_`~[\]]/g, '').trim())
     .filter(Boolean)
-  const firstLine = lines[0] || '财务深度诊断会话'
+  const firstLine = lines[0] || t('ai.defaultArchiveTitle')
   return firstLine.length > 26 ? firstLine.slice(0, 26) + '...' : firstLine
 }
 
@@ -1154,13 +1206,13 @@ const loadHistorySession = async (item) => {
   if (isStreaming.value || !item || !item.id) return
   const targetSid = normalizeSid(item.id)
   if (isDeletedSid(targetSid)) {
-    ElMessage.warning('该历史会话已删除')
+    ElMessage.warning(t('ai.sessionDeletedInfo'))
     return
   }
   await refreshRemoteChatState({ guardDeletedActive: true, force: true })
   const freshItem = chatHistoryList.value.find(h => normalizeSid(h.id) === targetSid)
   if (!freshItem || isDeletedSid(targetSid)) {
-    ElMessage.warning('该历史会话已在其他窗口删除')
+    ElMessage.warning(t('ai.sessionDeletedOtherWarn'))
     return
   }
   currentSessionId.value = freshItem.id
@@ -1255,9 +1307,9 @@ const handleBroadcastSync = (event) => {
 const copyFullMessage = async (text) => {
   try {
     await navigator.clipboard.writeText(text)
-    ElMessage.success('AI 分析报告全文已复制到剪贴板')
+    ElMessage.success(t('ai.fullCopiedToast'))
   } catch {
-    ElMessage.warning('复制失败')
+    ElMessage.warning(t('ai.copyFailedWarn'))
   }
 }
 
@@ -1287,7 +1339,7 @@ const scrollToBottom = (force = false) => {
 
 const useQuickStarter = (promptText) => {
   if (aiBanState.banned) {
-    ElMessage.error('您的 AI 对话功能已被封禁，暂无法发起提问')
+    ElMessage.error(t('ai.banSendError'))
     return
   }
   data.input = promptText
@@ -1296,12 +1348,12 @@ const useQuickStarter = (promptText) => {
 
 const analyze = async () => {
   if (aiBanState.banned) {
-    ElMessage.error('您的 AI 智能对话功能处于封禁期，无法发送消息')
+    ElMessage.error(t('ai.banSendPeriodError'))
     return
   }
   const userText = data.input.trim()
   if (!userText || isStreaming.value) {
-    if (!userText) ElMessage.warning('请输入您想分析的财务问题')
+    if (!userText) ElMessage.warning(t('ai.emptyPromptWarn'))
     return
   }
 
@@ -1329,7 +1381,7 @@ const analyze = async () => {
   if (!currentUser.hasApiKey) {
     const noKeyMsg = reactive({
       role: 'assistant',
-      content: '当前账户尚未配置个人 DeepSeek API Key。请前往【个人中心 & 安全设置】填入并保存您的专属密钥后即可开始智能对话与财务诊断。',
+      content: t('ai.noApiKeyMsg'),
       time: nowTime(),
       waitingFirstToken: false,
       streaming: false
@@ -1382,10 +1434,13 @@ const analyze = async () => {
   isStreaming.value = true
   scrollToBottom(true)
 
-  const systemPrompt = `你是一位经验丰富、客观稳重的私人财务分析师（模型：${activeModelDisplay.value.fullLabel}）。
-请结合以下来自“星界 (Star Realm)”用户的实时收支分类汇总数据，使用结构清晰的 Markdown 格式（包含核心结论、收支结构亮点/风险点、可执行理财建议）回答用户。
-【实时收入分类汇总】：${JSON.stringify(data.incomeList)}
-【实时支出分类汇总】：${JSON.stringify(data.payList)}`
+  const langPromptMap = {
+    'zh-CN': `你是一位经验丰富、客观稳重的私人财务分析师（模型：${activeModelDisplay.value.fullLabel}）。\n请结合以下来自“星界 (Star Realm)”用户的实时收支分类汇总数据，使用结构清晰的 Markdown 格式（包含核心结论、收支结构亮点/风险点、可执行理财建议）回答用户。\n【实时收入分类汇总】：${JSON.stringify(data.incomeList)}\n【实时支出分类汇总】：${JSON.stringify(data.payList)}`,
+    'en-US': `You are an experienced, objective personal financial analyst (Model: ${activeModelDisplay.value.fullLabel}). Respond strictly in English using well-structured Markdown (key takeaways, highlights/risks, actionable budget recommendations) based on these live Star Realm category totals.\n[Live Income Totals]: ${JSON.stringify(data.incomeList)}\n[Live Expense Totals]: ${JSON.stringify(data.payList)}`,
+    'ja-JP': `あなたは経験豊富で客観的なパーソナルファイナンシャルアナリスト（モデル：${activeModelDisplay.value.fullLabel}）です。Star Realm ユーザーの最新収支データに基づき、構造化されたMarkdown（結論、強み・リスク、実践的な節約・貯蓄提案）で日本語で回答してください。\n【最新収入集計】：${JSON.stringify(data.incomeList)}\n【最新支出集計】：${JSON.stringify(data.payList)}`,
+    'de-DE': `Sie sind ein erfahrener, objektiver persönlicher Finanzanalyst (Modell: ${activeModelDisplay.value.fullLabel}). Antworten Sie ausschließlich auf Deutsch in klar strukturiertem Markdown (Kernfazit, Stärken/Risiken, konkrete Budgettipps) anhand dieser Live-Daten.\n[Einnahmen]: ${JSON.stringify(data.incomeList)}\n[Ausgaben]: ${JSON.stringify(data.payList)}`
+  }
+  const systemPrompt = langPromptMap[currentLocaleRef.value] || langPromptMap['zh-CN']
 
   const historyMessages = [
     { role: 'system', content: systemPrompt },
@@ -1435,6 +1490,7 @@ const analyze = async () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'Accept-Language': currentLocaleRef.value,
         'token': userToken || ''
       },
       signal: activeStreamController.signal,
@@ -1448,7 +1504,7 @@ const analyze = async () => {
     const contentType = response.headers.get('content-type') || ''
     if (!response.ok || contentType.includes('application/json')) {
       const errJson = await response.json().catch(() => null)
-      throw new Error(errJson?.msg || `请求异常 (${response.status})，请检查【个人中心】中的 API Key`)
+      throw new Error(errJson?.msg || t('ai.reqException', { status: response.status }))
     }
 
     startTypewriterLoop()
@@ -1496,14 +1552,15 @@ const analyze = async () => {
     if (aiMsg.waitingFirstToken) {
       aiMsg.waitingFirstToken = false
       if (!aiMsg.content) {
-        aiMsg.content = '暂未获取到有效分析结果，请检查您的 API Key 余额或网络连接。'
+        aiMsg.content = t('ai.noResultFallback')
       }
     }
     aiMsg.streaming = false
     aiMsg.time = nowTime()
     connStatus.connected = true
     connStatus.state = 'online'
-    connStatus.message = '已连接 · 流式输出正常'
+    connStatus.messageKey = 'ai.connStreamingOk'
+    connStatus.rawMessage = ''
   } catch (err) {
     if (activeTypewriterTimer) {
       clearInterval(activeTypewriterTimer)
@@ -1517,12 +1574,13 @@ const analyze = async () => {
     aiMsg.streaming = false
     aiMsg.time = nowTime()
     if (err?.name === 'AbortError') {
-      aiMsg.content = aiMsg.content ? `${aiMsg.content}\n\n*（已停止生成）*` : '*（已停止生成）*'
+      aiMsg.content = aiMsg.content ? `${aiMsg.content}\n\n${t('ai.stoppedSuffix')}` : t('ai.stoppedSuffix')
     } else {
-      aiMsg.content = `**智能分析中断**：${err.message || '请前往【个人中心 & 安全设置】填写有效的 AI API 密钥。'}`
+      aiMsg.content = `${t('ai.interruptedPrefix')}：${err.message || t('ai.abortFallbackErr')}`
       connStatus.connected = false
       connStatus.state = 'error'
-      connStatus.message = '未就绪 · 请检查密钥'
+      connStatus.messageKey = 'ai.connKeyError'
+      connStatus.rawMessage = ''
       checkConnectivity()
     }
   } finally {

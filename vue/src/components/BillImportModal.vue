@@ -12,7 +12,7 @@
     <template #header>
       <div class="modal-header-bar">
         <div class="modal-title-text">
-          <span>批量账单导入向导</span>
+          <span>{{ t('billImport.title') }}</span>
         </div>
       </div>
     </template>
@@ -29,7 +29,7 @@
           <span v-else>1</span>
         </div>
         <div class="stepper-text">
-          <span class="stepper-title">选择渠道与文件</span>
+          <span class="stepper-title">{{ t('billImport.step1') }}</span>
         </div>
       </div>
 
@@ -43,7 +43,7 @@
           <span v-else>2</span>
         </div>
         <div class="stepper-text">
-          <span class="stepper-title">统一分类确认</span>
+          <span class="stepper-title">{{ t('billImport.step2') }}</span>
         </div>
       </div>
 
@@ -57,7 +57,7 @@
           <span v-else>3</span>
         </div>
         <div class="stepper-text">
-          <span class="stepper-title">预检与排重</span>
+          <span class="stepper-title">{{ t('billImport.step3') }}</span>
         </div>
       </div>
 
@@ -67,7 +67,7 @@
           <span v-else>4</span>
         </div>
         <div class="stepper-text">
-          <span class="stepper-title">完成入库</span>
+          <span class="stepper-title">{{ t('billImport.step4') }}</span>
         </div>
       </div>
     </div>
@@ -76,13 +76,13 @@
     <div v-if="currentStep === 0" class="step-main-body">
       <div v-if="isAdmin" class="admin-target-user-box">
         <div class="section-header-row" style="margin-bottom: 6px;">
-          <div class="section-label">指定账单归属普通用户（必选）</div>
+          <div class="section-label">{{ t('billImport.adminTargetLabel') }}</div>
         </div>
         <el-select
           v-model="targetUserId"
           filterable
           style="width: 100%;"
-          placeholder="请选择目标普通用户（排重与入账均将绑定该用户）"
+          :placeholder="t('billImport.adminTargetPh')"
         >
           <el-option
             v-for="u in normalUsers"
@@ -94,7 +94,7 @@
       </div>
 
       <div class="section-header-row">
-        <div class="section-label">选择账单渠道</div>
+        <div class="section-label">{{ t('billImport.selectChannelLabel') }}</div>
       </div>
 
       <div class="channel-grid">
@@ -115,7 +115,7 @@
             </svg>
           </div>
           <div class="channel-info">
-            <div class="channel-name">微信支付</div>
+            <div class="channel-name">{{ t('billImport.channels.wechat') }}</div>
             <span class="channel-tag tag-wechat">CNY</span>
           </div>
         </div>
@@ -149,7 +149,7 @@
             </svg>
           </div>
           <div class="channel-info">
-            <div class="channel-name">支付宝</div>
+            <div class="channel-name">{{ t('billImport.channels.alipay') }}</div>
             <span class="channel-tag tag-alipay">CNY</span>
           </div>
         </div>
@@ -183,8 +183,8 @@
             </svg>
           </div>
           <div class="channel-info">
-            <div class="channel-name">银行卡流水</div>
-            <span class="channel-tag tag-bank">多币种</span>
+            <div class="channel-name">{{ t('billImport.channels.bank') }}</div>
+            <span class="channel-tag tag-bank">{{ t('billImport.multiCurrency') }}</span>
           </div>
         </div>
 
@@ -208,8 +208,8 @@
             </svg>
           </div>
           <div class="channel-info">
-            <div class="channel-name">PayPal</div>
-            <span class="channel-tag tag-paypal">多币种</span>
+            <div class="channel-name">{{ t('billImport.channels.paypal') }}</div>
+            <span class="channel-tag tag-paypal">{{ t('billImport.multiCurrency') }}</span>
           </div>
         </div>
       </div>
@@ -238,25 +238,25 @@
           </div>
           <div class="upload-meta">
             <div v-if="!uploadedFile" class="upload-filename">
-              <span>点击或拖拽账单文件至此上传</span>
+              <span>{{ t('billImport.uploadClickOrDrop') }}</span>
             </div>
             <div v-else class="upload-filename">
               <span>{{ uploadedFile.name }}</span>
               <el-tag size="small" type="success" effect="plain">{{ formatFileSize(uploadedFile.size) }}</el-tag>
             </div>
             <div class="upload-sub">
-              <span>支持微信、支付宝、银行流水导出的 .xlsx / .xls / .csv 格式账单文件</span>
-              <span v-if="uploadedFile">· 点击卡片可重新选取或替换文件</span>
+              <span>{{ t('billImport.uploadSupportTip') }}</span>
+              <span v-if="uploadedFile">{{ t('billImport.uploadReplaceTip') }}</span>
             </div>
           </div>
         </div>
 
         <div class="mapped-fields-row">
-          <span class="field-chip">交易时间</span>
-          <span class="field-chip">分类</span>
-          <span class="field-chip">交易对方</span>
-          <span class="field-chip">收/支</span>
-          <span class="field-chip">金额</span>
+          <span class="field-chip">{{ t('billImport.chips.time') }}</span>
+          <span class="field-chip">{{ t('billImport.chips.category') }}</span>
+          <span class="field-chip">{{ t('billImport.chips.counterparty') }}</span>
+          <span class="field-chip">{{ t('billImport.chips.type') }}</span>
+          <span class="field-chip">{{ t('billImport.chips.amount') }}</span>
         </div>
       </div>
     </div>
@@ -266,22 +266,22 @@
       <!-- 步骤 2 顶部四维指标卡片 -->
       <div class="precheck-stat-grid">
         <div class="precheck-stat-card">
-          <span class="stat-label">解析总数</span>
+          <span class="stat-label">{{ t('billImport.parsedTotal') }}</span>
           <span class="stat-val num-font">{{ tableData.length }}</span>
         </div>
         <div class="precheck-stat-card">
-          <span class="stat-label">已自动分类</span>
+          <span class="stat-label">{{ t('billImport.autoCategorized') }}</span>
           <span class="stat-val num-font" style="color: #10b981;">{{ tableData.length - uncertainCount }}</span>
         </div>
         <div class="precheck-stat-card is-actionable" @click="handleStatCardUncertainClick">
-          <span class="stat-label">待确认分类</span>
+          <span class="stat-label">{{ t('billImport.uncertainCount') }}</span>
           <span class="stat-val num-font" :style="{ color: uncertainCount > 0 ? '#f59e0b' : 'var(--text-main)' }">
             {{ uncertainCount }}
           </span>
         </div>
         <div class="precheck-stat-card">
-          <span class="stat-label">预计总额</span>
-          <span class="stat-val num-font is-amount" style="color: var(--theme-light, #60a5fa);">¥ {{ estimatedTotalAmount }}</span>
+          <span class="stat-label">{{ t('billImport.estimatedTotal') }}</span>
+          <span class="stat-val num-font is-amount" style="color: var(--theme-light, #60a5fa);">{{ formatImportAmount(estimatedTotalAmount) }}</span>
         </div>
       </div>
 
@@ -299,7 +299,7 @@
           @click="activeCategoryTab = cat.name"
         >
           <span v-if="cat.name === '待确认'" class="warning-dot"></span>
-          <span>{{ cat.name }} ({{ cat.count }})</span>
+          <span>{{ cat.name === '全部' ? t('billImport.allTab') : translateCategoryName(cat.name, currentLocaleRef) }} ({{ cat.count }})</span>
         </button>
       </div>
 
@@ -307,7 +307,7 @@
       <div class="table-context-dock" :class="{ 'is-batch-active': selectedRows.length > 0 }">
         <template v-if="selectedRows.length === 0">
           <span class="dock-instruction-text">
-            勾选多笔流水可批量归类；单行分类框支持直接搜索或快速指定
+            {{ t('billImport.dockTip') }}
           </span>
           <button
             v-if="uncertainCount > 0 && activeCategoryTab !== '待确认'"
@@ -316,12 +316,12 @@
             @click="activeCategoryTab = '待确认'"
           >
             <span class="warning-dot"></span>
-            <span>只看待确认 ({{ uncertainCount }})</span>
+            <span>{{ t('billImport.onlyUncertainBtn', { count: uncertainCount }) }}</span>
           </button>
         </template>
         <template v-else>
           <span class="dock-selected-text">
-            已勾选 <strong class="num-font" style="color: var(--theme-light);">{{ selectedRows.length }}</strong> 笔流水
+            {{ t('billImport.selectedRowsText', { count: selectedRows.length }) }}
           </span>
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <el-select
@@ -331,18 +331,18 @@
               allow-create
               default-first-option
               clearable
-              placeholder="选择批量分类"
+              :placeholder="t('billImport.batchCategoryPh')"
               style="width: 160px;"
             >
               <el-option
                 v-for="opt in bannerCategoryOptions"
                 :key="opt"
-                :label="opt"
+                :label="translateCategoryName(opt, currentLocaleRef)"
                 :value="opt"
               />
             </el-select>
-            <el-button type="primary" size="small" :disabled="!batchTargetCategory" @click="applyBatchCategory">应用分类</el-button>
-            <el-button size="small" @click="clearSelection">取消选择</el-button>
+            <el-button type="primary" size="small" :disabled="!batchTargetCategory" @click="applyBatchCategory">{{ t('billImport.applyCategoryBtn') }}</el-button>
+            <el-button size="small" @click="clearSelection">{{ t('billImport.clearSelBtn') }}</el-button>
           </div>
         </template>
       </div>
@@ -356,9 +356,9 @@
             </div>
             <div class="guardrail-inline-text">
               <span class="guardrail-inline-title">
-                尚有 <strong class="num-font" style="color: #f59e0b;">{{ uncertainCount }}</strong> 笔未分类账单：
+                {{ t('billImport.guardrailBannerTitle', { count: uncertainCount }) }}
               </span>
-              <span class="guardrail-inline-desc">为保证统计精准，建议核对后再入账。您可直接归类或一键分流：</span>
+              <span class="guardrail-inline-desc">{{ t('billImport.guardrailBannerDesc') }}</span>
             </div>
           </div>
           <div class="guardrail-inline-right">
@@ -367,13 +367,13 @@
                 v-model="bannerTargetCategory"
                 size="small"
                 clearable
-                placeholder="选择分类"
+                :placeholder="t('billImport.chooseCatPh')"
                 style="width: 120px;"
               >
                 <el-option
                   v-for="opt in bannerCategoryOptions"
                   :key="opt"
-                  :label="opt"
+                  :label="translateCategoryName(opt, currentLocaleRef)"
                   :value="opt"
                 />
               </el-select>
@@ -383,7 +383,7 @@
                 :disabled="!bannerTargetCategory"
                 @click="applyBannerCategory"
               >
-                应用
+                {{ t('billImport.applyShortBtn') }}
               </button>
             </div>
             <button
@@ -391,9 +391,9 @@
               class="guardrail-btn guardrail-btn-primary"
               @click="autoAssignUncertainToOther"
             >
-              将这些账单归为其他分类
+              {{ t('billImport.assignOtherBtn') }}
             </button>
-            <button type="button" class="guardrail-close-btn" @click="guardrailBannerVisible = false" title="关闭横幅">×</button>
+            <button type="button" class="guardrail-close-btn" @click="guardrailBannerVisible = false" :title="t('billImport.closeBannerTitle')">×</button>
           </div>
         </div>
       </transition>
@@ -411,12 +411,12 @@
           @selection-change="handleSelectionChange"
         >
           <el-table-column type="selection" width="36" align="center" />
-          <el-table-column label="交易时间" min-width="130" class-name="num-font">
+          <el-table-column :label="t('billImport.colTime')" min-width="130" class-name="num-font">
             <template #default="{ row }">
               <span class="table-cell-time">{{ formatTime(row.time) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="分类" min-width="135">
+          <el-table-column :label="t('billImport.colCategory')" min-width="135">
             <template #default="{ row }">
               <el-select
                 v-model="row.category"
@@ -427,24 +427,24 @@
                 style="width: 100%;"
                 class="cat-inline-select"
                 :class="{ 'is-uncertain': row.isUncertain || row.category === '待确认' }"
-                :placeholder="row.type === '收入' ? '选择收入分类' : '选择支出分类'"
+                :placeholder="t('billImport.selectCatTypePh', { type: translateBillType(row.type || '支出', currentLocaleRef) })"
                 @change="onCategoryChange(row)"
               >
                 <el-option
                   v-for="c in getAvailableCategoriesForType(row.type)"
                   :key="c"
-                  :label="c"
+                  :label="translateCategoryName(c, currentLocaleRef)"
                   :value="c"
                 />
               </el-select>
             </template>
           </el-table-column>
-          <el-table-column label="交易对方 / 说明" min-width="190">
+          <el-table-column :label="t('billImport.colCounterpartyDesc')" min-width="190">
             <template #default="{ row }">
               <div class="cell-merchant-product is-double-line">
                 <span class="cell-title">
-                  <span>{{ getMerchantDisplay(row).title }}</span>
-                  <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag" :title="'原始商户: ' + row.rawPayee">转译</span>
+                  <span>{{ getMerchantTitleText(row) }}</span>
+                  <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag" :title="t('bill.rawMerchantTip', { raw: row.rawPayee })">{{ t('bill.translatedTag') }}</span>
                 </span>
                 <template v-if="getMerchantDisplay(row).hasSub">
                   <span class="cell-divider">·</span>
@@ -453,18 +453,18 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="支付方式" prop="payment" min-width="120">
+          <el-table-column :label="t('billImport.colPayment')" prop="payment" min-width="120">
             <template #default="{ row }">
               <div class="payment-cell-badge">
                 <span class="payment-mini-icon" v-html="getPaymentMiniSvg(row.payment)"></span>
-                <span style="overflow: hidden; text-overflow: ellipsis;">{{ row.payment || '-' }}</span>
+                <span style="overflow: hidden; text-overflow: ellipsis;">{{ row.payment ? translatePaymentChannel(row.payment, currentLocaleRef) : '-' }}</span>
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="金额 (CNY)" min-width="100" align="right">
+          <el-table-column :label="t('billImport.colAmount', { currency: localePrefsRef.currency })" min-width="105" align="right">
             <template #default="{ row }">
               <div class="num-font amount-main" :class="row.type === '支出' ? 'amount-expense' : 'amount-income'">
-                {{ row.type === '支出' ? '-' : '+' }}¥{{ Number(row.amount || 0).toFixed(2) }}
+                {{ row.type === '支出' ? '-' : '+' }}{{ formatImportAmount(row.amount) }}
               </div>
               <div v-if="row.isForeign && row.rawAmount" class="num-font amount-sub">{{ row.rawAmount }}</div>
             </template>
@@ -478,14 +478,14 @@
             :indeterminate="isIndeterminateFiltered"
             @change="toggleSelectAllFiltered"
           >
-            全选当前 ({{ filteredTableData.length }} 笔)
+            {{ t('billImport.mobileSelectAll', { count: filteredTableData.length }) }}
           </el-checkbox>
           <span v-if="uncertainCount > 0" class="mobile-uncertain-badge num-font">
-            待确认 {{ uncertainCount }} 笔
+            {{ t('billImport.mobileUncertainBadge', { count: uncertainCount }) }}
           </span>
         </div>
         <div v-if="filteredTableData.length === 0" class="mobile-import-empty">
-          当前筛选下暂无流水记录
+          {{ t('billImport.mobileEmptyFiltered') }}
         </div>
         <div v-else class="mobile-import-card-list">
           <div
@@ -507,29 +507,29 @@
               </div>
               <div class="mobile-card-amount-wrap">
                 <div class="num-font amount-main" :class="row.type === '支出' ? 'amount-expense' : 'amount-income'">
-                  {{ row.type === '支出' ? '-' : '+' }}¥{{ Number(row.amount || 0).toFixed(2) }}
+                  {{ row.type === '支出' ? '-' : '+' }}{{ formatImportAmount(row.amount) }}
                 </div>
                 <div v-if="row.isForeign && row.rawAmount" class="num-font amount-sub">{{ row.rawAmount }}</div>
               </div>
             </div>
             <div class="mobile-card-merchant">
               <span class="cell-title">
-                <span>{{ getMerchantDisplay(row).title }}</span>
-                <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag" :title="'原始商户: ' + row.rawPayee">转译</span>
+                <span>{{ getMerchantTitleText(row) }}</span>
+                <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag" :title="t('bill.rawMerchantTip', { raw: row.rawPayee })">{{ t('bill.translatedTag') }}</span>
               </span>
               <div v-if="getMerchantDisplay(row).hasSub" class="mobile-card-sub">{{ getMerchantDisplay(row).sub }}</div>
             </div>
             <div class="mobile-card-meta-row">
               <div class="payment-cell-badge mobile-card-payment">
                 <span class="payment-mini-icon" v-html="getPaymentMiniSvg(row.payment)"></span>
-                <span>{{ row.payment || '-' }}</span>
+                <span>{{ row.payment ? translatePaymentChannel(row.payment, currentLocaleRef) : '-' }}</span>
               </div>
               <span class="mobile-type-tag" :class="row.type === '收入' ? 'is-income' : 'is-expense'">
-                {{ row.type || '支出' }}
+                {{ translateBillType(row.type || '支出', currentLocaleRef) }}
               </span>
             </div>
             <div class="mobile-card-cat-row">
-              <span class="mobile-cat-label">分类</span>
+              <span class="mobile-cat-label">{{ t('billImport.mobileTypeLabel') }}</span>
               <el-select
                 v-model="row.category"
                 size="small"
@@ -538,13 +538,13 @@
                 default-first-option
                 class="cat-inline-select mobile-cat-select"
                 :class="{ 'is-uncertain': row.isUncertain || row.category === '待确认' }"
-                :placeholder="row.type === '收入' ? '选择收入分类' : '选择支出分类'"
+                :placeholder="t('billImport.selectCatTypePh', { type: translateBillType(row.type || '支出', currentLocaleRef) })"
                 @change="onCategoryChange(row)"
               >
                 <el-option
                   v-for="c in getAvailableCategoriesForType(row.type)"
                   :key="c"
-                  :label="c"
+                  :label="translateCategoryName(c, currentLocaleRef)"
                   :value="c"
                 />
               </el-select>
@@ -559,21 +559,21 @@
       <!-- 预检 4 项大盘指标卡片 -->
       <div class="precheck-stat-grid">
         <div class="precheck-stat-card">
-          <span class="stat-label">解析笔数</span>
+          <span class="stat-label">{{ t('billImport.step3Parsed') }}</span>
           <span class="stat-val num-font">{{ tableData.length }}</span>
         </div>
         <div class="precheck-stat-card">
-          <span class="stat-label">预计入库</span>
+          <span class="stat-label">{{ t('billImport.step3EstimatedImport') }}</span>
           <span class="stat-val num-font" style="color: #10b981;">{{ finalImportCount }}</span>
         </div>
         <div class="precheck-stat-card">
-          <span class="stat-label">疑似重复</span>
+          <span class="stat-label">{{ t('billImport.step3Conflict') }}</span>
           <span class="stat-val num-font" :style="{ color: conflictCount > 0 ? '#f59e0b' : 'inherit' }">{{ conflictCount }}</span>
         </div>
         <div class="precheck-stat-card">
-          <span class="stat-label">分类状态</span>
+          <span class="stat-label">{{ t('billImport.step3CatStatus') }}</span>
           <div class="stat-badge-success">
-            <span>全部完成</span>
+            <span>{{ t('billImport.step3CatDone') }}</span>
             <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="3 8.5 6.5 12 13 4.5"></polyline>
             </svg>
@@ -587,11 +587,11 @@
           <div class="dedup-dot">
             <el-icon><WarningFilled /></el-icon>
           </div>
-          <span>识别到 <strong>{{ conflictCount }}</strong> 笔流水存在重复风险（同单号或跨渠道绑卡扣款）</span>
+          <span>{{ t('billImport.dedupBannerPrefix', { count: conflictCount }) }}</span>
         </div>
         <el-radio-group v-model="duplicatePolicy" size="small">
-          <el-radio-button value="auto_merge">跳过重复 (推荐)</el-radio-button>
-          <el-radio-button value="keep_all">全部保留</el-radio-button>
+          <el-radio-button value="auto_merge">{{ t('billImport.dedupSkip') }}</el-radio-button>
+          <el-radio-button value="keep_all">{{ t('billImport.dedupKeep') }}</el-radio-button>
         </el-radio-group>
       </div>
 
@@ -603,23 +603,23 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            冲突流水比对详情 (共 {{ conflictCount }} 笔)
+            {{ t('billImport.conflictCompareTitle', { count: conflictCount }) }}
           </span>
-          <span class="conflict-policy-hint">已按「{{ duplicatePolicy === 'auto_merge' ? '跳过重复' : '全部保留' }}」策略标记</span>
+          <span class="conflict-policy-hint">{{ t('billImport.conflictPolicyHint', { policy: duplicatePolicy === 'auto_merge' ? t('billImport.policySkipShort') : t('billImport.policyKeepShort') }) }}</span>
         </div>
         <div class="conflict-compare-list">
           <div v-for="(item, idx) in tableData.filter(r => r.isConflict)" :key="idx" class="conflict-compare-item">
             <div class="conflict-info-left">
               <span class="conflict-time">{{ formatTime(item.time) }}</span>
-              <strong class="conflict-payee">{{ getMerchantDisplay(item).title }}</strong>
+              <strong class="conflict-payee">{{ getMerchantTitleText(item) }}</strong>
               <span v-if="getMerchantDisplay(item).hasSub" class="conflict-detail">{{ getMerchantDisplay(item).sub }}</span>
             </div>
             <div class="conflict-info-right">
               <span class="num-font conflict-amount" :class="item.type === '支出' ? 'amount-expense' : 'amount-income'">
-                {{ item.type === '支出' ? '-' : '+' }}¥{{ Number(item.amount || 0).toFixed(2) }}
+                {{ item.type === '支出' ? '-' : '+' }}{{ formatImportAmount(item.amount) }}
               </span>
               <span class="conflict-reason-badge">
-                {{ item.conflictReason || '同渠道或绑卡重复' }}
+                {{ item.conflictReason || t('billImport.conflictDefaultReason') }}
               </span>
             </div>
           </div>
@@ -636,12 +636,12 @@
           style="width: 100%"
           :row-class-name="step3TableRowClassName"
         >
-          <el-table-column label="交易时间" min-width="130" class-name="num-font">
+          <el-table-column :label="t('billImport.colTime')" min-width="130" class-name="num-font">
             <template #default="{ row }">
               <span class="table-cell-time">{{ formatTime(row.time) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="分类" min-width="120">
+          <el-table-column :label="t('billImport.colCategory')" min-width="120">
             <template #default="{ row }">
               <div class="cat-readonly-cell">
                 <span class="cat-readonly-tag">
@@ -649,17 +649,17 @@
                     <rect x="2" y="2" width="8" height="8" rx="2"></rect>
                     <path d="M4 6h4M6 4v4"></path>
                   </svg>
-                  {{ row.category || '未分类' }}
+                  {{ translateCategoryName(row.category, currentLocaleRef) }}
                 </span>
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="交易对方 / 说明" min-width="190">
+          <el-table-column :label="t('billImport.colCounterpartyDesc')" min-width="190">
             <template #default="{ row }">
               <div class="cell-merchant-product is-double-line">
                 <span class="cell-title">
-                  <span>{{ getMerchantDisplay(row).title }}</span>
-                  <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag" :title="'原始商户: ' + row.rawPayee">转译</span>
+                  <span>{{ getMerchantTitleText(row) }}</span>
+                  <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag" :title="t('bill.rawMerchantTip', { raw: row.rawPayee })">{{ t('bill.translatedTag') }}</span>
                 </span>
                 <template v-if="getMerchantDisplay(row).hasSub">
                   <span class="cell-divider">·</span>
@@ -668,31 +668,31 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="支付方式" prop="payment" min-width="120">
+          <el-table-column :label="t('billImport.colPayment')" prop="payment" min-width="120">
             <template #default="{ row }">
               <div class="payment-cell-badge">
                 <span class="payment-mini-icon" v-html="getPaymentMiniSvg(row.payment)"></span>
-                <span style="overflow: hidden; text-overflow: ellipsis;">{{ row.payment || '-' }}</span>
+                <span style="overflow: hidden; text-overflow: ellipsis;">{{ row.payment ? translatePaymentChannel(row.payment, currentLocaleRef) : '-' }}</span>
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="金额 (CNY)" min-width="100" align="right">
+          <el-table-column :label="t('billImport.colAmount', { currency: localePrefsRef.currency })" min-width="105" align="right">
             <template #default="{ row }">
               <div class="num-font amount-main" :class="row.type === '支出' ? 'amount-expense' : 'amount-income'">
-                {{ row.type === '支出' ? '-' : '+' }}¥{{ Number(row.amount || 0).toFixed(2) }}
+                {{ row.type === '支出' ? '-' : '+' }}{{ formatImportAmount(row.amount) }}
               </div>
               <div v-if="row.isForeign && row.rawAmount" class="num-font amount-sub">{{ row.rawAmount }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="状态" min-width="95" align="center">
+          <el-table-column :label="t('billImport.colStatus')" min-width="102" align="center">
             <template #default="{ row }">
-              <el-tooltip v-if="row.isConflict" :content="row.conflictReason || '疑似与历史账单或跨渠道绑卡重复'" placement="top">
+              <el-tooltip v-if="row.isConflict" :content="row.conflictReason || t('billImport.conflictTooltipDefault')" placement="top">
                 <span :class="duplicatePolicy === 'auto_merge' ? 'custom-table-tag tag-status-conflict-skip' : 'custom-table-tag tag-status-conflict-keep'">
-                  {{ duplicatePolicy === 'auto_merge' ? '重复·跳过' : '重复·保留' }}
+                  {{ duplicatePolicy === 'auto_merge' ? t('billImport.statusConflictSkip') : t('billImport.statusConflictKeep') }}
                 </span>
               </el-tooltip>
-              <span v-else-if="row.isForeign" class="custom-table-tag tag-status-foreign">外币折算</span>
-              <span v-else class="custom-table-tag tag-status-normal">正常入库</span>
+              <span v-else-if="row.isForeign" class="custom-table-tag tag-status-foreign">{{ t('billImport.statusForeign') }}</span>
+              <span v-else class="custom-table-tag tag-status-normal">{{ t('billImport.statusNormal') }}</span>
             </template>
           </el-table-column>
         </el-table>
@@ -712,26 +712,26 @@
               <div class="mobile-card-head-left">
                 <span class="table-cell-time num-font">{{ formatTime(row.time) }}</span>
                 <span v-if="row.isConflict" :class="duplicatePolicy === 'auto_merge' ? 'custom-table-tag tag-status-conflict-skip' : 'custom-table-tag tag-status-conflict-keep'">
-                  {{ duplicatePolicy === 'auto_merge' ? '重复·跳过' : '重复·保留' }}
+                  {{ duplicatePolicy === 'auto_merge' ? t('billImport.statusConflictSkip') : t('billImport.statusConflictKeep') }}
                 </span>
-                <span v-else-if="row.isForeign" class="custom-table-tag tag-status-foreign">外币折算</span>
-                <span v-else class="custom-table-tag tag-status-normal">正常入库</span>
+                <span v-else-if="row.isForeign" class="custom-table-tag tag-status-foreign">{{ t('billImport.statusForeign') }}</span>
+                <span v-else class="custom-table-tag tag-status-normal">{{ t('billImport.statusNormal') }}</span>
               </div>
               <div class="mobile-card-amount-wrap">
                 <div class="num-font amount-main" :class="row.type === '支出' ? 'amount-expense' : 'amount-income'">
-                  {{ row.type === '支出' ? '-' : '+' }}¥{{ Number(row.amount || 0).toFixed(2) }}
+                  {{ row.type === '支出' ? '-' : '+' }}{{ formatImportAmount(row.amount) }}
                 </div>
                 <div v-if="row.isForeign && row.rawAmount" class="num-font amount-sub">{{ row.rawAmount }}</div>
               </div>
             </div>
             <div class="mobile-card-merchant">
               <span class="cell-title">
-                <span>{{ getMerchantDisplay(row).title }}</span>
-                <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag" :title="'原始商户: ' + row.rawPayee">转译</span>
+                <span>{{ getMerchantTitleText(row) }}</span>
+                <span v-if="row.rawPayee && row.rawPayee !== row.payee" class="cleaned-tag" :title="t('bill.rawMerchantTip', { raw: row.rawPayee })">{{ t('bill.translatedTag') }}</span>
               </span>
               <div v-if="getMerchantDisplay(row).hasSub" class="mobile-card-sub">{{ getMerchantDisplay(row).sub }}</div>
               <div v-if="row.isConflict" class="mobile-conflict-reason">
-                {{ row.conflictReason || '疑似与历史账单或跨渠道绑卡重复' }}
+                {{ row.conflictReason || t('billImport.conflictTooltipDefault') }}
               </div>
             </div>
             <div class="mobile-card-meta-row">
@@ -740,11 +740,11 @@
                   <rect x="2" y="2" width="8" height="8" rx="2"></rect>
                   <path d="M4 6h4M6 4v4"></path>
                 </svg>
-                {{ row.category || '未分类' }}
+                {{ translateCategoryName(row.category, currentLocaleRef) }}
               </span>
               <div class="payment-cell-badge mobile-card-payment">
                 <span class="payment-mini-icon" v-html="getPaymentMiniSvg(row.payment)"></span>
-                <span>{{ row.payment || '-' }}</span>
+                <span>{{ row.payment ? translatePaymentChannel(row.payment, currentLocaleRef) : '-' }}</span>
               </div>
             </div>
           </div>
@@ -755,25 +755,25 @@
     <!-- ================= 步骤 4：完成入库 ================= -->
     <div v-else-if="currentStep === 3" class="step-main-body finish-wrap">
       <div class="finish-icon-circle"><el-icon><Check /></el-icon></div>
-      <h3 class="finish-title">账单导入完成</h3>
-      <p class="finish-desc">{{ getChannelName(currentChannel) }}流水已成功记入账本，重复记录已按所选策略处理。</p>
+      <h3 class="finish-title">{{ t('billImport.finishTitle') }}</h3>
+      <p class="finish-desc">{{ t('billImport.finishDesc', { channel: getChannelName(currentChannel) }) }}</p>
 
       <div class="report-card-grid">
         <div class="report-card-item">
-          <div class="stat-label" style="margin-bottom: 4px;">新增入库</div>
-          <div class="stat-val num-font" style="color: #10b981;">{{ finalImportCount }} 笔</div>
+          <div class="stat-label" style="margin-bottom: 4px;">{{ t('billImport.reportAdded') }}</div>
+          <div class="stat-val num-font" style="color: #10b981;">{{ t('bill.countUnit', { count: finalImportCount }) }}</div>
         </div>
         <div class="report-card-item">
-          <div class="stat-label" style="margin-bottom: 4px;">去重过滤</div>
-          <div class="stat-val num-font" style="color: #f59e0b;">{{ finalSkippedCount }} 笔</div>
+          <div class="stat-label" style="margin-bottom: 4px;">{{ t('billImport.reportSkipped') }}</div>
+          <div class="stat-val num-font" style="color: #f59e0b;">{{ t('bill.countUnit', { count: finalSkippedCount }) }}</div>
         </div>
         <div class="report-card-item">
-          <div class="stat-label" style="margin-bottom: 4px;">外币折算</div>
-          <div class="stat-val num-font" style="color: #06b6d4;">{{ foreignCount }} 笔</div>
+          <div class="stat-label" style="margin-bottom: 4px;">{{ t('billImport.reportForeign') }}</div>
+          <div class="stat-val num-font" style="color: #06b6d4;">{{ t('bill.countUnit', { count: foreignCount }) }}</div>
         </div>
         <div class="report-card-item">
-          <div class="stat-label" style="margin-bottom: 4px;">入库总额</div>
-          <div class="stat-val num-font" style="color: var(--theme-light, #60a5fa);">¥ {{ finalTotalAmount }}</div>
+          <div class="stat-label" style="margin-bottom: 4px;">{{ t('billImport.reportAmount') }}</div>
+          <div class="stat-val num-font" style="color: var(--theme-light, #60a5fa);">{{ formatImportAmount(finalTotalAmount) }}</div>
         </div>
       </div>
     </div>
@@ -782,42 +782,42 @@
     <template #footer>
       <div class="import-dialog-footer">
         <div class="import-footer-summary">
-          <span v-if="currentStep === 0">当前渠道：<strong style="color: var(--text-main);">{{ getChannelName(currentChannel) }}</strong></span>
+          <span v-if="currentStep === 0">{{ t('billImport.footerChannel') }}<strong style="color: var(--text-main);">{{ getChannelName(currentChannel) }}</strong></span>
           <span v-else-if="currentStep === 1">
-            待确认：<strong class="num-font" :style="{ color: uncertainCount > 0 ? '#f59e0b' : '#10b981' }">{{ uncertainCount }} 笔</strong>
+            {{ t('billImport.footerUncertain') }}<strong class="num-font" :style="{ color: uncertainCount > 0 ? '#f59e0b' : '#10b981' }">{{ t('bill.countUnit', { count: uncertainCount }) }}</strong>
           </span>
           <span v-else-if="currentStep === 2">
-            预计入库金额：<strong class="num-font" style="color: var(--theme-light);">¥ {{ finalTotalAmount }}</strong>
+            {{ t('billImport.footerImportAmt') }}<strong class="num-font" style="color: var(--theme-light);">{{ formatImportAmount(finalTotalAmount) }}</strong>
           </span>
           <span v-else-if="currentStep === 3">
-            已成功同步至主账本
+            {{ t('billImport.footerSynced') }}
           </span>
         </div>
 
         <div class="import-footer-actions">
           <!-- 步骤 1 底部按钮 -->
           <template v-if="currentStep === 0">
-            <el-button class="btn-action btn-toolbar-reset" @click="dialogVisible = false">取消</el-button>
-            <el-button class="btn-action btn-toolbar-search" type="primary" :loading="isPrechecking" @click="handleStep0Next">下一步</el-button>
+            <el-button class="btn-action btn-toolbar-reset" @click="dialogVisible = false">{{ t('common.cancel') }}</el-button>
+            <el-button class="btn-action btn-toolbar-search" type="primary" :loading="isPrechecking" @click="handleStep0Next">{{ t('billImport.nextStep') }}</el-button>
           </template>
 
           <!-- 步骤 2 底部按钮 -->
           <template v-else-if="currentStep === 1">
-            <el-button class="btn-action btn-toolbar-reset" @click="goToStep(0)">上一步</el-button>
-            <el-button class="btn-action btn-toolbar-search" type="primary" @click="handleStep1Next">下一步</el-button>
+            <el-button class="btn-action btn-toolbar-reset" @click="goToStep(0)">{{ t('billImport.prevStep') }}</el-button>
+            <el-button class="btn-action btn-toolbar-search" type="primary" @click="handleStep1Next">{{ t('billImport.nextStep') }}</el-button>
           </template>
 
           <!-- 步骤 3 底部按钮 -->
           <template v-else-if="currentStep === 2">
-            <el-button class="btn-action btn-toolbar-reset" @click="goToStep(1)">上一步</el-button>
+            <el-button class="btn-action btn-toolbar-reset" @click="goToStep(1)">{{ t('billImport.prevStep') }}</el-button>
             <el-button class="btn-action btn-toolbar-create" type="primary" :loading="isSubmitting" @click="executeImport">
-              确认入库 ({{ finalImportCount }} 笔)
+              {{ t('billImport.confirmImportBtn', { count: finalImportCount }) }}
             </el-button>
           </template>
 
           <!-- 步骤 4 底部按钮 -->
           <template v-else-if="currentStep === 3">
-            <el-button class="btn-action btn-toolbar-search" type="primary" @click="finishAndClose">完成并查看账单</el-button>
+            <el-button class="btn-action btn-toolbar-search" type="primary" @click="finishAndClose">{{ t('billImport.finishCloseBtn') }}</el-button>
           </template>
         </div>
       </div>
@@ -827,11 +827,17 @@
 
 <script setup>
 import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { Check, UploadFilled, Document, WarningFilled } from '@element-plus/icons-vue';
 import { ElMessage, ElNotification } from 'element-plus';
 import { request } from '@/utils/request.js';
 import { getStoredLoginUser } from '@/utils/auth.js';
-import dayjs from 'dayjs';
+import { currentLocaleRef, localePrefsRef } from '@/i18n/index.js';
+import { translateCategoryName, translateBillType, translatePaymentChannel } from '@/i18n/enums.js';
+import { formatCurrencyAmount, formatLocalizedDate } from '@/utils/localePrefs.js';
+
+const { t } = useI18n();
+const formatImportAmount = (val) => formatCurrencyAmount(Math.abs(Number(val || 0)), localePrefsRef.value);
 
 const currentUser = ref(getStoredLoginUser());
 const isAdmin = computed(() => Number(currentUser.value?.perm || 0) >= 10);
@@ -999,8 +1005,8 @@ const selectChannel = (channel) => {
 };
 
 const getChannelName = (ch) => {
-  const names = { wechat: '微信支付', alipay: '支付宝', bank: '银行卡流水', paypal: 'PayPal' };
-  return names[ch] || '所选渠道';
+  const key = ['wechat', 'alipay', 'bank', 'paypal'].includes(ch) ? ch : 'default';
+  return t(`billImport.channels.${key}`);
 };
 
 const formatFileSize = (bytes) => {
@@ -1012,7 +1018,7 @@ const formatFileSize = (bytes) => {
 };
 
 const formatTime = (time) => {
-  return time ? dayjs(time).format('YYYY-MM-DD HH:mm:ss') : '-';
+  return time ? formatLocalizedDate(time, { ...localePrefsRef.value, withTime: true }) : '-';
 };
 
 const getMerchantDisplay = (row) => {
@@ -1030,7 +1036,7 @@ const getMerchantDisplay = (row) => {
   // 1. 当收款方为空或无效符号时，智能从商品说明/交易摘要中提取商户名与业务子项
   if (isInvalidPayee) {
     if (!detail) {
-      return { title: '其他收支', sub: '', hasSub: false };
+      return { title: '其他收支', sub: '', hasSub: false, isOtherFallback: true };
     }
 
     // 匹配如 "网易BUFF出售-印花|TYLOO (全息) | 2020 RMR" -> brand: "网易BUFF", sub: "出售 印花|TYLOO..."
@@ -1073,6 +1079,11 @@ const getMerchantDisplay = (row) => {
   }
 
   return { title: payee, sub: detail, hasSub: true };
+};
+
+const getMerchantTitleText = (row) => {
+  const disp = getMerchantDisplay(row);
+  return disp.isOtherFallback ? translateCategoryName('其他收支', currentLocaleRef.value) : disp.title;
 };
 
 const resetBatchCategoryState = () => {
@@ -1129,11 +1140,11 @@ watch(() => currentStep.value, () => {
 const handleStep0Next = async () => {
   resetBatchCategoryState();
   if (isAdmin.value && !targetUserId.value) {
-    ElMessage.warning('管理员代导入账单必须先选择归属普通用户');
+    ElMessage.warning(t('billImport.errAdminTarget'));
     return;
   }
   if (!uploadedFile.value) {
-    ElMessage.warning('请先点击卡片或拖入要导入的账单文件');
+    ElMessage.warning(t('billImport.errNoFile'));
     return;
   }
 
@@ -1156,27 +1167,27 @@ const handleStep0Next = async () => {
       }));
 
       if (tableData.value.length === 0) {
-        ElMessage.warning('未能从文件中解析到有效账单数据，请检查文件格式');
+        ElMessage.warning(t('billImport.errEmptyParsed'));
         return;
       }
 
       if (vo.isChannelCorrected && vo.channel) {
         currentChannel.value = vo.channel;
         ElNotification({
-          title: '智能渠道纠偏',
-          message: vo.correctionNotice || `检测到该文件为【${getChannelName(vo.channel)}】账单，已自动切换解析引擎`,
+          title: t('billImport.correctedTitle'),
+          message: vo.correctionNotice || t('billImport.correctedMsg', { channel: getChannelName(vo.channel) }),
           type: 'info',
           duration: 4500
         });
       }
 
-      ElMessage.success(`预检完成：共解析 ${vo.totalCount} 笔，自动分类 ${vo.autoCategorizedCount} 笔`);
+      ElMessage.success(t('billImport.precheckSuccess', { total: vo.totalCount, auto: vo.autoCategorizedCount }));
       goToStep(1);
     } else {
-      ElMessage.error(res.msg || '账单预检解析失败');
+      ElMessage.error(res.msg || t('billImport.precheckFailed'));
     }
   } catch (err) {
-    ElMessage.error(err.response?.data?.msg || '网络异常或服务无响应，预检失败');
+    ElMessage.error(err.response?.data?.msg || t('billImport.networkPrecheckFailed'));
   } finally {
     isPrechecking.value = false;
   }
@@ -1205,7 +1216,7 @@ const handleStep1Next = () => {
         }
       }
     });
-    ElMessage.warning(`尚有 ${uncertainCount.value} 笔流水未确认分类，请核对后再继续`);
+    ElMessage.warning(t('billImport.uncertainBlockWarn', { count: uncertainCount.value }));
     return;
   }
   goToStep(2);
@@ -1259,7 +1270,7 @@ const autoAssignUncertainToOther = () => {
     }
   });
   guardrailBannerVisible.value = false;
-  ElMessage.success('已自动将所有待确认账单归入其他收支');
+  ElMessage.success(t('billImport.autoAssignedSuccess'));
 };
 
 const applyBannerCategory = () => {
@@ -1272,7 +1283,7 @@ const applyBannerCategory = () => {
   });
   guardrailBannerVisible.value = false;
   bannerTargetCategory.value = '';
-  ElMessage.success('批量应用分类成功');
+  ElMessage.success(t('billImport.batchBannerApplied'));
 };
 
 const applyBatchCategory = () => {
@@ -1283,7 +1294,7 @@ const applyBatchCategory = () => {
   });
   batchTargetCategory.value = '';
   clearSelection();
-  ElMessage.success('批量修改分类成功');
+  ElMessage.success(t('billImport.batchRowsApplied'));
 };
 
 const clearSelection = () => {
@@ -1328,10 +1339,10 @@ const executeImport = async () => {
       goToStep(3);
       emit('success');
     } else {
-      ElMessage.error(res.msg || '账单落库入账失败');
+      ElMessage.error(res.msg || t('billImport.importFailed'));
     }
   } catch (err) {
-    ElMessage.error(err.response?.data?.msg || '系统异常，入库失败');
+    ElMessage.error(err.response?.data?.msg || t('billImport.systemImportFailed'));
   } finally {
     isSubmitting.value = false;
   }

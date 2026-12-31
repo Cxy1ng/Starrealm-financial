@@ -5,15 +5,15 @@
         <el-input
             v-model="data.name"
             class="search-input"
-            placeholder="输入分类名以查询"
+            :placeholder="t('category.searchPh')"
             clearable
             :prefix-icon="Search"
             @keydown.enter.prevent="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
-        <el-button type="success" :icon="Plus" @click="handleAdd">添加分类</el-button>
-        <el-button type="danger" :icon="Delete" :disabled="!data.ids.length" @click="delBatch">批量删除</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">{{ t('common.query') }}</el-button>
+        <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">{{ t('common.reset') }}</el-button>
+        <el-button type="success" :icon="Plus" @click="handleAdd">{{ t('category.addBtn') }}</el-button>
+        <el-button type="danger" :icon="Delete" :disabled="!data.ids.length" @click="delBatch">{{ t('common.batchDelete') }}</el-button>
       </div>
     </el-card>
     <el-card style="margin-top: 10px">
@@ -27,19 +27,29 @@
                 @selection-change="handleSelectionChange"
                 >
         <template #empty>
-          <el-empty description="暂无收支分类数据" :image-size="68" />
+          <el-empty :description="t('category.emptyText')" :image-size="68" />
         </template>
         <el-table-column type="selection" width="55" align="center"/>
         <el-table-column label="ID" prop="id" sortable width="80" align="center" />
-        <el-table-column label="分类名称" prop="name" min-width="160" show-overflow-tooltip/>
-        <el-table-column label="收支类型" prop="type" width="120" align="center">
+        <el-table-column :label="t('category.colName')" prop="name" min-width="180" show-overflow-tooltip>
+          <template #default="scope">
+            <span>{{ scope.row.name }}</span>
+            <span
+                v-if="currentLocaleRef !== 'zh-CN' && translateCategoryName(scope.row.name, currentLocaleRef) !== scope.row.name"
+                style="margin-left: 6px; font-size: 12px; color: var(--el-text-color-secondary);"
+            >
+              ({{ translateCategoryName(scope.row.name, currentLocaleRef) }})
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('category.colType')" prop="type" width="128" align="center">
           <template #default="scope">
             <el-tag :type="scope.row.type === '收入' ? 'success' : 'danger'" size="small" effect="light">
-              {{ scope.row.type }}
+              {{ translateBillType(scope.row.type, currentLocaleRef) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="160" fixed="right">
+        <el-table-column :label="t('common.actions')" align="center" width="170" fixed="right">
           <template #default="scope">
             <div class="table-action-group">
               <el-button
@@ -47,7 +57,7 @@
                   type="primary"
                   @click="handleUpdate(scope.row)"
                   :icon="Edit">
-                编辑
+                {{ t('common.edit') }}
               </el-button>
               <el-button
                   link
@@ -55,7 +65,7 @@
                   @click="handleDelete(scope.row.id)"
                   :icon="Delete"
               >
-                删除
+                {{ t('common.delete') }}
               </el-button>
             </div>
           </template>
@@ -75,23 +85,23 @@
         </template>
       </div>
     </el-card>
-    <el-dialog v-model="data.formVisible" title="分类详情" width="min(calc(480px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
-      <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
-        <el-form-item label="分类名称" prop="name">
-          <el-input v-model="data.form.name" placeholder="请输入分类名称" />
+    <el-dialog v-model="data.formVisible" :title="t('category.dialogTitle')" width="min(calc(480px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
+      <el-form ref="formRef" :rules="rules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
+        <el-form-item :label="t('category.nameLabel')" prop="name">
+          <el-input v-model="data.form.name" :placeholder="t('category.namePh')" />
         </el-form-item>
-        <el-form-item label="收支类型" prop="type">
+        <el-form-item :label="t('category.typeLabel')" prop="type">
           <el-select style="width: 100%;" v-model="data.form.type">
-            <el-option value="收入" />
-            <el-option value="支出" />
+            <el-option value="收入" :label="translateBillType('收入', currentLocaleRef)" />
+            <el-option value="支出" :label="translateBillType('支出', currentLocaleRef)" />
           </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button @click="data.formVisible = false">取消</el-button>
+          <el-button @click="data.formVisible = false">{{ t('common.cancel') }}</el-button>
           <el-button type="primary" @click="save">
-            保存
+            {{ t('common.save') }}
           </el-button>
         </div>
       </template>
@@ -100,13 +110,18 @@
 </template>
 
 <script setup>
-import {reactive, ref} from "vue";
-import {Delete, Edit, Search, Refresh, Plus} from "@element-plus/icons-vue";
-import {ElMessage, ElMessageBox} from "element-plus";
+import { computed, reactive, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { Delete, Edit, Search, Refresh, Plus } from "@element-plus/icons-vue";
+import { ElMessage, ElMessageBox } from "element-plus";
 import PageSkeleton from "@/components/PageSkeleton.vue";
-import {useSkeletonBuffer} from "@/composables/useSkeletonBuffer.js";
-import {request} from "@/utils/request.js";
-import {getStoredLoginUser} from "@/utils/auth.js";
+import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
+import { request } from "@/utils/request.js";
+import { getStoredLoginUser } from "@/utils/auth.js";
+import { currentLocaleRef } from "@/i18n/index.js";
+import { translateBillType, translateCategoryName } from "@/i18n/enums.js";
+
+const { t } = useI18n();
 
 const data = reactive({
   user: getStoredLoginUser(),
@@ -117,138 +132,139 @@ const data = reactive({
   pageSize: 10,
   total: 0,
   formVisible: false,
-  ids:[],
-  rules: {
-    name: [
-      {required: true, message: '请输入分类名称', trigger: 'blur'},
-    ],
-    type: [
-      {required: true, message: '请输入收支类型', trigger: 'blur'},
-    ]
-  }
-})
+  ids: []
+});
 
-const formRef = ref()
+const rules = computed(() => ({
+  name: [
+    { required: true, message: t("category.nameRequired"), trigger: "blur" }
+  ],
+  type: [
+    { required: true, message: t("category.typeRequired"), trigger: "blur" }
+  ]
+}));
 
-const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer()
+const formRef = ref();
+
+const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer();
 
 const load = () => {
-  const loadSeq = beginLoad()
-  request.get('/categories', {
+  const loadSeq = beginLoad();
+  request.get("/categories", {
     params: {
       pageNum: data.pageNum,
       pageSize: data.pageSize,
-      name: data.name,
+      name: data.name
     }
   }).then(res => {
     if (res.code === 200 && res.data) {
-      data.tableData = res.data.list || []
-      data.total = res.data.total || 0
+      data.tableData = res.data.list || [];
+      data.total = res.data.total || 0;
     } else {
-      data.tableData = []
-      data.total = 0
-      if (res.msg) ElMessage.warning(res.msg)
+      data.tableData = [];
+      data.total = 0;
+      if (res.msg) ElMessage.warning(res.msg);
     }
   }).finally(() => {
-    endLoad(loadSeq)
-  })
-}
-load()
+    endLoad(loadSeq);
+  });
+};
+load();
 
 const handleSearch = () => {
-  data.pageNum = 1
-  load()
-}
+  data.pageNum = 1;
+  load();
+};
 
 const reset = () => {
-  data.name = null
-  data.pageNum = 1
-  load()
-}
+  data.name = null;
+  data.pageNum = 1;
+  load();
+};
 
 const handleAdd = () => {
-  data.formVisible = true
-  data.form = {}
-}
+  data.formVisible = true;
+  data.form = {};
+};
 
 const handleUpdate = (row) => {
-  data.form = JSON.parse(JSON.stringify(row))
-  data.formVisible = true
-}
+  data.form = JSON.parse(JSON.stringify(row));
+  data.formVisible = true;
+};
 
 const handleDelete = (id) => {
-  ElMessageBox.confirm('删除分类是永久且不可逆的。您确定要删除吗？','删除确认',{
-    confirmButtonText: '确认',
-    cancelButtonText: '取消',
-    type: 'warning',
+  ElMessageBox.confirm(t("category.delConfirm"), t("category.delTitle"), {
+    confirmButtonText: t("common.confirm"),
+    cancelButtonText: t("common.cancel"),
+    type: "warning"
   }).then(() => {
-    request.delete('/categories/' + id).then(res=>{
+    request.delete("/categories/" + id).then(res => {
       if (res.code === 200) {
-        ElMessage.success('操作成功')
-        load()
+        ElMessage.success(t("category.opSuccess"));
+        load();
       } else {
-        ElMessage.error(res.msg)
+        ElMessage.error(res.msg);
       }
-    })
-  }).catch()
-}
+    });
+  }).catch(() => {});
+};
 
 const handleSelectionChange = (rows) => {
-  data.ids = rows.map(row => row.id)
-}
+  data.ids = rows.map(row => row.id);
+};
 
 const save = () => {
   formRef.value.validate((valid) => {
     if (valid) {
-      data.form.id ? update() : add()
+      data.form.id ? update() : add();
     }
-  })
-}
+  });
+};
 
 const add = () => {
-  request.post('/categories', data.form).then(res => {
+  request.post("/categories", data.form).then(res => {
     if (res.code === 200) {
-      data.formVisible = false
-      ElMessage.success('操作成功')
-      load()
+      data.formVisible = false;
+      ElMessage.success(t("category.opSuccess"));
+      load();
     } else {
-      ElMessage.error(res.msg)
+      ElMessage.error(res.msg);
     }
-  })
-}
+  });
+};
 
 const update = () => {
-  request.put('/categories/' + data.form.id, data.form).then(res => {
+  request.put("/categories/" + data.form.id, data.form).then(res => {
     if (res.code === 200) {
-      data.formVisible = false
-      ElMessage.success('操作成功')
-      load()
+      data.formVisible = false;
+      ElMessage.success(t("category.opSuccess"));
+      load();
     } else {
-      ElMessage.error(res.msg)
+      ElMessage.error(res.msg);
     }
-  })
-}
+  });
+};
 
 const delBatch = () => {
   if (data.ids.length === 0) {
-    ElMessage.warning('请选择数据')
+    ElMessage.warning(t("category.selectFirst"));
   } else {
-    ElMessageBox.confirm('删除分类是永久且不可逆的。您确定要删除吗？','删除确认',{
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
-      type: 'warning',
+    ElMessageBox.confirm(t("category.delConfirm"), t("category.delTitle"), {
+      confirmButtonText: t("common.confirm"),
+      cancelButtonText: t("common.cancel"),
+      type: "warning"
     }).then(() => {
-      request.delete('/categories/batch', {data: data.ids}).then(res => {
+      request.delete("/categories/batch", { data: data.ids }).then(res => {
         if (res.code === 200) {
-          ElMessage.success('操作成功')
-          load()
+          ElMessage.success(t("category.opSuccess"));
+          load();
         } else {
-          ElMessage.error(res.msg)
+          ElMessage.error(res.msg);
         }
-      })
-    }).catch()
+      });
+    }).catch(() => {});
   }
-}
+};
 </script>
 
 <style scoped>

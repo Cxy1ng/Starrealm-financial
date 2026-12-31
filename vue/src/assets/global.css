@@ -2246,3 +2246,110 @@ img.sr-img-fallback {
     height: min(calc(36px * var(--app-font-scale, 1)), 38px) !important;
   }
 }
+
+/* ================= 全局告警提示条 (el-alert) 明暗高对比度主题适配 ================= */
+.el-alert {
+  border-radius: 10px !important;
+  padding: 10px 14px !important;
+  align-items: center !important;
+}
+
+.el-alert .el-alert__title {
+  font-size: calc(13px * var(--app-font-scale, 1)) !important;
+  line-height: 1.55 !important;
+  font-weight: 500 !important;
+}
+
+.el-alert .el-alert__icon {
+  font-size: calc(16px * var(--app-font-scale, 1)) !important;
+}
+
+html:not(.dark) .el-alert.el-alert--info.is-light {
+  background-color: rgba(var(--theme-rgb), 0.08) !important;
+  border: 1px solid rgba(var(--theme-rgb), 0.24) !important;
+  color: #1e293b !important;
+}
+
+html:not(.dark) .el-alert.el-alert--info.is-light .el-alert__icon {
+  color: var(--el-color-primary) !important;
+}
+
+html:not(.dark) .el-alert.el-alert--info.is-light .el-alert__title,
+html:not(.dark) .el-alert.el-alert--info.is-light .el-alert__description {
+  color: #1e293b !important;
+}
+
+html.dark .el-alert.el-alert--info.is-light {
+  background-color: rgba(var(--theme-rgb), 0.14) !important;
+  border: 1px solid rgba(var(--theme-rgb), 0.36) !important;
+  color: #e2e8f0 !important;
+}
+
+html.dark .el-alert.el-alert--info.is-light .el-alert__icon {
+  color: var(--el-color-primary-light-3, #60a5fa) !important;
+}
+
+html.dark .el-alert.el-alert--info.is-light .el-alert__title,
+html.dark .el-alert.el-alert--info.is-light .el-alert__description {
+  color: #e2e8f0 !important;
+}
+
+html:not(.dark) .el-alert.el-alert--warning.is-light {
+  background-color: rgba(245, 158, 11, 0.1) !important;
+  border: 1px solid rgba(217, 119, 6, 0.28) !important;
+  color: #78350f !important;
+}
+
+html:not(.dark) .el-alert.el-alert--warning.is-light .el-alert__icon {
+  color: #d97706 !important;
+}
+
+html:not(.dark) .el-alert.el-alert--warning.is-light .el-alert__title,
+html:not(.dark) .el-alert.el-alert--warning.is-light .el-alert__description {
+  color: #78350f !important;
+}
+
+html.dark .el-alert.el-alert--warning.is-light {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+  border: 1px solid rgba(251, 191, 36, 0.34) !important;
+  color: #fef3c7 !important;
+}
+
+html.dark .el-alert.el-alert--warning.is-light .el-alert__icon {
+  color: #fbbf24 !important;
+}
+
+html.dark .el-alert.el-alert--warning.is-light .el-alert__title,
+html.dark .el-alert.el-alert--warning.is-light .el-alert__description {
+  color: #fef3c7 !important;
+}
+
+html.dark .el-alert.el-alert--success.is-light {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border: 1px solid rgba(52, 211, 153, 0.34) !important;
+  color: #d1fae5 !important;
+}
+
+html.dark .el-alert.el-alert--success.is-light .el-alert__icon {
+  color: #34d399 !important;
+}
+
+html.dark .el-alert.el-alert--success.is-light .el-alert__title,
+html.dark .el-alert.el-alert--success.is-light .el-alert__description {
+  color: #d1fae5 !important;
+}
+
+html.dark .el-alert.el-alert--error.is-light {
+  background-color: rgba(239, 68, 68, 0.14) !important;
+  border: 1px solid rgba(248, 113, 113, 0.36) !important;
+  color: #fee2e2 !important;
+}
+
+html.dark .el-alert.el-alert--error.is-light .el-alert__icon {
+  color: #f87171 !important;
+}
+
+html.dark .el-alert.el-alert--error.is-light .el-alert__title,
+html.dark .el-alert.el-alert--error.is-light .el-alert__description {
+  color: #fee2e2 !important;
+}
