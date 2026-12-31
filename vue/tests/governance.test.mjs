@@ -33,7 +33,14 @@ test('小黑屋剩余整改重发次数与管理员再隐藏拦截边界正确',
 
 test('陶片放逐模块/动作中文标签与前端 5 分钟/30 天回滚权限判定正确', () => {
   assert.equal(formatAuditModuleLabel('BILL'), '账单流水')
+  assert.equal(formatAuditModuleLabel('AUTH'), '登录会话')
+  assert.equal(formatAuditModuleLabel('SITE_CONFIG'), '站点配置')
   assert.equal(formatAuditActionLabel('HIDE'), '移入小黑屋')
+  assert.equal(formatAuditActionLabel('BATCH_CREATE'), '批量入账')
+  assert.equal(formatAuditActionLabel('REVOKE_SESSION'), '下线设备')
+  assert.equal(formatAuditActionLabel('REVOKE_OTHER_SESSIONS'), '下线其他设备')
+  assert.equal(formatAuditActionLabel('DEREGISTER_PURGED'), '到期注销清理')
+  assert.equal(formatAuditActionLabel('REPORT'), '内容举报')
   assert.equal(formatRollbackStatusLabel('ROLLED_BACK'), '已回滚')
 
   const now = 1_700_000_000_000

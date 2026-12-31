@@ -7,18 +7,18 @@
             <el-icon :size="22"><Setting /></el-icon>
           </div>
           <div>
-            <h2 class="page-title">网站公共资源与 API 密钥配置</h2>
+            <h2 class="page-title">{{ t('admin.siteConfig.heroTitle') }}</h2>
             <p class="page-desc">
-              此处的配置属于全站公共服务参数，应用于所有系统用户。所有服务密钥均经过加密存储保护。
+              {{ t('admin.siteConfig.heroDesc') }}
             </p>
           </div>
         </div>
         <div class="hero-actions">
           <el-button @click="handleRefreshConfigs" :loading="loading">
-            <el-icon style="margin-right: 5px"><Refresh /></el-icon>刷新配置
+            <el-icon style="margin-right: 5px"><Refresh /></el-icon>{{ t('admin.siteConfig.refreshBtn') }}
           </el-button>
           <el-button type="primary" @click="saveConfigs" :loading="saving">
-            <el-icon style="margin-right: 5px"><Check /></el-icon>加密保存全部配置
+            <el-icon style="margin-right: 5px"><Check /></el-icon>{{ t('admin.siteConfig.saveAllBtn') }}
           </el-button>
         </div>
       </div>
@@ -36,31 +36,31 @@
             <div class="card-head-row">
               <div class="head-left">
                 <el-icon class="head-icon"><Coin /></el-icon>
-                <span class="head-title">Finexly 实时汇率 API 配置</span>
+                <span class="head-title">{{ t('admin.siteConfig.finexlyTitle') }}</span>
               </div>
               <el-tag :type="statusMeta.finexly_api_key ? 'success' : 'warning'" size="small" effect="light">
-                {{ statusMeta.finexly_api_key ? '已加密配置' : '待配置' }}
+                {{ statusMeta.finexly_api_key ? t('admin.siteConfig.configuredTag') : t('admin.siteConfig.pendingConfigTag') }}
               </el-tag>
             </div>
           </template>
 
           <el-form label-position="top" :model="form">
-            <el-form-item label="Finexly 汇率 API 密钥">
+            <el-form-item :label="t('admin.siteConfig.finexlyKeyLabel')">
               <el-input
                   v-model="form.finexly_api_key"
                   type="password"
                   show-password
                   clearable
-                  placeholder="请输入 Finexly API Key，保存时自动 AES-128 加密"
+                  :placeholder="t('admin.siteConfig.finexlyKeyPh')"
               />
               <div class="field-help">
-                用于同步全球外汇实时牌价，支持账单导入与多币种资产自动核算。
+                {{ t('admin.siteConfig.finexlyHelp') }}
               </div>
             </el-form-item>
 
             <div class="test-bar">
               <el-button size="small" type="primary" plain :loading="testingRate" @click="testFinexlyRate">
-                测试汇率接口 (USD → CNY)
+                {{ t('admin.siteConfig.testRateBtn') }}
               </el-button>
               <span v-if="rateTestResult" class="test-result num-font">{{ rateTestResult }}</span>
             </div>
@@ -75,10 +75,10 @@
             <div class="card-head-row">
               <div class="head-left">
                 <el-icon class="head-icon"><Cpu /></el-icon>
-                <span class="head-title">DeepSeek 智能服务配置</span>
+                <span class="head-title">{{ t('admin.siteConfig.deepseekTitle') }}</span>
               </div>
               <el-tag type="success" size="small" effect="light" round>
-                自备 Key 模式
+                {{ t('admin.siteConfig.byokTag') }}
               </el-tag>
             </div>
           </template>
@@ -89,22 +89,24 @@
               <el-icon :size="24"><CircleCheckFilled /></el-icon>
             </div>
             <div class="vault-status-text">
-              <div class="vault-main-line">全站采用用户自备 API Key 模式</div>
+              <div class="vault-main-line">{{ t('admin.siteConfig.vaultHeadline') }}</div>
               <div class="vault-sub-line">
-                平台不统一提供公共 API 额度，用户需在个人中心配置个人 Key 后方可使用智能分析（未注册用户可指引其前往 <a href="https://platform.deepseek.com/" target="_blank" rel="noopener noreferrer" style="color: var(--el-color-primary); text-decoration: underline;">DeepSeek 开放平台官网</a> 获取）。
+                {{ t('admin.siteConfig.vaultSubPrefix') }}
+                <a href="https://platform.deepseek.com/" target="_blank" rel="noopener noreferrer" style="color: var(--el-color-primary); text-decoration: underline;">{{ t('admin.siteConfig.vaultSubLink') }}</a>
+                {{ t('admin.siteConfig.vaultSubSuffix') }}
               </div>
             </div>
           </div>
 
           <el-form label-position="top" :model="form" style="margin-top: 16px;">
-            <el-form-item label="DeepSeek API 基础端点 (Base URL)">
+            <el-form-item :label="t('admin.siteConfig.baseUrlLabel')">
               <el-input
                   v-model="form.deepseek_base_url"
                   clearable
-                  placeholder="默认 https://api.deepseek.com"
+                  :placeholder="t('admin.siteConfig.baseUrlPh')"
               />
               <div class="field-help">
-                默认官方端点为 <code>https://api.deepseek.com</code>；如部署私有反向代理或第三方网关，可在此替换。
+                {{ t('admin.siteConfig.baseUrlHelpPrefix') }}<code>https://api.deepseek.com</code>{{ t('admin.siteConfig.baseUrlHelpSuffix') }}
               </div>
             </el-form-item>
           </el-form>
@@ -120,10 +122,10 @@
             <div class="card-head-row">
               <div class="head-left">
                 <el-icon class="head-icon"><Avatar /></el-icon>
-                <span class="head-title">新用户默认头像配置</span>
+                <span class="head-title">{{ t('admin.siteConfig.defaultAvatarTitle') }}</span>
               </div>
               <el-tag :type="form.default_user_avatar ? 'success' : 'info'" size="small" effect="light" round>
-                {{ form.default_user_avatar ? '已设置自定义默认头像' : '使用系统内置默认头像' }}
+                {{ form.default_user_avatar ? t('admin.siteConfig.avatarCustomTag') : t('admin.siteConfig.avatarBuiltinTag') }}
               </el-tag>
             </div>
           </template>
@@ -147,13 +149,13 @@
                     @wheel.prevent="onCanvasWheel"
                 ></canvas>
                 <div class="cropper-hint-badge">
-                  <el-icon><Rank /></el-icon> 拖拽平移 · 滚轮缩放
+                  <el-icon><Rank /></el-icon> {{ t('admin.siteConfig.cropperHintBadge') }}
                 </div>
               </div>
 
               <!-- 缩放控制条 -->
               <div class="cropper-zoom-row">
-                <el-icon class="zoom-icon-btn" title="缩小" @click="zoomOut"><ZoomOut /></el-icon>
+                <el-icon class="zoom-icon-btn" :title="t('admin.siteConfig.zoomOutTitle')" @click="zoomOut"><ZoomOut /></el-icon>
                 <el-slider
                     v-model="zoom"
                     :min="1"
@@ -163,7 +165,7 @@
                     class="zoom-slider"
                     @input="drawCropper"
                 />
-                <el-icon class="zoom-icon-btn" title="放大" @click="zoomIn"><ZoomIn /></el-icon>
+                <el-icon class="zoom-icon-btn" :title="t('admin.siteConfig.zoomInTitle')" @click="zoomIn"><ZoomIn /></el-icon>
                 <span class="zoom-val-text">{{ Math.round(zoom * 100) }}%</span>
               </div>
 
@@ -177,7 +179,7 @@
                     accept="image/*"
                 >
                   <el-button size="small" type="primary" plain>
-                    <el-icon style="margin-right: 4px;"><Upload /></el-icon>选择本地图片
+                    <el-icon style="margin-right: 4px;"><Upload /></el-icon>{{ t('admin.siteConfig.chooseLocalImgBtn') }}
                   </el-button>
                 </el-upload>
 
@@ -188,7 +190,7 @@
                     :loading="uploadingAvatar"
                     @click="applyAndUploadCropped"
                 >
-                  <el-icon style="margin-right: 4px;"><Check /></el-icon>应用并上传
+                  <el-icon style="margin-right: 4px;"><Check /></el-icon>{{ t('admin.siteConfig.applyUploadBtn') }}
                 </el-button>
 
                 <el-button
@@ -198,7 +200,7 @@
                     link
                     @click="resetToDefaultAvatar"
                 >
-                  恢复内置
+                  {{ t('admin.siteConfig.resetBuiltinBtn') }}
                 </el-button>
               </div>
             </div>
@@ -208,7 +210,7 @@
               <div class="previews-header">
                 <div class="previews-title">
                   <el-icon class="title-icon"><View /></el-icon>
-                  <span>全站场景等比效果</span>
+                  <span>{{ t('admin.siteConfig.previewsTitle') }}</span>
                 </div>
 
                 <!-- 头像框切换：单个按钮 + 下拉菜单 -->
@@ -223,19 +225,19 @@
                       <el-dropdown-item command="user">
                         <div class="dropdown-role-item">
                           <span class="role-swatch-dot swatch-user"></span>
-                          <span>普通用户 (星界蓝)</span>
+                          <span>{{ t('admin.siteConfig.roleUser') }}</span>
                         </div>
                       </el-dropdown-item>
                       <el-dropdown-item command="admin">
                         <div class="dropdown-role-item">
                           <span class="role-swatch-dot swatch-admin"></span>
-                          <span>管理员 (翡翠绿)</span>
+                          <span>{{ t('admin.siteConfig.roleAdmin') }}</span>
                         </div>
                       </el-dropdown-item>
                       <el-dropdown-item command="super">
                         <div class="dropdown-role-item">
                           <span class="role-swatch-dot swatch-super"></span>
-                          <span>超级管理员 (鎏金)</span>
+                          <span>{{ t('admin.siteConfig.roleSuper') }}</span>
                         </div>
                       </el-dropdown-item>
                     </el-dropdown-menu>
@@ -255,15 +257,15 @@
                         :src="displayAvatar"
                         class="preview-avatar-img"
                     >
-                      <img v-if="croppedDataUrl || form.default_user_avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+                      <img v-if="croppedDataUrl || form.default_user_avatar" :src="IMAGE_FALLBACK_SRC" :alt="t('admin.user.avatarFallbackAlt')" class="sr-img-fallback" />
                     </el-avatar>
                   </div>
                   <div class="preview-item-meta">
                     <div class="meta-headline">
-                      <span class="meta-title">个人中心 Hero</span>
-                      <span class="preview-badge badge-large">80px · 资料主位</span>
+                      <span class="meta-title">{{ t('admin.siteConfig.sceneHeroTitle') }}</span>
+                      <span class="preview-badge badge-large">{{ t('admin.siteConfig.sceneHeroBadge') }}</span>
                     </div>
-                    <span class="meta-desc">个人信息主卡片与核心资料位</span>
+                    <span class="meta-desc">{{ t('admin.siteConfig.sceneHeroDesc') }}</span>
                   </div>
                 </div>
 
@@ -277,15 +279,15 @@
                         :src="displayAvatar"
                         class="preview-avatar-img"
                     >
-                      <img v-if="croppedDataUrl || form.default_user_avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+                      <img v-if="croppedDataUrl || form.default_user_avatar" :src="IMAGE_FALLBACK_SRC" :alt="t('admin.user.avatarFallbackAlt')" class="sr-img-fallback" />
                     </el-avatar>
                   </div>
                   <div class="preview-item-meta">
                     <div class="meta-headline">
-                      <span class="meta-title">管理与列表表格</span>
-                      <span class="preview-badge badge-medium">48px · 表格行内</span>
+                      <span class="meta-title">{{ t('admin.siteConfig.sceneTableTitle') }}</span>
+                      <span class="preview-badge badge-medium">{{ t('admin.siteConfig.sceneTableBadge') }}</span>
                     </div>
-                    <span class="meta-desc">用户管理、权限管理表格行内头像</span>
+                    <span class="meta-desc">{{ t('admin.siteConfig.sceneTableDesc') }}</span>
                   </div>
                 </div>
 
@@ -299,15 +301,15 @@
                         :src="displayAvatar"
                         class="preview-avatar-img"
                     >
-                      <img v-if="croppedDataUrl || form.default_user_avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+                      <img v-if="croppedDataUrl || form.default_user_avatar" :src="IMAGE_FALLBACK_SRC" :alt="t('admin.user.avatarFallbackAlt')" class="sr-img-fallback" />
                     </el-avatar>
                   </div>
                   <div class="preview-item-meta">
                     <div class="meta-headline">
-                      <span class="meta-title">顶栏导航菜单</span>
-                      <span class="preview-badge badge-small">34px · 快捷下拉</span>
+                      <span class="meta-title">{{ t('admin.siteConfig.sceneTopTitle') }}</span>
+                      <span class="preview-badge badge-small">{{ t('admin.siteConfig.sceneTopBadge') }}</span>
                     </div>
-                    <span class="meta-desc">顶部 Header 快捷下拉与系统导航头像</span>
+                    <span class="meta-desc">{{ t('admin.siteConfig.sceneTopDesc') }}</span>
                   </div>
                 </div>
               </div>
@@ -315,7 +317,7 @@
           </div>
 
           <div class="field-help" style="margin-top: 14px;">
-            新注册或未自定义头像的账号将统一呈现该默认头像。如调整了截取区域，请点击【应用并上传】，再点击右上角【保存全部配置】使配置永久生效。
+            {{ t('admin.siteConfig.avatarHelpTip') }}
           </div>
         </el-card>
       </el-col>
@@ -329,10 +331,10 @@
             <div class="card-head-row">
               <div class="head-left">
                 <el-icon class="head-icon"><Cpu /></el-icon>
-                <span class="head-title">全站 AI 模型显示映射管理</span>
+                <span class="head-title">{{ t('admin.siteConfig.mappingCardTitle') }}</span>
               </div>
               <el-tag :type="mappingsIsDefault ? 'info' : 'success'" size="small" effect="light" round>
-                {{ mappingsIsDefault ? '默认规则' : '已自定义规则' }}
+                {{ mappingsIsDefault ? t('admin.siteConfig.mappingDefaultTag') : t('admin.siteConfig.mappingCustomTag') }}
               </el-tag>
             </div>
           </template>
@@ -343,7 +345,7 @@
                 type="password"
                 show-password
                 clearable
-                placeholder="可选：用于拉取 /v1/models 的 API Key（留空优先复用管理员个人已存密钥）"
+                :placeholder="t('admin.siteConfig.mappingKeyPh')"
                 class="mapping-key-input"
             />
             <div class="mapping-toolbar-btns">
@@ -353,60 +355,60 @@
                   @click="syncModelMappings"
               >
                 <el-icon v-if="!syncingMappings" style="margin-right: 4px;"><Refresh /></el-icon>
-                一键从端点更新映射
+                {{ t('admin.siteConfig.syncMappingsBtn') }}
               </el-button>
               <el-button plain @click="addMappingRow">
-                新增一条
+                {{ t('admin.siteConfig.addMappingBtn') }}
               </el-button>
               <el-button plain :loading="savingMappings" @click="resetModelMappings">
-                恢复默认
+                {{ t('admin.siteConfig.resetMappingBtn') }}
               </el-button>
               <el-button type="success" :loading="savingMappings" @click="saveModelMappings">
-                <el-icon style="margin-right: 4px;"><Check /></el-icon>保存映射变更
+                <el-icon style="margin-right: 4px;"><Check /></el-icon>{{ t('admin.siteConfig.saveMappingBtn') }}
               </el-button>
             </div>
           </div>
 
           <div class="field-help" style="margin-bottom: 12px;">
-            拉取端点（{{ form.deepseek_base_url || 'https://api.deepseek.com' }}）时将结合上游元数据与词法引擎自动识别名称、版本角标与品牌 Logo；下方规则由全站用户共享并覆盖内置默认识别。
+            {{ t('admin.siteConfig.mappingHelp', { endpoint: form.deepseek_base_url || 'https://api.deepseek.com' }) }}
           </div>
 
           <el-table :data="modelMappings" size="small" border class="mapping-table" max-height="360">
-            <el-table-column label="模型 ID / 匹配规则" min-width="155">
+            <el-table-column :label="t('admin.siteConfig.colPattern')" min-width="155">
               <template #default="{ row }">
-                <el-input v-model="row.pattern" size="small" placeholder="例如 deepseek-chat" />
+                <el-input v-model="row.pattern" size="small" :placeholder="t('admin.siteConfig.patternPh')" />
               </template>
             </el-table-column>
-            <el-table-column label="匹配" width="102">
+            <el-table-column :label="t('admin.siteConfig.colMatchType')" width="110">
               <template #default="{ row }">
                 <el-select v-model="row.matchType" size="small" style="width: 100%;">
-                  <el-option label="精确" value="exact" />
-                  <el-option label="前缀" value="prefix" />
+                  <el-option :label="t('admin.siteConfig.matchExact')" value="exact" />
+                  <el-option :label="t('admin.siteConfig.matchPrefix')" value="prefix" />
                 </el-select>
               </template>
             </el-table-column>
-            <el-table-column label="主名称" min-width="150">
+            <el-table-column :label="t('admin.siteConfig.colDisplayName')" min-width="150">
               <template #default="{ row }">
-                <el-input v-model="row.displayName" size="small" placeholder="如 DeepSeek V4" />
+                <el-input v-model="row.displayName" size="small" :placeholder="t('admin.siteConfig.displayNamePh')" />
               </template>
             </el-table-column>
-            <el-table-column label="角标" width="104">
+            <el-table-column :label="t('admin.siteConfig.colBadge')" width="108">
               <template #default="{ row }">
-                <el-input v-model="row.badge" size="small" placeholder="Pro / 1214" />
+                <el-input v-model="row.badge" size="small" :placeholder="t('admin.siteConfig.badgePh')" />
               </template>
             </el-table-column>
-            <el-table-column label="设置页代号" min-width="175">
+            <el-table-column :label="t('admin.siteConfig.colDashed')" min-width="175">
               <template #default="{ row }">
-                <el-input v-model="row.dashedLabel" size="small" placeholder="留空自动拼装连字符" />
+                <el-input v-model="row.dashedLabel" size="small" :placeholder="t('admin.siteConfig.dashedPh')" />
               </template>
             </el-table-column>
-            <el-table-column label="品牌图标" width="144">
+            <el-table-column :label="t('admin.siteConfig.colBrand')" width="152">
               <template #default="{ row }">
                 <div class="mapping-brand-cell">
                   <AiModelLogo :brand="row.brandKey" :model-id="row.pattern" :size="16" tone="color" />
                   <el-select v-model="row.brandKey" size="small" style="flex: 1; min-width: 0;">
                     <el-option
-                        v-for="b in BRAND_OPTIONS"
+                        v-for="b in brandOptions"
                         :key="b.value"
                         :label="b.label"
                         :value="b.value"
@@ -415,9 +417,9 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="64" align="center" fixed="right">
+            <el-table-column :label="t('admin.siteConfig.colActions')" width="84" align="center" fixed="right">
               <template #default="{ $index }">
-                <el-button type="danger" link size="small" @click="removeMappingRow($index)">删除</el-button>
+                <el-button type="danger" link size="small" @click="removeMappingRow($index)">{{ t('admin.siteConfig.deleteRowBtn') }}</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -431,6 +433,7 @@
 
 <script setup>
 import { reactive, ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Setting, Refresh, Check, Coin, Cpu, CircleCheckFilled, Avatar, Upload, View, ArrowDown, ZoomIn, ZoomOut, Rank } from '@element-plus/icons-vue'
 import defaultAvatar from '@/assets/avatar.jpg'
@@ -440,26 +443,23 @@ import AiModelLogo from '@/components/AiModelLogo.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import { notifyAiConfigChanged, setSiteModelMappings } from '@/utils/aiModel.js'
+import { localePrefsRef } from '@/i18n/index.js'
+import { formatLocalizedDate } from '@/utils/localePrefs.js'
 
-const BRAND_OPTIONS = [
-  { label: 'DeepSeek', value: 'deepseek' },
-  { label: 'Gemini', value: 'gemini' },
-  { label: 'OpenAI GPT', value: 'gpt' },
-  { label: 'Claude', value: 'claude' },
-  { label: 'Grok', value: 'grok' },
-  { label: 'GLM', value: 'glm' },
-  { label: 'Qwen', value: 'qwen' },
-  { label: '腾讯混元', value: 'hunyuan' },
-  { label: 'Kimi', value: 'kimi' },
-  { label: '豆包', value: 'doubao' },
-  { label: 'MiniMax', value: 'minimax' },
-  { label: 'Llama', value: 'meta' },
-  { label: 'Mistral', value: 'mistral' },
-  { label: 'Perplexity', value: 'perplexity' },
-  { label: '文心一言', value: 'wenxin' },
-  { label: '阶跃星辰', value: 'stepfun' },
-  { label: '通用', value: 'generic' }
+const { t } = useI18n()
+
+const BRAND_CODES = [
+  'deepseek', 'gemini', 'gpt', 'claude', 'grok', 'glm', 'qwen',
+  'hunyuan', 'kimi', 'doubao', 'minimax', 'meta', 'mistral',
+  'perplexity', 'wenxin', 'stepfun', 'generic'
 ]
+
+const brandOptions = computed(() =>
+  BRAND_CODES.map((value) => ({
+    value,
+    label: t(`admin.siteConfig.brands.${value}`)
+  }))
+)
 
 const loading = ref(false)
 const saving = ref(false)
@@ -480,11 +480,11 @@ const isCroppedModified = ref(false)
 const uploadingAvatar = ref(false)
 const croppedDataUrl = ref('')
 
-const roleNameMap = {
-  user: '普通用户 (星界蓝)',
-  admin: '管理员 (翡翠绿)',
-  super: '超级管理员 (鎏金)'
-}
+const roleNameMap = computed(() => ({
+  user: t('admin.siteConfig.roleUser'),
+  admin: t('admin.siteConfig.roleAdmin'),
+  super: t('admin.siteConfig.roleSuper')
+}))
 
 const previewRingClass = computed(() => {
   if (previewRole.value === 'super') return 'ring-super-admin'
@@ -661,14 +661,14 @@ const onFileSelected = (uploadFile) => {
   const file = uploadFile.raw
   if (!file) return
   if (!file.type.startsWith('image/')) {
-    ElMessage.error('请选择有效的图片文件')
+    ElMessage.error(t('admin.siteConfig.errSelectImage'))
     return
   }
   const reader = new FileReader()
   reader.onload = (e) => {
     initCropperImage(e.target.result)
     isCroppedModified.value = true
-    ElMessage.info('图片已载入截取框，可拖拽并调整缩放以微调头像')
+    ElMessage.info(t('admin.siteConfig.infoImageLoaded'))
   }
   reader.readAsDataURL(file)
 }
@@ -691,12 +691,12 @@ const applyAndUploadCropped = async () => {
       if (res.code === 200 && res.data) {
         form.default_user_avatar = res.data
         isCroppedModified.value = false
-        ElMessage.success('默认头像已成功截取并上传！请点击右上角【保存全部配置】使设置永久生效')
+        ElMessage.success(t('admin.siteConfig.cropUploadSuccess'))
       } else {
-        ElMessage.error(res.msg || '上传截取头像失败')
+        ElMessage.error(res.msg || t('admin.siteConfig.cropUploadFail'))
       }
     } catch (err) {
-      ElMessage.error('上传头像发生网络异常')
+      ElMessage.error(t('admin.siteConfig.cropUploadErr'))
     } finally {
       uploadingAvatar.value = false
     }
@@ -708,7 +708,7 @@ const resetToDefaultAvatar = () => {
   form.default_user_avatar = ''
   isCroppedModified.value = false
   initCropperImage(defaultAvatar)
-  ElMessage.success('已恢复为系统内置默认头像，请点击右上角【保存全部配置】使设置永久生效')
+  ElMessage.success(t('admin.siteConfig.resetAvatarToast'))
 }
 
 const form = reactive({
@@ -720,9 +720,9 @@ const form = reactive({
 const handleDefaultAvatarSuccess = (res) => {
   if (res.code === 200 && res.data) {
     form.default_user_avatar = res.data
-    ElMessage.success('头像上传成功，请点击上方保存全部配置')
+    ElMessage.success(t('admin.siteConfig.avatarUploadToast'))
   } else {
-    ElMessage.error(res.msg || '上传失败')
+    ElMessage.error(res.msg || t('admin.siteConfig.uploadFail'))
   }
 }
 
@@ -744,7 +744,7 @@ const loadConfigs = async () => {
         }
       }
     } else {
-      ElMessage.error(res.msg || '加载网站配置失败')
+      ElMessage.error(res.msg || t('admin.siteConfig.loadConfigErr'))
     }
   } finally {
     loading.value = false
@@ -763,11 +763,11 @@ const saveConfigs = async () => {
       default_user_avatar: form.default_user_avatar || ''
     })
     if (res.code === 200) {
-      ElMessage.success('网站公共配置已加密保存！')
+      ElMessage.success(t('admin.siteConfig.saveConfigsSuccess'))
       await loadConfigs()
-  initCropperImage(form.default_user_avatar || defaultAvatar)
+      initCropperImage(form.default_user_avatar || defaultAvatar)
     } else {
-      ElMessage.error(res.msg || '保存失败')
+      ElMessage.error(res.msg || t('admin.siteConfig.saveFail'))
     }
   } finally {
     saving.value = false
@@ -780,14 +780,17 @@ const testFinexlyRate = async () => {
   try {
     const res = await request.get('/exchange/rate', { params: { from: 'USD', to: 'CNY' } })
     if (res.code === 200 && res.data) {
-      rateTestResult.value = `1 USD = ${res.data.rate} CNY (${res.data.updateTime})`
-      ElMessage.success('Finexly 汇率接口连通成功')
+      const formattedTime = res.data.updateTime
+        ? formatLocalizedDate(res.data.updateTime, { ...localePrefsRef.value, withTime: true })
+        : '-'
+      rateTestResult.value = `1 USD = ${res.data.rate} CNY (${formattedTime})`
+      ElMessage.success(t('admin.siteConfig.rateSuccess'))
     } else {
-      rateTestResult.value = res.msg || '调用失败'
-      ElMessage.warning(res.msg || '汇率查询失败')
+      rateTestResult.value = res.msg || t('admin.siteConfig.rateCallFail')
+      ElMessage.warning(res.msg || t('admin.siteConfig.rateQueryFail'))
     }
   } catch (e) {
-    rateTestResult.value = '请求异常'
+    rateTestResult.value = t('admin.siteConfig.rateReqErr')
   } finally {
     testingRate.value = false
   }
@@ -833,9 +836,14 @@ const syncModelMappings = async () => {
       mappingsIsDefault.value = !!res.data.isDefault
       setSiteModelMappings(modelMappings.value)
       notifyAiConfigChanged({ mappingsUpdated: true })
-      ElMessage.success(`已扫描 ${res.data.fetchedCount || 0} 个模型，自动补充 ${res.data.addedCount || 0} 条映射并生效`)
+      ElMessage.success(
+        t('admin.siteConfig.syncMappingsSuccess', {
+          fetched: res.data.fetchedCount || 0,
+          added: res.data.addedCount || 0
+        })
+      )
     } else {
-      ElMessage.error(res.msg || '拉取模型映射失败')
+      ElMessage.error(res.msg || t('admin.siteConfig.syncMappingsFail'))
     }
   } finally {
     syncingMappings.value = false
@@ -845,7 +853,7 @@ const syncModelMappings = async () => {
 const saveModelMappings = async () => {
   const validRows = modelMappings.value.filter((r) => r && String(r.pattern || '').trim())
   if (!validRows.length) {
-    ElMessage.warning('请至少保留一条模型映射规则')
+    ElMessage.warning(t('admin.siteConfig.minOneMappingWarn'))
     return
   }
   savingMappings.value = true
@@ -856,9 +864,9 @@ const saveModelMappings = async () => {
       mappingsIsDefault.value = !!res.data.isDefault
       setSiteModelMappings(modelMappings.value)
       notifyAiConfigChanged({ mappingsUpdated: true })
-      ElMessage.success('全站模型显示映射已保存')
+      ElMessage.success(t('admin.siteConfig.saveMappingsSuccess'))
     } else {
-      ElMessage.error(res.msg || '映射保存失败')
+      ElMessage.error(res.msg || t('admin.siteConfig.saveMappingsFail'))
     }
   } finally {
     savingMappings.value = false
@@ -874,9 +882,9 @@ const resetModelMappings = async () => {
       mappingsIsDefault.value = true
       setSiteModelMappings(modelMappings.value)
       notifyAiConfigChanged({ mappingsUpdated: true })
-      ElMessage.success('已恢复默认映射规则')
+      ElMessage.success(t('admin.siteConfig.resetMappingsSuccess'))
     } else {
-      ElMessage.error(res.msg || '重置失败')
+      ElMessage.error(res.msg || t('admin.siteConfig.resetMappingsFail'))
     }
   } finally {
     savingMappings.value = false

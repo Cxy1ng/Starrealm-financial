@@ -5,38 +5,38 @@
         <el-select
           v-model="filters.isRead"
           clearable
-          placeholder="全部阅读状态"
+          :placeholder="t('notifications.readAllPh')"
           class="notif-filter-select"
           @change="load(1)"
         >
-          <el-option label="仅看未读" :value="0" />
-          <el-option label="仅看已读" :value="1" />
+          <el-option :label="t('notifications.unreadOnly')" :value="0" />
+          <el-option :label="t('notifications.readOnly')" :value="1" />
         </el-select>
 
         <el-select
           v-model="filters.module"
           clearable
-          placeholder="全部业务模块"
+          :placeholder="t('notifications.moduleAllPh')"
           class="notif-filter-select"
           @change="load(1)"
         >
-          <el-option label="账单流水" value="BILL" />
-          <el-option label="存钱计划" value="PLAN" />
-          <el-option label="理财博客" value="BLOG" />
-          <el-option label="普通用户" value="USER" />
-          <el-option label="管理员" value="ADMIN" />
+          <el-option :label="formatAuditModuleLabel('BILL', currentLocaleRef)" value="BILL" />
+          <el-option :label="formatAuditModuleLabel('PLAN', currentLocaleRef)" value="PLAN" />
+          <el-option :label="formatAuditModuleLabel('BLOG', currentLocaleRef)" value="BLOG" />
+          <el-option :label="formatAuditModuleLabel('USER', currentLocaleRef)" value="USER" />
+          <el-option :label="formatAuditModuleLabel('ADMIN', currentLocaleRef)" value="ADMIN" />
         </el-select>
 
-        <el-button type="primary" :icon="Search" @click="load(1)">查询</el-button>
-        <el-button class="btn-toolbar-reset" :icon="Refresh" @click="resetFilters">重置</el-button>
+        <el-button type="primary" :icon="Search" @click="load(1)">{{ t('notifications.searchBtn') }}</el-button>
+        <el-button class="btn-toolbar-reset" :icon="Refresh" @click="resetFilters">{{ t('notifications.resetBtn') }}</el-button>
 
         <div class="gov-filter-spacer"></div>
 
         <el-button type="success" plain :disabled="unreadCount === 0" @click="markAllRead">
-          全部标为已读
+          {{ t('notifications.markAllReadBtn') }}
         </el-button>
         <el-button type="danger" plain @click="clearRead">
-          清空已读消息
+          {{ t('notifications.clearReadBtn') }}
         </el-button>
       </div>
     </el-card>
@@ -54,12 +54,12 @@
           >
             <div class="notif-card-head">
               <div class="notif-title-line">
-                <span v-if="item.isRead !== 1" class="notif-unread-dot" aria-label="未读"></span>
+                <span v-if="item.isRead !== 1" class="notif-unread-dot" :aria-label="t('notifications.unreadAria')"></span>
                 <el-tag size="small" :type="getModuleTagType(item.module)" effect="light">
-                  {{ formatAuditModuleLabel(item.module) }}
+                  {{ formatAuditModuleLabel(item.module, currentLocaleRef) }}
                 </el-tag>
                 <el-tag size="small" type="info" effect="plain">
-                  {{ formatAuditActionLabel(item.action) }}
+                  {{ formatAuditActionLabel(item.action, currentLocaleRef) }}
                 </el-tag>
                 <span class="notif-title">{{ item.title }}</span>
               </div>
@@ -69,13 +69,13 @@
             <div class="notif-content">{{ item.content || '-' }}</div>
 
             <div v-if="item.reason" class="notif-reason-box">
-              操作理由：{{ item.reason }}
+              {{ t('notifications.reasonPrefix', { reason: item.reason }) }}
             </div>
 
             <div class="notif-card-foot">
               <span class="notif-sender">
-                来自：{{ item.senderName || '系统' }}
-                <template v-if="item.senderRole">（{{ formatSenderRole(item.senderRole) }}）</template>
+                {{ t('notifications.fromPrefix', { name: item.senderName || formatSenderRole('SYSTEM') }) }}
+                <template v-if="item.senderRole"> ({{ formatSenderRole(item.senderRole) }})</template>
               </span>
 
               <div class="notif-actions">
@@ -85,7 +85,7 @@
                   type="primary"
                   @click="router.push('/main/black-room')"
                 >
-                  前往小黑屋
+                  {{ t('notifications.goBlackRoom') }}
                 </el-button>
                 <el-button
                   v-else-if="item.action === 'DELETE' || item.action === 'BATCH_DELETE' || item.action === 'ROLLBACK'"
@@ -93,7 +93,7 @@
                   type="primary"
                   @click="router.push('/main/exile-logs')"
                 >
-                  查看陶片放逐
+                  {{ t('notifications.goExileLogs') }}
                 </el-button>
                 <el-button
                   v-else-if="item.module === 'BILL'"
@@ -101,7 +101,7 @@
                   type="primary"
                   @click="router.push('/main/bill')"
                 >
-                  查看账单
+                  {{ t('notifications.goBills') }}
                 </el-button>
                 <el-button
                   v-if="item.isRead !== 1"
@@ -109,10 +109,10 @@
                   type="success"
                   @click="markOneRead(item)"
                 >
-                  标为已读
+                  {{ t('notifications.markReadBtn') }}
                 </el-button>
                 <el-button link type="danger" @click="deleteOne(item.id)">
-                  删除
+                  {{ t('notifications.deleteBtn') }}
                 </el-button>
               </div>
             </div>
@@ -133,8 +133,8 @@
       </template>
 
       <div v-else class="gov-empty">
-        <div class="gov-empty-title">暂无站内消息通知</div>
-        <div class="gov-empty-sub">当管理员或系统对您名下记录执行代管、隐藏、删除、回滚或安全审核时，通知将实时送达此处。</div>
+        <div class="gov-empty-title">{{ t('notifications.emptyTitle') }}</div>
+        <div class="gov-empty-sub">{{ t('notifications.emptySub') }}</div>
       </div>
     </el-card>
   </div>
@@ -143,14 +143,17 @@
 <script setup>
 import { reactive, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import dayjs from 'dayjs'
 import request from '@/utils/request.js'
+import { currentLocaleRef, localePrefsRef } from '@/i18n/index.js'
+import { formatLocalizedDate } from '@/utils/localePrefs.js'
 import { formatAuditModuleLabel, formatAuditActionLabel } from '@/utils/governance.js'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 
+const { t } = useI18n()
 const router = useRouter()
 const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer()
 const list = ref([])
@@ -189,7 +192,7 @@ const load = async (targetPage) => {
       list.value = pageRes.data?.list || []
       total.value = pageRes.data?.total || 0
     } else {
-      ElMessage.error(pageRes.msg || '加载消息列表失败')
+      ElMessage.error(pageRes.msg || t('notifications.loadFailed'))
     }
     if (summaryRes.code === 200) {
       unreadCount.value = summaryRes.data?.unreadCount || 0
@@ -215,58 +218,58 @@ const markOneRead = async (item) => {
       load()
     }
   } else {
-    ElMessage.error(res.msg || '操作失败')
+    ElMessage.error(res.msg || t('notifications.opFailed'))
   }
 }
 
 const markAllRead = async () => {
   const res = await request.put('/notifications/read-all')
   if (res.code === 200) {
-    ElMessage.success('已全部标记为已读')
+    ElMessage.success(t('notifications.markAllSuccess'))
     emitSummaryRefresh()
     load()
   } else {
-    ElMessage.error(res.msg || '操作失败')
+    ElMessage.error(res.msg || t('notifications.opFailed'))
   }
 }
 
 const deleteOne = async (id) => {
   const res = await request.delete(`/notifications/${id}`)
   if (res.code === 200) {
-    ElMessage.success('已删除通知')
+    ElMessage.success(t('notifications.delSuccess'))
     emitSummaryRefresh()
     load()
   } else {
-    ElMessage.error(res.msg || '删除失败')
+    ElMessage.error(res.msg || t('notifications.delFailed'))
   }
 }
 
 const clearRead = () => {
-  ElMessageBox.confirm('确定清空所有已读消息记录吗？', '清空确认', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
+  ElMessageBox.confirm(t('notifications.clearConfirmMsg'), t('notifications.clearConfirmTitle'), {
+    confirmButtonText: t('common.confirm'),
+    cancelButtonText: t('common.cancel'),
     type: 'warning',
   })
     .then(async () => {
       const res = await request.delete('/notifications/read')
       if (res.code === 200) {
-        ElMessage.success('已清空已读消息')
+        ElMessage.success(t('notifications.clearSuccess'))
         emitSummaryRefresh()
         load(1)
       } else {
-        ElMessage.error(res.msg || '清空失败')
+        ElMessage.error(res.msg || t('notifications.clearFailed'))
       }
     })
     .catch(() => {})
 }
 
-const formatTime = (t) => (t ? dayjs(t).format('YYYY-MM-DD HH:mm:ss') : '-')
+const formatTime = (tVal) => (tVal ? formatLocalizedDate(tVal, { ...localePrefsRef.value, withTime: true }) : '-')
 
 const formatSenderRole = (role) => {
-  if (role === 'SUPER_ADMIN') return '超级管理员'
-  if (role === 'ADMIN') return '管理员'
-  if (role === 'USER') return '用户'
-  return '系统'
+  if (role === 'SUPER_ADMIN') return t('notifications.roles.SUPER_ADMIN')
+  if (role === 'ADMIN') return t('notifications.roles.ADMIN')
+  if (role === 'USER') return t('notifications.roles.USER')
+  return t('notifications.roles.SYSTEM')
 }
 
 const getModuleTagType = (module) => {

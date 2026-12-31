@@ -1,5 +1,8 @@
 import { ElMessageBox } from 'element-plus'
+import { i18n } from '../i18n/index.js'
 export * from './governanceRules.js'
+
+const tr = (key) => i18n.global.t(key)
 
 /**
  * 弹出必填原因输入框（用于管理员删除、隐藏、封禁/解封等需要通知当事人的治理动作）
@@ -7,23 +10,27 @@ export * from './governanceRules.js'
  * @returns {Promise<string|null>} 返回去除首尾空格的理由，取消返回 null
  */
 export async function promptGovernanceReason({
-  title = '请填写操作理由',
-  message = '该理由将记入操作审计日志并作为站内通知发送给相关用户：',
-  placeholder = '请输入具体理由（必填）',
-  confirmText = '确认执行',
+  title,
+  message,
+  placeholder,
+  confirmText,
   type = 'warning',
   defaultValue = '',
 } = {}) {
+  const resolvedTitle = title ?? tr('gov.promptDefaultTitle')
+  const resolvedMessage = message ?? tr('gov.promptDefaultMsg')
+  const resolvedPlaceholder = placeholder ?? tr('gov.promptPlaceholder')
+  const resolvedConfirmText = confirmText ?? tr('gov.promptConfirm')
   try {
-    const { value } = await ElMessageBox.prompt(message, title, {
-      confirmButtonText: confirmText,
-      cancelButtonText: '取消',
+    const { value } = await ElMessageBox.prompt(resolvedMessage, resolvedTitle, {
+      confirmButtonText: resolvedConfirmText,
+      cancelButtonText: tr('common.cancel'),
       type,
       inputValue: defaultValue,
-      inputPlaceholder: placeholder,
+      inputPlaceholder: resolvedPlaceholder,
       inputValidator: (val) => {
         if (!val || !String(val).trim()) {
-          return '操作理由不能为空'
+          return tr('gov.promptEmptyError')
         }
         return true
       },

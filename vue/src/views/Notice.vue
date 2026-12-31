@@ -5,15 +5,15 @@
         <el-input
             v-model="data.title"
             class="search-input"
-            placeholder="输入公告标题以查询"
+            :placeholder="t('admin.notice.searchPh')"
             clearable
             :prefix-icon="Search"
             @keydown.enter.prevent="handleSearch"
         />
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
-        <el-button type="success" :icon="Plus" @click="handleAdd">新建公告</el-button>
-        <el-button type="danger" :icon="Delete" :disabled="!data.ids.length" @click="delBatch">批量删除</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">{{ t('admin.notice.searchBtn') }}</el-button>
+        <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">{{ t('admin.notice.resetBtn') }}</el-button>
+        <el-button type="success" :icon="Plus" @click="handleAdd">{{ t('admin.notice.createBtn') }}</el-button>
+        <el-button type="danger" :icon="Delete" :disabled="!data.ids.length" @click="delBatch">{{ t('admin.notice.batchDeleteBtn') }}</el-button>
       </div>
     </el-card>
     <el-card style="margin-top: 10px">
@@ -27,15 +27,17 @@
                 @selection-change="handleSelectionChange"
                 >
         <template #empty>
-          <el-empty description="暂无系统公告数据" :image-size="68" />
+          <el-empty :description="t('admin.notice.emptyText')" :image-size="68" />
         </template>
         <el-table-column type="selection" width="55" align="center"/>
-        <el-table-column label="ID" prop="id" sortable width="80" align="center"/>
-        <el-table-column label="公告标题" prop="title" min-width="180" show-overflow-tooltip />
-        <el-table-column label="内容" prop="content" min-width="220" show-overflow-tooltip/>
-        <el-table-column label="发布时间" prop="time" width="165" show-overflow-tooltip/>
-        <el-table-column label="发布者" prop="user" width="120" show-overflow-tooltip/>
-        <el-table-column label="操作" width="160" align="center" fixed="right">
+        <el-table-column :label="t('admin.notice.colId')" prop="id" sortable width="80" align="center"/>
+        <el-table-column :label="t('admin.notice.colTitle')" prop="title" min-width="180" show-overflow-tooltip />
+        <el-table-column :label="t('admin.notice.colContent')" prop="content" min-width="220" show-overflow-tooltip/>
+        <el-table-column :label="t('admin.notice.colTime')" prop="time" width="175" show-overflow-tooltip>
+          <template #default="{ row }">{{ formatTime(row.time) }}</template>
+        </el-table-column>
+        <el-table-column :label="t('admin.notice.colAuthor')" prop="user" width="120" show-overflow-tooltip/>
+        <el-table-column :label="t('admin.notice.colActions')" width="180" align="center" fixed="right">
           <template #default="scope">
             <div class="table-action-group">
               <el-button
@@ -43,7 +45,7 @@
                   type="primary"
                   @click="handleUpdate(scope.row)"
                   :icon="Edit">
-                编辑
+                {{ t('admin.notice.editBtn') }}
               </el-button>
               <el-button
                   link
@@ -51,7 +53,7 @@
                   @click="handleDelete(scope.row.id)"
                   :icon="Delete"
               >
-                删除
+                {{ t('admin.notice.deleteBtn') }}
               </el-button>
             </div>
           </template>
@@ -71,20 +73,20 @@
         </template>
       </div>
     </el-card>
-    <el-dialog v-model="data.formVisible" title="公告信息" width="min(calc(560px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
-      <el-form ref="formRef" :rules="data.rules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
-        <el-form-item label="公告标题" prop="title">
+    <el-dialog v-model="data.formVisible" :title="t('admin.notice.dialogTitle')" width="min(calc(560px * var(--app-font-scale, 1)), 92vw)" :close-on-click-modal="false" append-to-body destroy-on-close>
+      <el-form ref="formRef" :rules="formRules" :model="data.form" style="padding: 10px 24px 0 16px;" label-position="right" label-width="auto">
+        <el-form-item :label="t('admin.notice.colTitle')" prop="title">
           <el-input v-model="data.form.title" autocomplete="off"/>
         </el-form-item>
-        <el-form-item label="内容" prop="content">
+        <el-form-item :label="t('admin.notice.colContent')" prop="content">
           <el-input v-model="data.form.content" type="textarea" :rows="5" autocomplete="off"/>
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button @click="data.formVisible = false">取消</el-button>
+          <el-button @click="data.formVisible = false">{{ t('common.cancel') }}</el-button>
           <el-button type="primary" @click="save">
-            保存
+            {{ t('common.save') }}
           </el-button>
         </div>
       </template>
@@ -93,13 +95,18 @@
 </template>
 
 <script setup>
-import {reactive, ref} from "vue";
+import {computed, reactive, ref} from "vue";
+import {useI18n} from "vue-i18n";
 import {Delete, Edit, Search, Refresh, Plus} from "@element-plus/icons-vue";
 import PageSkeleton from "@/components/PageSkeleton.vue";
 import {useSkeletonBuffer} from "@/composables/useSkeletonBuffer.js";
 import {request} from "@/utils/request.js";
 import {ElMessage, ElMessageBox} from 'element-plus'
 import { getStoredLoginUser } from "@/utils/auth.js";
+import { localePrefsRef } from "@/i18n/index.js";
+import { formatLocalizedDate } from "@/utils/localePrefs.js";
+
+const { t } = useI18n();
 
 const data = reactive({
   user: getStoredLoginUser(),
@@ -110,15 +117,18 @@ const data = reactive({
   title: null,
   formVisible: false,
   ids:[],
-  rules: {
-    title: [
-      {required: true, message: '请输入公告标题', trigger: 'blur'},
-    ],
-    content: [
-      {required: true, message: '请输入公告内容', trigger: 'blur'},
-    ]
-  }
 })
+
+const formRules = computed(() => ({
+  title: [
+    {required: true, message: t('admin.notice.ruleTitleRequired'), trigger: 'blur'},
+  ],
+  content: [
+    {required: true, message: t('admin.notice.ruleContentRequired'), trigger: 'blur'},
+  ]
+}))
+
+const formatTime = (tVal) => (tVal ? formatLocalizedDate(tVal, { ...localePrefsRef.value, withTime: true }) : '-')
 
 const formRef = ref()
 
@@ -163,20 +173,20 @@ const handleUpdate = (row) => {
 }
 
 const handleDelete = (id) => {
-  ElMessageBox.confirm('删除公告是永久且不可逆的。您确定要删除吗？','删除确认',{
-    confirmButtonText: '确认',
-    cancelButtonText: '取消',
+  ElMessageBox.confirm(t('admin.notice.delConfirmMsg'), t('admin.notice.delConfirmTitle'), {
+    confirmButtonText: t('common.confirm'),
+    cancelButtonText: t('common.cancel'),
     type: 'warning',
   }).then(() => {
     request.delete('/notices/' + id).then(res=>{
       if (res.code === 200) {
-        ElMessage.success('操作成功')
+        ElMessage.success(t('admin.notice.opSuccess'))
         load()
       } else {
         ElMessage.error(res.msg)
       }
     })
-  }).catch()
+  }).catch(() => {})
 }
 
 const handleSelectionChange = (rows) => {
@@ -194,7 +204,7 @@ const save = () => {
 const add = () => {
   request.post('/notices', data.form).then(res => {
     if (res.code === 200) {
-      ElMessage.success('操作成功')
+      ElMessage.success(t('admin.notice.opSuccess'))
       data.formVisible = false
       load()
     } else {
@@ -206,7 +216,7 @@ const add = () => {
 const update = () => {
   request.put('/notices/' + data.form.id, data.form).then(res => {
     if (res.code === 200) {
-      ElMessage.success('操作成功')
+      ElMessage.success(t('admin.notice.opSuccess'))
       data.formVisible = false
       load()
     } else {
@@ -217,22 +227,22 @@ const update = () => {
 
 const delBatch = () => {
   if (data.ids.length === 0) {
-    ElMessage.warning('请选择数据')
+    ElMessage.warning(t('admin.notice.selectFirstWarn'))
   } else {
-    ElMessageBox.confirm('删除公告是永久且不可逆的。您确定要删除吗？','删除确认',{
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
+    ElMessageBox.confirm(t('admin.notice.delConfirmMsg'), t('admin.notice.delConfirmTitle'), {
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel'),
       type: 'warning',
     }).then(() => {
       request.delete('/notices/batch', {data: data.ids}).then(res => {
         if (res.code === 200) {
-          ElMessage.success('操作成功')
+          ElMessage.success(t('admin.notice.opSuccess'))
           load()
         } else {
           ElMessage.error(res.msg)
         }
       })
-    }).catch()
+    }).catch(() => {})
   }
 }
 </script>

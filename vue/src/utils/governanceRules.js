@@ -1,3 +1,10 @@
+import { getLocalePrefs } from './localePrefs.js'
+import {
+  translateAuditAction,
+  translateAuditModule,
+  translateRollbackStatus
+} from '../i18n/enums.js'
+
 export const MAX_REPUBLISH_COUNT = 2
 export const USER_SHORT_REVOKE_MS = 5 * 60 * 1000
 
@@ -22,54 +29,16 @@ export function canAdminHideItem(item) {
   return Number(item.republishCount || 0) < MAX_REPUBLISH_COUNT
 }
 
-const MODULE_LABELS = {
-  BILL: '账单流水',
-  PLAN: '存钱计划',
-  PLAN_DETAIL: '存钱明细',
-  BLOG: '理财博客',
-  USER: '普通用户',
-  ADMIN: '管理员',
-  SYSTEM: '系统',
+export function formatAuditModuleLabel(module, locale) {
+  return translateAuditModule(module, locale || getLocalePrefs().locale)
 }
 
-const ACTION_LABELS = {
-  CREATE: '新建',
-  CREATE_ON_BEHALF: '代建记录',
-  IMPORT: '批量导入',
-  IMPORT_ON_BEHALF: '代为导入',
-  UPDATE: '编辑修改',
-  DELETE: '删除',
-  BATCH_DELETE: '批量删除',
-  HIDE: '移入小黑屋',
-  RESTORE: '审核恢复',
-  REPUBLISH: '整改重发',
-  ROLLBACK: '撤回/回滚',
-  BAN: '账号封禁',
-  UNBAN: '解除封禁',
-  AI_BAN: 'AI权限限制',
-  AI_DOWNGRADE: 'AI档位降级',
-  AI_UNBAN: 'AI解封',
-  DEREGISTER_REQUEST: '申请注销',
-  DEREGISTER_CANCEL: '取消注销',
-  EXPORT: '导出数据',
+export function formatAuditActionLabel(action, locale) {
+  return translateAuditAction(action, locale || getLocalePrefs().locale)
 }
 
-const STATUS_LABELS = {
-  NONE: '生效中',
-  ROLLED_BACK: '已回滚',
-  EXPIRED_PURGED: '已物理清理',
-}
-
-export function formatAuditModuleLabel(module) {
-  return MODULE_LABELS[module] || module || '-'
-}
-
-export function formatAuditActionLabel(action) {
-  return ACTION_LABELS[action] || action || '-'
-}
-
-export function formatRollbackStatusLabel(status) {
-  return STATUS_LABELS[status] || status || '-'
+export function formatRollbackStatusLabel(status, locale) {
+  return translateRollbackStatus(status, locale || getLocalePrefs().locale)
 }
 
 /**
