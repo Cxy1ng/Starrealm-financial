@@ -21,14 +21,15 @@
 - **DeepSeek 账单分析**
   - 用户在个人中心配置自己的 DeepSeek API Key 或兼容端点后开启；密钥在后端以 AES 加密落盘，详情接口仅返回是否已配置的状态，不回传密钥内容。
   - 支持流式对话、会话历史保存，以及 24 小时敏感词与违规次数监测（触发后按 4 档时长阶梯限制调用）。
-- **角色权限与安全体系**
+- **多语言国际化、角色权限与安全体系**
+  - 支持 `简体中文 (zh-CN)`、`English (en-US)`、`日本語 (ja-JP)`、`Deutsch (de-DE)` 全站 4 语种切换（含国旗矢量图标与 `Element Plus` / `dayjs` 同步），并在个人中心支持云端持久化语言、日期格式（`auto`/`iso`/`us`/`de`）及仅切换展示符号与千分位的账务主货币偏好（`CNY`/`USD`/`JPY`/`EUR`）。
   - 划分普通用户、管理员、超级管理员三级权限；初始密码账号未修改密码前受后端拦截器限制，仅放行改密与登出相关接口；支持个人中心近期登录设备/IP 追踪与一键撤销信任。
   - 支持「7 天内自动登录」（168 小时 JWT 与 Cookie 同步）与普通会话模式；内置极客蓝、青翠绿、紫罗兰、蛋黄琥珀 4 套主题色、深浅色切换、站内通知中心及全屏开屏转场。
 
 ## 技术栈
 
 - **后端 (`springboot/`)**：Java 21、Spring Boot 3.3.5、MyBatis 3.0.3、PageHelper 1.4.7、MySQL 8、Spring WebFlux、Hutool 5.8.35、Apache POI 5.3.0、`java-jwt` 4.3.0
-- **前端 (`vue/`)**：Vue 3.5、Vite 6.2、Vue Router 4.5、Element Plus 2.14、ECharts 6.1、`@tiptap/vue-3` (3.35)、`@vueuse/core`、`@vueuse/motion`、`markdown-it`
+- **前端 (`vue/`)**：Vue 3.5、Vite 6.2、Vue Router 4.5、`vue-i18n` 11.7、Element Plus 2.14、ECharts 6.1、`@tiptap/vue-3` (3.35)、`@vueuse/core`、`@vueuse/motion`、`markdown-it`
 
 ## 目录结构
 
