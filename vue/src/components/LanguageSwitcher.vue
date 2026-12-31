@@ -13,7 +13,7 @@
         :title="triggerTitle"
         :aria-label="triggerTitle"
       >
-        <FlagIcon :locale="currentLocale" :width="flagWidth" :height="flagHeight" />
+        <FlagIcon :locale="currentLocale" :size="flagSize" />
       </button>
     </template>
 
@@ -33,7 +33,7 @@
           @click="handleSelectLocale(opt.key)"
         >
           <span class="lang-item-left">
-            <FlagIcon :locale="opt.key" :width="20" :height="14" />
+            <FlagIcon :locale="opt.key" :size="18" />
             <span class="lang-item-name">{{ opt.nativeLabel }}</span>
           </span>
           <el-icon v-if="opt.key === currentLocale" class="lang-item-check" :size="15">
@@ -81,8 +81,7 @@ const popoverVisible = ref(false)
 const currentLocale = computed(() => currentLocaleRef.value)
 const activeOpt = computed(() => LOCALE_OPTIONS.find((item) => item.key === currentLocale.value) || LOCALE_OPTIONS[0])
 const triggerClass = computed(() => (props.variant === 'auth' ? 'lang-auth-btn' : 'header-icon-btn lang-header-btn'))
-const flagWidth = computed(() => (props.variant === 'auth' ? 19 : 20))
-const flagHeight = computed(() => (props.variant === 'auth' ? 13.5 : 14))
+const flagSize = computed(() => (props.variant === 'auth' ? 19 : 20))
 const triggerTitle = computed(() => `${t('common.switchLanguage')} (${activeOpt.value.nativeLabel})`)
 
 const currencyTagText = computed(() => {

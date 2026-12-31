@@ -423,7 +423,7 @@
                     @change="handleRegionLocaleChange"
                 >
                   <template #prefix>
-                    <FlagIcon :locale="localePrefsRef.locale" :width="18" :height="13" />
+                    <FlagIcon :locale="localePrefsRef.locale" :size="18" />
                   </template>
                   <el-option
                       v-for="opt in LOCALE_OPTIONS"
@@ -432,7 +432,7 @@
                       :value="opt.key"
                   >
                     <div class="region-lang-option">
-                      <FlagIcon :locale="opt.key" :width="18" :height="13" />
+                      <FlagIcon :locale="opt.key" :size="18" />
                       <span>{{ opt.nativeLabel }}</span>
                     </div>
                   </el-option>
