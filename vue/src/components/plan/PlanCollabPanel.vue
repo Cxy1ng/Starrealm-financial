@@ -2,47 +2,47 @@
   <section class="collab-panel-card">
     <div class="collab-panel-head">
       <div class="collab-head-left">
-        <span class="collab-title">多人共攒协作池</span>
+        <span class="collab-title">{{ t('plan.collab.title') }}</span>
         <el-tag size="small" type="primary" effect="plain">
-          {{ members.filter((m) => m.status === 'ACTIVE').length }} / {{ plan.maxMembers || 10 }} 人
+          {{ t('plan.collab.memberQuota', { active: members.filter((m) => m.status === 'ACTIVE').length, max: plan.maxMembers || 10 }) }}
         </el-tag>
       </div>
       <div v-if="isOwner && plan.inviteCode" class="collab-invite-box">
-        <span class="invite-label">邀请码</span>
+        <span class="invite-label">{{ t('plan.collab.inviteLabel') }}</span>
         <code class="invite-code num-font">{{ plan.inviteCode }}</code>
-        <el-button size="small" link type="primary" @click="copyInviteCode">复制</el-button>
-        <el-button size="small" link @click="onRefreshCode">重置</el-button>
+        <el-button size="small" link type="primary" @click="copyInviteCode">{{ t('plan.collab.copyBtn') }}</el-button>
+        <el-button size="small" link @click="onRefreshCode">{{ t('plan.collab.resetBtn') }}</el-button>
       </div>
     </div>
 
     <div class="collab-members-list">
       <div v-for="m in members" :key="m.id" class="collab-member-row">
         <el-avatar :size="32" :src="m.avatar">
-          <img v-if="m.avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+          <img v-if="m.avatar" :src="IMAGE_FALLBACK_SRC" :alt="t('plan.collab.avatarAlt')" class="sr-img-fallback" />
           <template v-else>{{ (m.name || m.username || '?').slice(0, 1) }}</template>
         </el-avatar>
         <div class="collab-member-info">
           <div class="member-name-row">
             <span class="member-name">{{ m.name || m.username }}</span>
             <el-tag size="small" :type="m.role === 'OWNER' ? 'warning' : 'info'" effect="plain">
-              {{ m.role === 'OWNER' ? '发起人' : '成员' }}
+              {{ m.role === 'OWNER' ? t('plan.collab.ownerRole') : t('plan.collab.memberRole') }}
             </el-tag>
-            <el-tag v-if="m.status === 'PENDING'" size="small" type="danger" effect="plain">待审批</el-tag>
+            <el-tag v-if="m.status === 'PENDING'" size="small" type="danger" effect="plain">{{ t('plan.collab.pendingTag') }}</el-tag>
           </div>
           <div class="member-stat num-font">
-            累计贡献 {{ formatSignedMoney(m.contributedAmount || 0) }} · {{ m.contributionCount || 0 }} 笔
+            {{ t('plan.collab.statLine', { amount: formatMemberAmount(m.contributedAmount || 0), count: m.contributionCount || 0 }) }}
           </div>
         </div>
         <div class="member-ops">
           <template v-if="isOwner && m.role !== 'OWNER'">
             <el-button v-if="m.status === 'PENDING'" size="small" type="primary" link @click="onMemberAction(m.userId, 'APPROVE')">
-              通过
+              {{ t('plan.collab.approveBtn') }}
             </el-button>
             <el-button v-if="m.status === 'PENDING'" size="small" type="danger" link @click="onMemberAction(m.userId, 'REJECT')">
-              拒绝
+              {{ t('plan.collab.rejectBtn') }}
             </el-button>
             <el-button v-if="m.status === 'ACTIVE'" size="small" type="danger" link @click="onMemberAction(m.userId, 'REMOVE')">
-              移出
+              {{ t('plan.collab.removeBtn') }}
             </el-button>
           </template>
           <el-button
@@ -52,7 +52,7 @@
             link
             @click="onMemberAction(m.userId, 'LEAVE')"
           >
-            退出共攒
+            {{ t('plan.collab.leaveBtn') }}
           </el-button>
         </div>
       </div>
@@ -62,10 +62,15 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { IMAGE_FALLBACK_SRC } from '@/utils/imageFallback.js'
 import { fetchPlanMembers, handlePlanMemberAction, refreshPlanInviteCode } from '@/utils/planCollab.js'
-import { formatSignedMoney } from '@/utils/planMedia.js'
+import { localePrefsRef } from '@/i18n/index.js'
+import { formatCurrencyAmount } from '@/utils/localePrefs.js'
+
+const { t } = useI18n()
+const formatMemberAmount = (val) => formatCurrencyAmount(val, { ...localePrefsRef.value, showPlus: true, decimals: 2 })
 
 const props = defineProps({
   plan: { type: Object, required: true },
@@ -88,30 +93,30 @@ const copyInviteCode = async () => {
   if (!props.plan?.inviteCode) return
   try {
     await navigator.clipboard.writeText(props.plan.inviteCode)
-    ElMessage.success('邀请码已复制')
+    ElMessage.success(t('plan.collab.inviteCopied'))
   } catch {
-    ElMessage.info(`邀请码：${props.plan.inviteCode}`)
+    ElMessage.info(t('plan.collab.inviteFallback', { code: props.plan.inviteCode }))
   }
 }
 
 const onRefreshCode = async () => {
   const res = await refreshPlanInviteCode(props.plan.id)
   if (res.code === 200) {
-    ElMessage.success('已更新共攒邀请码')
+    ElMessage.success(t('plan.collab.codeRefreshed'))
     emit('updated', { inviteCode: res.data })
   } else {
-    ElMessage.error(res.msg || '重置失败')
+    ElMessage.error(res.msg || t('plan.collab.resetFailed'))
   }
 }
 
 const onMemberAction = async (targetUserId, action) => {
   const res = await handlePlanMemberAction(props.plan.id, targetUserId, action)
   if (res.code === 200) {
-    ElMessage.success('成员状态已更新')
+    ElMessage.success(t('plan.collab.memberUpdated'))
     await loadMembers()
     emit('updated')
   } else {
-    ElMessage.error(res.msg || '操作失败')
+    ElMessage.error(res.msg || t('plan.opFailed'))
   }
 }
 

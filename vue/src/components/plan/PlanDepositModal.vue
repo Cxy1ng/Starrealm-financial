@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     :model-value="modelValue"
-    title="从账单选择资金"
+    :title="t('plan.deposit.title')"
     width="min(calc(860px * var(--app-font-scale, 1)), 95vw)"
     class="plan-deposit-dialog"
     :close-on-click-modal="false"
@@ -14,11 +14,11 @@
       <div class="banner-main">
         <span class="banner-plan-name">{{ plan.name }}</span>
         <span class="banner-progress num-font">
-          当前已攒 ¥{{ formatMoneyNumber(currentSaved) }} / 目标 ¥{{ formatMoneyNumber(plan.money) }}
+          {{ t('plan.deposit.bannerProgress', { saved: formatDepositMoney(currentSaved), target: formatDepositMoney(plan.money) }) }}
         </span>
       </div>
       <div class="banner-rule-hint">
-        选择收入账单增加进度（+），选择支出账单将从已攒金额中扣除（-）；每笔账单仅可关联 1 个有效计划
+        {{ t('plan.deposit.bannerHint') }}
       </div>
     </div>
 
@@ -27,19 +27,19 @@
       <el-input
         v-model="filters.keyword"
         class="filter-keyword"
-        placeholder="搜索商户、商品说明、分类或金额"
+        :placeholder="t('plan.deposit.searchPh')"
         clearable
         :prefix-icon="Search"
         @keydown.enter.prevent="handleSearch"
         @clear="handleSearch"
       />
       <el-radio-group v-model="filters.type" class="type-switch" @change="handleSearch">
-        <el-radio-button value="">全部</el-radio-button>
-        <el-radio-button value="收入">收入 (+)</el-radio-button>
-        <el-radio-button value="支出">支出 (-)</el-radio-button>
+        <el-radio-button value="">{{ t('plan.deposit.typeAll') }}</el-radio-button>
+        <el-radio-button value="收入">{{ t('plan.deposit.typeIncomePlus') }}</el-radio-button>
+        <el-radio-button value="支出">{{ t('plan.deposit.typeExpenseMinus') }}</el-radio-button>
       </el-radio-group>
-      <el-button :icon="Search" type="primary" @click="handleSearch">筛选</el-button>
-      <el-button :icon="Refresh" @click="resetFilters">重置</el-button>
+      <el-button :icon="Search" type="primary" @click="handleSearch">{{ t('plan.deposit.filterBtn') }}</el-button>
+      <el-button :icon="Refresh" @click="resetFilters">{{ t('plan.deposit.resetBtn') }}</el-button>
       <el-button
         v-if="hasAnyBill"
         link
@@ -47,7 +47,7 @@
         class="go-bill-link"
         @click="goToBillPage()"
       >
-        去账单页添加 / 导入 →
+        {{ t('plan.deposit.goBillLink') }}
       </el-button>
     </div>
 
@@ -58,19 +58,19 @@
           <el-empty
             :description="
               !hasAnyBill
-                ? '您当前还没有任何收支账单，请先记一笔或导入账单后再存入计划'
-                : '当前没有未关联存钱计划的可选账单'
+                ? t('plan.deposit.emptyNoBills')
+                : t('plan.deposit.emptyNoAvailable')
             "
           >
             <div class="empty-cta-actions">
               <el-button type="primary" :icon="Plus" @click="goToBillPage('create')">
-                去记一笔账单
+                {{ t('plan.deposit.ctaCreateBill') }}
               </el-button>
               <el-button type="success" plain :icon="Upload" @click="goToBillPage('import')">
-                去批量导入账单
+                {{ t('plan.deposit.ctaImportBill') }}
               </el-button>
               <el-button v-if="hasAnyBill && (filters.keyword || filters.type)" @click="resetFilters">
-                清空筛选条件
+                {{ t('plan.deposit.ctaResetFilter') }}
               </el-button>
             </div>
           </el-empty>
@@ -84,7 +84,7 @@
             :indeterminate="isPageIndeterminate"
             @change="toggleSelectCurrentPage"
           >
-            全选本页可选账单
+            {{ t('plan.deposit.mobileSelectPage') }}
           </el-checkbox>
         </div>
 
@@ -103,11 +103,11 @@
                 @change="(checked) => setRowSelected(row, checked)"
               />
               <span class="plan-cat-pill" :class="getCategoryPillClass(row.category)">
-                {{ row.category || '其他' }}
+                {{ translateCategoryName(row.category || '其他', currentLocaleRef) }}
               </span>
             </div>
             <span class="delta-amount num-font" :class="row.type === '支出' ? 'is-minus' : 'is-plus'">
-              {{ row.type === '支出' ? '-' : '+' }}¥{{ formatMoneyNumber(row.amount) }}
+              {{ row.type === '支出' ? '-' : '+' }}{{ formatDepositMoney(row.amount) }}
             </span>
           </div>
 
@@ -118,7 +118,7 @@
 
           <div class="mobile-deposit-bottom">
             <span class="num-font">{{ formatTimeText(row.time) }}</span>
-            <span>{{ row.payment || '-' }}</span>
+            <span>{{ row.payment ? translatePaymentChannel(row.payment, currentLocaleRef) : '-' }}</span>
           </div>
         </div>
       </div>
@@ -149,21 +149,21 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="交易时间" width="152" class-name="num-font">
+        <el-table-column :label="t('plan.deposit.colTime')" width="160" class-name="num-font">
           <template #default="{ row }">
             {{ formatTimeText(row.time) }}
           </template>
         </el-table-column>
 
-        <el-table-column label="分类" width="120" align="center">
+        <el-table-column :label="t('plan.deposit.colCategory')" width="130" align="center">
           <template #default="{ row }">
             <span class="plan-cat-pill" :class="getCategoryPillClass(row.category)">
-              {{ row.category || '其他' }}
+              {{ translateCategoryName(row.category || '其他', currentLocaleRef) }}
             </span>
           </template>
         </el-table-column>
 
-        <el-table-column label="商户 / 商品说明" min-width="210">
+        <el-table-column :label="t('plan.deposit.colMerchant')" min-width="200">
           <template #default="{ row }">
             <div class="bill-payee-cell">
               <div class="payee-title">{{ row.payee || '-' }}</div>
@@ -172,16 +172,16 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="收付款方式" width="130" show-overflow-tooltip>
+        <el-table-column :label="t('plan.deposit.colPayment')" width="136" show-overflow-tooltip>
           <template #default="{ row }">
-            {{ row.payment || '-' }}
+            {{ row.payment ? translatePaymentChannel(row.payment, currentLocaleRef) : '-' }}
           </template>
         </el-table-column>
 
-        <el-table-column label="入账变动" width="136" align="right" class-name="num-font">
+        <el-table-column :label="t('plan.deposit.colDelta')" width="136" align="right" class-name="num-font">
           <template #default="{ row }">
             <span class="delta-amount" :class="row.type === '支出' ? 'is-minus' : 'is-plus'">
-              {{ row.type === '支出' ? '-' : '+' }}¥{{ formatMoneyNumber(row.amount) }}
+              {{ row.type === '支出' ? '-' : '+' }}{{ formatDepositMoney(row.amount) }}
             </span>
           </template>
         </el-table-column>
@@ -205,16 +205,16 @@
       <div class="deposit-footer-bar">
         <div class="selection-summary">
           <span class="sum-chip">
-            已选 <strong class="num-font">{{ selectedList.length }}</strong> 笔
+            {{ t('plan.deposit.selectedPrefix') }} <strong class="num-font">{{ t('plan.deposit.countUnit', { count: selectedList.length }) }}</strong>
           </span>
           <span v-if="selectedSummary.income > 0" class="sum-chip is-plus num-font">
-            收入 +¥{{ formatMoneyNumber(selectedSummary.income) }}
+            {{ t('plan.deposit.incomeLabel') }} +{{ formatDepositMoney(selectedSummary.income) }}
           </span>
           <span v-if="selectedSummary.expense > 0" class="sum-chip is-minus num-font">
-            支出 -¥{{ formatMoneyNumber(selectedSummary.expense) }}
+            {{ t('plan.deposit.expenseLabel') }} -{{ formatDepositMoney(selectedSummary.expense) }}
           </span>
           <span class="sum-net num-font">
-            净变动：<strong :class="selectedSummary.net >= 0 ? 'is-plus' : 'is-minus'">{{ formatSignedMoney(selectedSummary.net) }}</strong>
+            {{ t('plan.deposit.netDeltaLabel') }}<strong :class="selectedSummary.net >= 0 ? 'is-plus' : 'is-minus'">{{ formatSignedDepositMoney(selectedSummary.net) }}</strong>
           </span>
           <el-button
             v-if="selectedList.length > 0"
@@ -223,19 +223,19 @@
             type="info"
             @click="clearSelection"
           >
-            清空已选
+            {{ t('plan.deposit.clearSelectedBtn') }}
           </el-button>
         </div>
 
         <div class="footer-btns">
-          <el-button @click="emit('update:modelValue', false)">取消</el-button>
+          <el-button @click="emit('update:modelValue', false)">{{ t('common.cancel') }}</el-button>
           <el-button
             type="primary"
             :disabled="selectedList.length === 0"
             :loading="submitting"
             @click="submitBatchDeposit"
           >
-            确认关联入账（{{ selectedList.length }} 笔）
+            {{ t('plan.deposit.confirmDepositBtn', { count: selectedList.length }) }}
           </el-button>
         </div>
       </div>
@@ -246,13 +246,19 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import dayjs from 'dayjs'
 import request from '@/utils/request.js'
 import { getCategoryPillClass } from '@/utils/billFilter.js'
-import { formatMoneyNumber, formatSignedMoney } from '@/utils/planMedia.js'
+import { currentLocaleRef, localePrefsRef } from '@/i18n/index.js'
+import { translateCategoryName, translatePaymentChannel } from '@/i18n/enums.js'
+import { formatCurrencyAmount, formatLocalizedDate } from '@/utils/localePrefs.js'
 import '@/assets/category-pills.css'
+
+const { t } = useI18n()
+const formatDepositMoney = (val) => formatCurrencyAmount(Math.abs(Number(val) || 0), localePrefsRef.value)
+const formatSignedDepositMoney = (val) => formatCurrencyAmount(val, { ...localePrefsRef.value, showPlus: true, decimals: 2 })
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -333,7 +339,7 @@ const isPageIndeterminate = computed(() => {
   return count > 0 && count < tableData.value.length
 })
 
-const formatTimeText = (val) => (val ? dayjs(val).format('YYYY-MM-DD HH:mm') : '-')
+const formatTimeText = (val) => (val ? formatLocalizedDate(val, { ...localePrefsRef.value, withTime: true }).slice(0, 16) : '-')
 
 const loadAvailableBills = async () => {
   loading.value = true
@@ -353,7 +359,7 @@ const loadAvailableBills = async () => {
       total.value = Number(page.total) || 0
       hasAnyBill.value = payload.hasAnyBill !== false
     } else {
-      ElMessage.error(res.msg || '拉取可选账单失败')
+      ElMessage.error(res.msg || t('plan.deposit.fetchFailed'))
     }
   } finally {
     loading.value = false
@@ -416,14 +422,14 @@ const submitBatchDeposit = async () => {
       billIds,
     })
     if (res.code === 200) {
-      ElMessage.success(`成功关联入账 ${billIds.length} 笔账单`)
+      ElMessage.success(t('plan.deposit.depositSuccess', { count: billIds.length }))
       emit('update:modelValue', false)
       emit('deposited', {
         planId: props.plan.id,
         ...(res.data || {}),
       })
     } else {
-      ElMessage.error(res.msg || '入账失败')
+      ElMessage.error(res.msg || t('plan.deposit.depositFailed'))
     }
   } finally {
     submitting.value = false

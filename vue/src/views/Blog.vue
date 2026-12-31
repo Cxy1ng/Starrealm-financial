@@ -5,7 +5,7 @@
         <el-input
             v-model="data.title"
             class="search-input"
-            placeholder="输入博客标题以查询"
+            :placeholder="t('blog.searchPh')"
             clearable
             :prefix-icon="Search"
             @keydown.enter.prevent="handleSearch"
@@ -13,26 +13,26 @@
         <el-select
             v-model="data.visibility"
             clearable
-            placeholder="全部可见范围"
+            :placeholder="t('blog.visibilityAllPh')"
             class="blog-visibility-select"
             @change="handleSearch"
         >
           <el-option
               v-for="opt in BLOG_VISIBILITY_OPTIONS"
               :key="opt.value"
-              :label="opt.label"
+              :label="t(`blog.vis.${opt.value}.label`)"
               :value="opt.value"
           />
         </el-select>
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">重置</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">{{ t('blog.searchBtn') }}</el-button>
+        <el-button class="btn-toolbar-reset" :icon="Refresh" @click="reset">{{ t('blog.resetBtn') }}</el-button>
         <el-button
             type="success"
             :icon="Plus"
             v-if="data.user.role === 'USER'"
             @click="goCreatePage"
         >
-          新建博客
+          {{ t('blog.createBtn') }}
         </el-button>
         <el-button
             type="danger"
@@ -41,7 +41,7 @@
             v-if="data.user.perm >= 10"
             @click="delBatch"
         >
-          批量删除
+          {{ t('blog.batchDeleteBtn') }}
         </el-button>
       </div>
     </el-card>
@@ -72,11 +72,11 @@
                     class="card-image"
                 >
                   <template #error>
-                    <img :src="blogCoverFallback" alt="封面加载失败占位图" class="blog-cover-fallback" />
+                    <img :src="blogCoverFallback" :alt="t('blog.coverFallbackAlt')" class="blog-cover-fallback" />
                   </template>
                 </el-image>
                 <span class="cover-vis-badge" :class="`is-${(item.visibility || 'PRIVATE').toLowerCase()}`">
-                  {{ getVisibilityMeta(item.visibility).shortLabel }}
+                  {{ t(`blog.vis.${getVisibilityMeta(item.visibility).value}.shortLabel`) }}
                 </span>
               </div>
               <div class="card-main">
@@ -86,12 +86,12 @@
                 <div class="card-excerpt line2">{{ getExcerpt(item.content) }}</div>
                 <div class="card-info">
                   <span class="card-meta-item"><el-icon><User /></el-icon> {{ item.userNickname || item.userName }}</span>
-                  <span class="card-meta-item num-font"><el-icon><Calendar /></el-icon> {{ item.date }}</span>
+                  <span class="card-meta-item num-font"><el-icon><Calendar /></el-icon> {{ formatLocalizedDate(item.date, localePrefsRef) }}</span>
                 </div>
                 <div class="card-actions">
-                  <el-button @click="goDetailPage(item.id)" :icon="Document" link>阅读详情</el-button>
-                  <el-button @click="goEditPage(item.id)" :icon="Edit" type="primary" link>编辑</el-button>
-                  <el-button @click="handleDelete(item.id)" :icon="Delete" type="danger" link>删除</el-button>
+                  <el-button @click="goDetailPage(item.id)" :icon="Document" link>{{ t('blog.readMoreBtn') }}</el-button>
+                  <el-button @click="goEditPage(item.id)" :icon="Edit" type="primary" link>{{ t('blog.editBtn') }}</el-button>
+                  <el-button @click="handleDelete(item.id)" :icon="Delete" type="danger" link>{{ t('blog.deleteBtn') }}</el-button>
                 </div>
               </div>
             </div>
@@ -114,10 +114,10 @@
 
         <el-card v-else class="empty-placeholder-card" shadow="never">
           <div class="empty-card-inner">
-            <div class="empty-card-title">暂无理财博客</div>
-            <div class="empty-card-sub">当前还没有任何理财博客，点击上方「新建博客」记录您的第一篇理财心得吧</div>
+            <div class="empty-card-title">{{ t('blog.emptyTitle') }}</div>
+            <div class="empty-card-sub">{{ t('blog.emptySub') }}</div>
             <el-button type="primary" size="small" style="margin-top: 8px" @click="goCreatePage">
-              新建理财博客
+              {{ t('blog.emptyCreateBtn') }}
             </el-button>
           </div>
         </el-card>
@@ -138,14 +138,14 @@
       >
         <template #empty>
           <div class="empty-table-placeholder">
-            <div class="empty-card-title">表格是空的 · 暂无理财博客数据</div>
-            <div class="empty-card-sub">当前没有任何用户的理财博客记录</div>
+            <div class="empty-card-title">{{ t('blog.adminEmptyTitle') }}</div>
+            <div class="empty-card-sub">{{ t('blog.adminEmptySub') }}</div>
           </div>
         </template>
         <el-table-column type="selection" width="55" align="center" sortable />
-        <el-table-column prop="id" label="ID" width="76" align="center" sortable />
-        <el-table-column prop="userName" label="归属用户" width="120" show-overflow-tooltip />
-        <el-table-column label="封面" width="136" align="center">
+        <el-table-column prop="id" :label="t('blog.colId')" width="76" align="center" sortable />
+        <el-table-column prop="userName" :label="t('blog.colUser')" width="120" show-overflow-tooltip />
+        <el-table-column :label="t('blog.colCover')" width="136" align="center">
           <template #default="scope">
             <el-image
                 :key="scope.row.cover || 'empty-' + scope.row.id"
@@ -154,42 +154,42 @@
                 fit="cover"
             >
               <template #error>
-                <img :src="blogCoverFallback" alt="封面加载失败占位图" class="blog-cover-fallback" />
+                <img :src="blogCoverFallback" :alt="t('blog.coverFallbackAlt')" class="blog-cover-fallback" />
               </template>
             </el-image>
           </template>
         </el-table-column>
-        <el-table-column prop="title" label="标题" min-width="170" show-overflow-tooltip />
-        <el-table-column label="可见范围" width="108" align="center">
+        <el-table-column prop="title" :label="t('blog.colTitle')" min-width="170" show-overflow-tooltip />
+        <el-table-column :label="t('blog.colVisibility')" width="114" align="center">
           <template #default="scope">
             <el-tag size="small" :type="getVisibilityMeta(scope.row.visibility).tagType" effect="plain">
-              {{ getVisibilityMeta(scope.row.visibility).shortLabel }}
+              {{ t(`blog.vis.${getVisibilityMeta(scope.row.visibility).value}.shortLabel`) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="内容详情" width="118" align="center">
+        <el-table-column :label="t('blog.colDetail')" width="122" align="center">
           <template #default="scope">
-            <el-button size="small" @click="goDetailPage(scope.row.id)">查看详情</el-button>
+            <el-button size="small" @click="goDetailPage(scope.row.id)">{{ t('blog.viewDetailBtn') }}</el-button>
           </template>
         </el-table-column>
-        <el-table-column label="整改重发" width="95" align="center">
+        <el-table-column :label="t('blog.colRepublish')" width="102" align="center">
           <template #default="scope">
             <el-tag size="small" :type="(scope.row.republishCount || 0) >= 2 ? 'danger' : 'info'">
               {{ scope.row.republishCount || 0 }} / 2
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="160" fixed="right">
+        <el-table-column :label="t('blog.colActions')" align="center" width="176" fixed="right">
           <template #default="scope">
             <div class="table-action-group">
               <el-button
                   link
                   type="warning"
                   :disabled="!canAdminHideItem(scope.row)"
-                  :title="canAdminHideItem(scope.row) ? '移入小黑屋等待用户修改' : '已达 2 次整改重发上限，不可再隐藏，请直接删除'"
+                  :title="canAdminHideItem(scope.row) ? t('blog.hideTitle') : t('blog.hideLimitTip')"
                   @click="handleHide(scope.row)"
               >
-                隐藏
+                {{ t('blog.hideBtn') }}
               </el-button>
               <el-button
                   link
@@ -197,7 +197,7 @@
                   @click="handleDelete(scope.row.id)"
                   :icon="Delete"
               >
-                删除
+                {{ t('blog.deleteBtn') }}
               </el-button>
             </div>
           </template>
@@ -222,11 +222,14 @@
 <script setup>
 import { reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete, Edit, Plus, Search, Document, Refresh, User, Calendar } from '@element-plus/icons-vue'
 import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import { canAdminHideItem, promptGovernanceReason } from '@/utils/governance.js'
+import { localePrefsRef } from '@/i18n/index.js'
+import { formatLocalizedDate } from '@/utils/localePrefs.js'
 import {
   BLOG_VISIBILITY_OPTIONS,
   getVisibilityMeta,
@@ -237,6 +240,7 @@ import { cacheBreadcrumbEntities, setBreadcrumbContext } from '@/utils/breadcrum
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 
+const { t } = useI18n()
 const router = useRouter()
 const blogCoverFallback = getBlogCoverFallbackSrc()
 const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer()
@@ -260,13 +264,13 @@ const getExcerpt = (html) => {
       const text = s.html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim()
       if (text) parts.push(text)
     } else if (s.type === 'music-card') {
-      parts.push(`[音乐: ${s.attrs.title}]`)
+      parts.push(t('blog.musicExcerptTag', { title: s.attrs.title }))
     } else if (s.type === 'video-card') {
-      parts.push(`[视频: ${s.attrs.title}]`)
+      parts.push(t('blog.videoExcerptTag', { title: s.attrs.title }))
     }
   }
   const merged = parts.join(' ').trim()
-  return merged || '暂无文字摘要，点击进入展示页查看详情'
+  return merged || t('blog.emptyExcerpt')
 }
 
 const load = () => {
@@ -331,21 +335,21 @@ const goEditPage = (id) => {
 
 const handleHide = async (row) => {
   if (!canAdminHideItem(row)) {
-    ElMessage.warning('该博客已达到最多 2 次整改重发上限，不可再隐藏，请直接删除')
+    ElMessage.warning(t('blog.hideLimitWarn'))
     return
   }
   const reason = await promptGovernanceReason({
-    title: '隐藏理财博客至小黑屋',
-    message: `隐藏「${row.title}」后将通知用户整改重发（最多 2 次），请填写隐藏原因：`,
-    confirmText: '确认隐藏',
+    title: t('blog.hideDialogTitle'),
+    message: t('blog.hideDialogMsg', { title: row.title }),
+    confirmText: t('blog.hideConfirmText'),
   })
   if (!reason) return
   request.put(`/blogs/${row.id}/hide`, { reason }).then((res) => {
     if (res.code === 200) {
-      ElMessage.success('已移入小黑屋并通知用户')
+      ElMessage.success(t('blog.hideSuccess'))
       load()
     } else {
-      ElMessage.error(res.msg || '操作失败')
+      ElMessage.error(res.msg || t('blog.opFailed'))
     }
   })
 }
@@ -353,14 +357,14 @@ const handleHide = async (row) => {
 const handleDelete = async (id) => {
   if (data.user.perm >= 10) {
     const reason = await promptGovernanceReason({
-      title: '管理员删除理财博客确认',
-      message: '删除该理财博客将通知对应用户并保留 30 天冷静期，请填写删除理由：',
-      confirmText: '确认删除',
+      title: t('blog.adminDelTitle'),
+      message: t('blog.adminDelMsg'),
+      confirmText: t('blog.adminDelConfirm'),
     })
     if (!reason) return
     request.delete('/blogs/' + id, { params: { reason } }).then((res) => {
       if (res.code === 200) {
-        ElMessage.success('操作成功')
+        ElMessage.success(t('blog.opSuccess'))
         load()
       } else {
         ElMessage.error(res.msg)
@@ -368,15 +372,15 @@ const handleDelete = async (id) => {
     })
     return
   }
-  ElMessageBox.confirm('确定删除这篇理财博客吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
-    confirmButtonText: '确认',
-    cancelButtonText: '取消',
+  ElMessageBox.confirm(t('blog.userDelMsg'), t('blog.delTitle'), {
+    confirmButtonText: t('common.confirm'),
+    cancelButtonText: t('common.cancel'),
     type: 'warning',
   })
     .then(() => {
       request.delete('/blogs/' + id).then((res) => {
         if (res.code === 200) {
-          ElMessage.success('操作成功')
+          ElMessage.success(t('blog.opSuccess'))
           load()
         } else {
           ElMessage.error(res.msg)
@@ -392,19 +396,19 @@ const handleSelectionChange = (rows) => {
 
 const delBatch = async () => {
   if (data.ids.length === 0) {
-    ElMessage.warning('请至少选择一条博客记录')
+    ElMessage.warning(t('blog.selectBatchWarn'))
     return
   }
   if (data.user.perm >= 10) {
     const reason = await promptGovernanceReason({
-      title: '管理员批量删除理财博客确认',
-      message: `确认删除选中的 ${data.ids.length} 篇博客吗？将向相关用户发送通知并填写审计理由：`,
-      confirmText: '确认删除',
+      title: t('blog.adminBatchDelTitle'),
+      message: t('blog.adminBatchDelMsg', { count: data.ids.length }),
+      confirmText: t('blog.adminDelConfirm'),
     })
     if (!reason) return
     request.delete('/blogs/batch', { data: { ids: data.ids, reason } }).then((res) => {
       if (res.code === 200) {
-        ElMessage.success('操作成功')
+        ElMessage.success(t('blog.opSuccess'))
         load()
       } else {
         ElMessage.error(res.msg)
@@ -412,15 +416,15 @@ const delBatch = async () => {
     })
     return
   }
-  ElMessageBox.confirm('确定删除选中的理财博客吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
-    confirmButtonText: '确认',
-    cancelButtonText: '取消',
+  ElMessageBox.confirm(t('blog.userBatchDelMsg'), t('blog.delTitle'), {
+    confirmButtonText: t('common.confirm'),
+    cancelButtonText: t('common.cancel'),
     type: 'warning',
   })
     .then(() => {
       request.delete('/blogs/batch', { data: data.ids }).then((res) => {
         if (res.code === 200) {
-          ElMessage.success('操作成功')
+          ElMessage.success(t('blog.opSuccess'))
           load()
         } else {
           ElMessage.error(res.msg)

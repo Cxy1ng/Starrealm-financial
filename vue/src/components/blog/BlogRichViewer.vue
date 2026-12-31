@@ -1,6 +1,6 @@
 <template>
   <div class="nb-rich-viewer">
-    <div v-if="segments.length === 0" class="nb-empty-content">暂无正文内容</div>
+    <div v-if="segments.length === 0" class="nb-empty-content">{{ t('blog.viewerEmpty') }}</div>
     <template v-for="(seg, idx) in segments" :key="idx">
       <div
           v-if="seg.type === 'html'"
@@ -39,10 +39,13 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { splitBlogContentSegments } from '@/utils/blogMedia.js'
 import { applyImageFallback } from '@/utils/imageFallback.js'
 import BlogMusicCard from './BlogMusicCard.vue'
 import BlogVideoCard from './BlogVideoCard.vue'
+
+const { t } = useI18n()
 
 const props = defineProps({
   content: { type: String, default: '' },

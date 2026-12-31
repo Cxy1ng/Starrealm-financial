@@ -5,9 +5,9 @@
     <!-- 无任何存钱计划的空态引导 -->
     <el-card v-else-if="!data.plan?.id" class="empty-placeholder-card" shadow="never">
       <div class="empty-card-inner">
-        <div class="empty-card-title">未找到对应存钱计划</div>
-        <div class="empty-card-sub">您可以返回存钱计划列表选择具体计划查看或新建储蓄目标</div>
-        <el-button type="primary" style="margin-top: 10px" @click="goBackToPlans">返回存钱计划</el-button>
+        <div class="empty-card-title">{{ t('plan.detail.notFoundTitle') }}</div>
+        <div class="empty-card-sub">{{ t('plan.detail.notFoundSub') }}</div>
+        <el-button type="primary" style="margin-top: 10px" @click="goBackToPlans">{{ t('plan.detail.backToPlansBtn') }}</el-button>
       </div>
     </el-card>
 
@@ -16,10 +16,10 @@
       <section class="plan-hero-card">
         <div class="hero-top-bar">
           <div class="hero-nav-left">
-            <el-button :icon="ArrowLeft" plain size="small" @click="goBackToPlans">返回</el-button>
+            <el-button :icon="ArrowLeft" plain size="small" @click="goBackToPlans">{{ t('plan.detail.backBtn') }}</el-button>
             <span class="hero-period num-font">
               <el-icon><Calendar /></el-icon>
-              <span>{{ data.plan.start || '-' }} 至 {{ data.plan.end || '-' }}</span>
+              <span>{{ t('plan.detail.rangeText', { start: data.plan.start ? formatLocalizedDate(data.plan.start, localePrefsRef) : '-', end: data.plan.end ? formatLocalizedDate(data.plan.end, localePrefsRef) : '-' }) }}</span>
             </span>
           </div>
 
@@ -31,7 +31,7 @@
               :disabled="Number(data.plan.isHidden || 0) === 1"
               @click="editDialogVisible = true"
             >
-              编辑计划
+              {{ t('plan.detail.editPlanBtn') }}
             </el-button>
             <el-button
               size="small"
@@ -41,7 +41,7 @@
               :title="depositDisabledHint"
               @click="openDepositModal"
             >
-              {{ metrics.isExpired ? '计划已结束' : '从账单存一笔' }}
+              {{ metrics.isExpired ? t('plan.detail.planEndedBtn') : t('plan.detail.depositFromBillBtn') }}
             </el-button>
           </div>
         </div>
@@ -55,7 +55,7 @@
               class="hero-cover-img"
             >
               <template #error>
-                <img :src="fallbackCoverSrc" alt="封面加载失败占位图" class="hero-cover-fallback" />
+                <img :src="fallbackCoverSrc" :alt="t('plan.coverFallbackAlt')" class="hero-cover-fallback" />
               </template>
             </el-image>
           </div>
@@ -63,28 +63,28 @@
           <div class="hero-info-col">
             <div class="hero-title-row">
               <h1 class="hero-plan-name">{{ data.plan.name }}</h1>
-              <el-tag :type="statusTagType(data.plan.status)" size="small">{{ data.plan.status || '进行中' }}</el-tag>
+              <el-tag :type="statusTagType(data.plan.status)" size="small">{{ translatePlanStatus(data.plan.status || '进行中', currentLocaleRef) }}</el-tag>
               <span v-if="periodBadgeText" class="period-countdown-pill num-font">{{ periodBadgeText }}</span>
             </div>
 
             <div class="hero-kpi-grid num-font">
               <div class="kpi-tile">
-                <span class="kpi-label">已累计净攒</span>
-                <strong class="kpi-value is-primary">¥{{ formatMoneyNumber(metrics.saved) }}</strong>
+                <span class="kpi-label">{{ t('plan.detail.totalSavedLabel') }}</span>
+                <strong class="kpi-value is-primary">{{ formatAbsMoney(metrics.saved) }}</strong>
               </div>
               <div class="kpi-tile">
-                <span class="kpi-label">目标金额</span>
-                <strong class="kpi-value">¥{{ formatMoneyNumber(metrics.target) }}</strong>
+                <span class="kpi-label">{{ t('plan.detail.targetLabel') }}</span>
+                <strong class="kpi-value">{{ formatAbsMoney(metrics.target) }}</strong>
               </div>
               <div class="kpi-tile">
-                <span class="kpi-label">{{ metrics.exceeded > 0 ? '已超额完成' : '距目标还差' }}</span>
+                <span class="kpi-label">{{ metrics.exceeded > 0 ? t('plan.detail.exceededLabel') : t('plan.detail.remainingLabel') }}</span>
                 <strong class="kpi-value" :class="metrics.exceeded > 0 ? 'is-success' : 'is-amber'">
-                  {{ metrics.exceeded > 0 ? `+¥${formatMoneyNumber(metrics.exceeded)}` : `¥${formatMoneyNumber(metrics.remaining)}` }}
+                  {{ metrics.exceeded > 0 ? `+${formatAbsMoney(metrics.exceeded)}` : formatAbsMoney(metrics.remaining) }}
                 </strong>
               </div>
               <div class="kpi-tile">
-                <span class="kpi-label">入账笔数</span>
-                <strong class="kpi-value">{{ allDetails.length }} 笔</strong>
+                <span class="kpi-label">{{ t('plan.detail.entryCountLabel') }}</span>
+                <strong class="kpi-value">{{ t('plan.detail.entryCountVal', { count: allDetails.length }) }}</strong>
               </div>
             </div>
 
@@ -114,7 +114,7 @@
           <el-input
             v-model="filters.keyword"
             class="detail-search-input"
-            placeholder="搜索分类、商户或金额"
+            :placeholder="t('plan.detail.searchPh')"
             clearable
             :prefix-icon="Search"
             @input="scheduleAutoSearch"
@@ -125,19 +125,19 @@
               <button
                 type="button"
                 class="inline-search-btn"
-                title="立即查询"
+                :title="t('plan.detail.searchNowTitle')"
                 @click.stop="handleImmediateFilter"
               >
-                查询
+                {{ t('plan.detail.searchNowBtn') }}
               </button>
             </template>
           </el-input>
           <el-date-picker
             v-model="filters.dateRange"
             type="daterange"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
+            :range-separator="t('plan.detail.rangeSep')"
+            :start-placeholder="t('plan.detail.startPh')"
+            :end-placeholder="t('plan.detail.endPh')"
             value-format="YYYY-MM-DD"
             class="detail-daterange"
             clearable
@@ -154,7 +154,7 @@
                 :indeterminate="isVisibleIndeterminate"
                 @change="toggleSelectAllVisible"
               >
-                全选当前 ({{ deletableVisibleIds.length }})
+                {{ t('plan.detail.selectAllVisible', { count: deletableVisibleIds.length }) }}
               </el-checkbox>
               <el-button
                 v-if="selectedIds.length > 0"
@@ -163,7 +163,7 @@
                 :icon="Delete"
                 @click="handleBatchDelete"
               >
-                批量移除 ({{ selectedIds.length }})
+                {{ t('plan.detail.batchRemoveBtn', { count: selectedIds.length }) }}
               </el-button>
             </template>
             <el-tag
@@ -173,12 +173,12 @@
               effect="light"
               @close="handleSelectHeatmapDate('')"
             >
-              定位日期：{{ filters.heatmapDate }}
+              {{ t('plan.detail.heatmapFilterTag', { date: formatLocalizedDate(filters.heatmapDate, localePrefsRef) }) }}
             </el-tag>
           </div>
 
           <span class="filter-count-text num-font">
-            展示 {{ visibleDetails.length }} 笔 · 小计 {{ formatSignedMoney(visibleNetSum) }}
+            {{ t('plan.detail.filterCountLine', { count: visibleDetails.length, net: formatSignedPlanMoney(visibleNetSum) }) }}
           </span>
         </div>
         </div>
@@ -195,13 +195,13 @@
             <div class="day-header-left">
               <span class="day-dot"></span>
               <span class="day-title">{{ group.title }}</span>
-              <span class="day-count num-font">{{ group.count }} 笔</span>
+              <span class="day-count num-font">{{ t('plan.detail.dayCount', { count: group.count }) }}</span>
             </div>
             <div class="day-header-right num-font">
-              <span v-if="group.grossDeposit > 0" class="day-plus">存入 +¥{{ formatMoneyNumber(group.grossDeposit) }}</span>
-              <span v-if="group.grossDeduction > 0" class="day-minus">扣减 -¥{{ formatMoneyNumber(group.grossDeduction) }}</span>
+              <span v-if="group.grossDeposit > 0" class="day-plus">{{ t('plan.detail.dayPlus', { amount: formatAbsMoney(group.grossDeposit) }) }}</span>
+              <span v-if="group.grossDeduction > 0" class="day-minus">{{ t('plan.detail.dayMinus', { amount: formatAbsMoney(group.grossDeduction) }) }}</span>
               <span class="day-net" :class="group.netAmount >= 0 ? 'is-plus' : 'is-minus'">
-                净 {{ formatSignedMoney(group.netAmount) }}
+                {{ t('plan.detail.dayNet', { amount: formatSignedPlanMoney(group.netAmount) }) }}
               </span>
             </div>
           </div>
@@ -226,7 +226,7 @@
                     class="trace-amount num-font"
                     :class="Number(item.money) < 0 ? 'is-minus' : 'is-plus'"
                   >
-                    {{ formatSignedMoney(item.money) }}
+                    {{ formatSignedPlanMoney(item.money) }}
                   </span>
                 </div>
 
@@ -235,28 +235,28 @@
                   class="plan-cat-pill"
                   :class="getCategoryPillClass(item.billCategory)"
                 >
-                  {{ item.billCategory || '其他' }}
+                  {{ translateCategoryName(item.billCategory || '其他', currentLocaleRef) }}
                 </span>
-                <el-tag v-else size="small" type="info" effect="plain">历史手工记录</el-tag>
+                <el-tag v-else size="small" type="info" effect="plain">{{ t('plan.detail.manualRecordTag') }}</el-tag>
               </div>
 
               <div class="trace-card-body">
                 <div class="trace-payee" :title="item.billPayee || ''">
-                  {{ item.billPayee || (item.billId ? `关联账单 #${item.billId}` : '历史手工存钱明细') }}
+                  {{ item.billPayee || (item.billId ? t('plan.detail.linkedBillFallback', { id: item.billId }) : t('plan.detail.manualTitleFallback')) }}
                 </div>
                 <div class="trace-desc" :title="item.billDetail || ''">
-                  {{ item.billDetail || (item.billId ? `${item.billType || '收支'}入账` : '早先手工记录（无关联原账单）') }}
+                  {{ item.billDetail || (item.billId ? t('plan.detail.linkedTypeEntry', { type: translateBillType(item.billType || '收入', currentLocaleRef) }) : t('plan.detail.manualDescFallback')) }}
                 </div>
                 <div class="trace-meta-row num-font">
-                  <span v-if="item.billPayment" class="meta-pill">{{ item.billPayment }}</span>
+                  <span v-if="item.billPayment" class="meta-pill">{{ translatePaymentChannel(item.billPayment, currentLocaleRef) }}</span>
                   <span v-if="item.billTime">{{ formatBillTime(item.billTime) }}</span>
-                  <span v-else>{{ item.date }}</span>
+                  <span v-else>{{ formatLocalizedDate(item.date, localePrefsRef) }}</span>
                 </div>
               </div>
 
               <div class="trace-card-footer">
                 <span class="trace-running-sum num-font">
-                  当时累计 <strong>¥{{ formatMoneyNumber(item.sum) }}</strong>
+                  {{ t('plan.detail.runningSum') }} <strong>{{ formatAbsMoney(item.sum) }}</strong>
                 </span>
                 <div class="trace-card-ops" @click.stop>
                   <el-button
@@ -267,7 +267,7 @@
                     :icon="Tickets"
                     @click="openBillPreview(item)"
                   >
-                    原账单
+                    {{ t('plan.detail.originBillBtn') }}
                   </el-button>
                   <el-button
                     v-if="canDeleteDetail(item)"
@@ -277,7 +277,7 @@
                     :icon="Delete"
                     @click="delSingle(item)"
                   >
-                    移除
+                    {{ t('plan.detail.removeBtn') }}
                   </el-button>
                 </div>
               </div>
@@ -290,18 +290,18 @@
       <el-card v-else class="empty-placeholder-card" shadow="never">
         <div class="empty-card-inner">
           <div class="empty-card-title">
-            {{ allDetails.length === 0 ? '暂无存钱明细记录' : '当前筛选条件下暂无匹配明细' }}
+            {{ allDetails.length === 0 ? t('plan.detail.emptyNoDetails') : t('plan.detail.emptyNoMatch') }}
           </div>
           <div class="empty-card-sub">
             <template v-if="allDetails.length === 0">
               {{
                 isReadonlyPlan
-                  ? '该计划已结束或仅支持只读查看'
-                  : '点击下方按钮从本人真实账单选取资金入账；若尚无账单可先前往账单页面记账或导入'
+                  ? t('plan.detail.emptyReadonlyHint')
+                  : t('plan.detail.emptyCreateHint')
               }}
             </template>
             <template v-else>
-              可调整检索关键词或清空热力图日期定位后再试
+              {{ t('plan.detail.emptyRetryFilterHint') }}
             </template>
           </div>
           <div class="empty-actions-row">
@@ -312,7 +312,7 @@
               :icon="Plus"
               @click="openDepositModal"
             >
-              从账单存一笔
+              {{ t('plan.detail.depositFromBillBtn') }}
             </el-button>
             <el-button
               v-if="allDetails.length === 0 && data.user.role === 'USER'"
@@ -320,7 +320,7 @@
               plain
               @click="router.push('/main/bill')"
             >
-              前往账单页面
+              {{ t('plan.detail.goBillPageBtn') }}
             </el-button>
             <el-button
               v-if="allDetails.length > 0"
@@ -329,7 +329,7 @@
               plain
               @click="resetFilters"
             >
-              查看全部明细
+              {{ t('plan.detail.viewAllBtn') }}
             </el-button>
           </div>
         </div>
@@ -355,7 +355,7 @@
     <!-- 原账单摘要只读详情弹窗 -->
     <el-dialog
       v-model="billPreviewVisible"
-      :title="activePreviewDetail?.billId ? `关联账单摘要 #${activePreviewDetail.billId}` : '存钱明细摘要'"
+      :title="activePreviewDetail?.billId ? t('plan.detail.sheetTitleLinked', { id: activePreviewDetail.billId }) : t('plan.detail.sheetTitleManual')"
       width="min(calc(520px * var(--app-font-scale, 1)), 92vw)"
       append-to-body
       destroy-on-close
@@ -363,52 +363,52 @@
       <div v-if="activePreviewDetail" class="bill-summary-sheet">
         <div class="sheet-amount-banner">
           <span class="sheet-type-tag">
-            {{ activePreviewDetail.billId ? `${activePreviewDetail.billType || '收入'}入账` : '历史手工记录' }}
+            {{ activePreviewDetail.billId ? t('plan.detail.linkedTypeEntry', { type: translateBillType(activePreviewDetail.billType || '收入', currentLocaleRef) }) : t('plan.detail.manualRecordTag') }}
           </span>
           <strong
             class="sheet-amount-val num-font"
             :class="Number(activePreviewDetail.money) < 0 ? 'is-minus' : 'is-plus'"
           >
-            {{ formatSignedMoney(activePreviewDetail.money) }}
+            {{ formatSignedPlanMoney(activePreviewDetail.money) }}
           </strong>
         </div>
 
         <div class="sheet-grid">
           <div class="sheet-row">
-            <span class="sheet-k">入账日期</span>
-            <span class="sheet-v num-font">{{ activePreviewDetail.date || '-' }}</span>
+            <span class="sheet-k">{{ t('plan.detail.sheetDateLabel') }}</span>
+            <span class="sheet-v num-font">{{ activePreviewDetail.date ? formatLocalizedDate(activePreviewDetail.date, localePrefsRef) : '-' }}</span>
           </div>
           <div class="sheet-row">
-            <span class="sheet-k">当时累计</span>
-            <span class="sheet-v num-font">¥{{ formatMoneyNumber(activePreviewDetail.sum) }}</span>
+            <span class="sheet-k">{{ t('plan.detail.sheetSumLabel') }}</span>
+            <span class="sheet-v num-font">{{ formatAbsMoney(activePreviewDetail.sum) }}</span>
           </div>
           <div class="sheet-row">
-            <span class="sheet-k">原交易分类</span>
+            <span class="sheet-k">{{ t('plan.detail.sheetCatLabel') }}</span>
             <span class="sheet-v">
               <span
                 v-if="activePreviewDetail.billCategory"
                 class="plan-cat-pill"
                 :class="getCategoryPillClass(activePreviewDetail.billCategory)"
               >
-                {{ activePreviewDetail.billCategory }}
+                {{ translateCategoryName(activePreviewDetail.billCategory, currentLocaleRef) }}
               </span>
               <span v-else>-</span>
             </span>
           </div>
           <div class="sheet-row">
-            <span class="sheet-k">收款方 / 商户</span>
+            <span class="sheet-k">{{ t('plan.detail.sheetPayeeLabel') }}</span>
             <span class="sheet-v">{{ activePreviewDetail.billPayee || '-' }}</span>
           </div>
           <div class="sheet-row">
-            <span class="sheet-k">商品 / 交易说明</span>
+            <span class="sheet-k">{{ t('plan.detail.sheetDetailLabel') }}</span>
             <span class="sheet-v">{{ activePreviewDetail.billDetail || '-' }}</span>
           </div>
           <div class="sheet-row">
-            <span class="sheet-k">收付款方式</span>
-            <span class="sheet-v">{{ activePreviewDetail.billPayment || '-' }}</span>
+            <span class="sheet-k">{{ t('plan.detail.sheetPaymentLabel') }}</span>
+            <span class="sheet-v">{{ activePreviewDetail.billPayment ? translatePaymentChannel(activePreviewDetail.billPayment, currentLocaleRef) : '-' }}</span>
           </div>
           <div class="sheet-row">
-            <span class="sheet-k">原账单时间</span>
+            <span class="sheet-k">{{ t('plan.detail.sheetBillTimeLabel') }}</span>
             <span class="sheet-v num-font">{{ formatBillTime(activePreviewDetail.billTime) || '-' }}</span>
           </div>
         </div>
@@ -416,9 +416,9 @@
 
       <template #footer>
         <div class="sheet-footer">
-          <el-button @click="billPreviewVisible = false">关闭</el-button>
+          <el-button @click="billPreviewVisible = false">{{ t('common.close') }}</el-button>
           <el-button v-if="activePreviewDetail?.billId" type="primary" plain @click="goBillManager">
-            前往收支账单页
+            {{ t('plan.detail.goBillManagerBtn') }}
           </el-button>
         </div>
       </template>
@@ -429,6 +429,7 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import {
   ArrowLeft,
   Calendar,
@@ -439,15 +440,20 @@ import {
   Tickets,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import dayjs from 'dayjs'
 import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import { clearBreadcrumbContext, resolveBreadcrumbKey, setBreadcrumbContext } from '@/utils/breadcrumb.js'
 import { createDebouncedTask, getCategoryPillClass } from '@/utils/billFilter.js'
+import { currentLocaleRef, localePrefsRef } from '@/i18n/index.js'
+import {
+  translateBillType,
+  translateCategoryName,
+  translatePaymentChannel,
+  translatePlanStatus
+} from '@/i18n/enums.js'
+import { formatCurrencyAmount, formatLocalizedDate } from '@/utils/localePrefs.js'
 import {
   computePlanMetrics,
-  formatMoneyNumber,
-  formatSignedMoney,
   groupDetailsByDate,
 } from '@/utils/planMedia.js'
 import { getPlanCoverFallbackSrc, resolvePlanCoverSrc } from '@/utils/planMediaAssets.js'
@@ -459,8 +465,11 @@ import PlanDepositModal from '@/components/plan/PlanDepositModal.vue'
 import PlanSavingsHeatmap from '@/components/plan/PlanSavingsHeatmap.vue'
 import '@/assets/category-pills.css'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const formatAbsMoney = (val) => formatCurrencyAmount(Math.abs(Number(val) || 0), localePrefsRef.value)
+const formatSignedPlanMoney = (val) => formatCurrencyAmount(val, { ...localePrefsRef.value, showPlus: true, decimals: 2 })
 const fallbackCoverSrc = getPlanCoverFallbackSrc()
 const { showSkeleton, beginLoad, endLoad } = useSkeletonBuffer()
 const editDialogVisible = ref(false)
@@ -501,21 +510,25 @@ const isReadonlyPlan = computed(
 )
 
 const depositDisabledHint = computed(() => {
-  if (Number(data.plan?.isHidden || 0) === 1) return '该计划正在小黑屋整改中，暂不可变更明细'
-  if (metrics.value.isExpired) return '该存钱计划已结束过期，已停止存钱功能'
-  return '从真实账单选取资金入账'
+  if (Number(data.plan?.isHidden || 0) === 1) return t('plan.detail.hiddenHint')
+  if (metrics.value.isExpired) return t('plan.detail.expiredHint')
+  return t('plan.depositTip')
 })
 
 const periodBadgeText = computed(() => {
-  if (metrics.value.isExpired) return '已结束'
+  if (metrics.value.isExpired) return t('plan.detail.endedBadge')
   const days = metrics.value.remainingDays
   if (days === null) return ''
-  if (days === 0) return '今日截止'
-  if (days > 0) return `剩余 ${days} 天`
+  if (days === 0) return t('plan.detail.dueTodayBadge')
+  if (days > 0) return t('plan.detail.daysLeftBadge', { days })
   return ''
 })
 
-const timelineGroups = computed(() => groupDetailsByDate(visibleDetails.value))
+const timelineGroups = computed(() => {
+  void currentLocaleRef.value
+  void localePrefsRef.value
+  return groupDetailsByDate(visibleDetails.value)
+})
 
 const visibleNetSum = computed(() =>
   visibleDetails.value.reduce((acc, d) => acc + (Number(d.money) || 0), 0)
@@ -548,7 +561,7 @@ const isVisibleIndeterminate = computed(() => {
   return count > 0 && count < deletableVisibleIds.value.length
 })
 
-const formatBillTime = (t) => (t ? dayjs(t).format('YYYY-MM-DD HH:mm:ss') : '')
+const formatBillTime = (tVal) => (tVal ? formatLocalizedDate(tVal, { ...localePrefsRef.value, withTime: true }) : '')
 
 const resolveActivePlanId = async () => {
   const qid = route.query.planId ? Number(route.query.planId) : null
@@ -600,10 +613,10 @@ const loadPlanAndDetails = async (shouldAnimate = false, prevPct = 0) => {
       request.get('/plan-details/all', { params: { planId: pid } }),
     ])
     if (planRes.code !== 200) {
-      ElMessage.error(planRes.msg || '加载存钱计划失败')
+      ElMessage.error(planRes.msg || t('plan.detail.loadPlanErr'))
     }
     if (detailRes.code !== 200) {
-      ElMessage.error(detailRes.msg || '加载存钱明细失败')
+      ElMessage.error(detailRes.msg || t('plan.detail.loadDetailsErr'))
     }
     data.plan = planRes.data || {}
     allDetails.value = detailRes.code === 200 && Array.isArray(detailRes.data) ? detailRes.data : []
@@ -731,18 +744,18 @@ const handleDeposited = () => {
 const delSingle = (item) => {
   if (!canDeleteDetail(item)) return
   ElMessageBox.confirm(
-    '移除后该记录关联的原账单将重新释放为可选状态，5 分钟内可在「陶片放逐」撤回。确认移除吗？',
-    '移除存钱明细确认',
-    { confirmButtonText: '确认移除', cancelButtonText: '取消', type: 'warning' }
+    t('plan.detail.delSingleMsg'),
+    t('plan.detail.delSingleTitle'),
+    { confirmButtonText: t('plan.detail.delConfirmBtn'), cancelButtonText: t('common.cancel'), type: 'warning' }
   )
     .then(async () => {
       const prevPct = metrics.value.percent
       const res = await request.delete('/plan-details/' + item.id)
       if (res.code === 200) {
-        ElMessage.success('已移除明细并重算累计金额')
+        ElMessage.success(t('plan.detail.delSingleSuccess'))
         loadPlanAndDetails(true, prevPct)
       } else {
-        ElMessage.error(res.msg || '操作失败')
+        ElMessage.error(res.msg || t('plan.opFailed'))
       }
     })
     .catch(() => {})
@@ -751,18 +764,18 @@ const delSingle = (item) => {
 const handleBatchDelete = () => {
   if (selectedIds.value.length === 0) return
   ElMessageBox.confirm(
-    `确认移除选中的 ${selectedIds.value.length} 笔明细吗？移除后原账单将释放，5 分钟内可在「陶片放逐」撤回。`,
-    '批量移除明细确认',
-    { confirmButtonText: '确认移除', cancelButtonText: '取消', type: 'warning' }
+    t('plan.detail.delBatchMsg', { count: selectedIds.value.length }),
+    t('plan.detail.delBatchTitle'),
+    { confirmButtonText: t('plan.detail.delConfirmBtn'), cancelButtonText: t('common.cancel'), type: 'warning' }
   )
     .then(async () => {
       const prevPct = metrics.value.percent
       const res = await request.delete('/plan-details/batch', { data: selectedIds.value })
       if (res.code === 200) {
-        ElMessage.success(`已批量移除 ${selectedIds.value.length} 笔明细`)
+        ElMessage.success(t('plan.detail.delBatchSuccess', { count: selectedIds.value.length }))
         loadPlanAndDetails(true, prevPct)
       } else {
-        ElMessage.error(res.msg || '批量移除失败')
+        ElMessage.error(res.msg || t('plan.detail.delBatchFailed'))
       }
     })
     .catch(() => {})

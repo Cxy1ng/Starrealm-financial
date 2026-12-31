@@ -10,7 +10,7 @@
             v-if="safeCover && !coverBroken"
             :src="safeCover"
             referrerpolicy="no-referrer"
-            alt="封面"
+            :alt="t('blog.mediaCard.coverAlt')"
             class="nb-music-cover"
             @error="coverBroken = true"
         />
@@ -22,7 +22,7 @@
             v-if="mode === 'view' && !useOutchainFallback"
             type="button"
             class="nb-cover-play-btn"
-            :title="isPlaying ? '暂停' : '播放'"
+            :title="isPlaying ? t('blog.mediaCard.pauseTitle') : t('blog.mediaCard.playTitle')"
             @click.stop="handleCoverClick"
         >
           <svg v-if="isPlaying" viewBox="0 0 24 24" class="cover-play-svg" aria-hidden="true">
@@ -38,8 +38,8 @@
 
       <div class="nb-music-meta">
         <div class="nb-music-title-row">
-          <span class="nb-music-title">{{ cardData.title || `网易云曲目 #${cardData.songId}` }}</span>
-          <span class="nb-platform-pill is-netease">网易云音乐</span>
+          <span class="nb-music-title">{{ cardData.title || t('blog.mediaCard.defaultSongTitle', { id: cardData.songId }) }}</span>
+          <span class="nb-platform-pill is-netease">{{ t('blog.mediaCard.neteaseName') }}</span>
           <span v-if="streamInfo.bitrateLabel && !useOutchainFallback && streamInfo.audioUrl" class="nb-quality-badge">
             {{ streamInfo.bitrateLabel }}
           </span>
@@ -61,7 +61,7 @@
               :loading="loadingAudio"
               @click="togglePlayer"
           >
-            {{ playerExpanded ? '收起播放器' : '试听卡片' }}
+            {{ playerExpanded ? t('blog.mediaCard.collapsePlayer') : t('blog.mediaCard.previewCard') }}
           </el-button>
           <a
               v-if="urls?.originUrl"
@@ -70,13 +70,13 @@
               rel="noopener noreferrer"
               class="nb-origin-link"
           >
-            原曲 ↗
+            {{ t('blog.mediaCard.originSongLink') }}
           </a>
         </template>
         <template v-else>
           <div class="nb-card-edit-actions">
-            <button type="button" class="nb-card-mini-btn is-edit" @click="$emit('edit')">编辑</button>
-            <button type="button" class="nb-card-mini-btn is-remove" @click="$emit('remove')">移除</button>
+            <button type="button" class="nb-card-mini-btn is-edit" @click="$emit('edit')">{{ t('blog.mediaCard.editBtn') }}</button>
+            <button type="button" class="nb-card-mini-btn is-remove" @click="$emit('remove')">{{ t('blog.mediaCard.removeBtn') }}</button>
           </div>
         </template>
       </div>
@@ -103,7 +103,7 @@
           <button
               type="button"
               class="nb-player-main-btn"
-              :title="isPlaying ? '暂停' : '播放'"
+              :title="isPlaying ? t('blog.mediaCard.pauseTitle') : t('blog.mediaCard.playTitle')"
               @click="togglePlayPause"
           >
             <svg v-if="isPlaying" viewBox="0 0 24 24" class="player-btn-svg" aria-hidden="true">
@@ -124,7 +124,7 @@
                 step="0.1"
                 :value="displayTime"
                 :disabled="duration <= 0"
-                aria-label="播放进度"
+                :aria-label="t('blog.mediaCard.progressAria')"
                 class="nb-range-slider is-progress"
                 :style="{ '--pct': `${progressPercent}%` }"
                 @input="handleSeekInput"
@@ -137,7 +137,7 @@
             <button
                 type="button"
                 class="nb-mute-btn"
-                :title="effectiveVolume === 0 ? '取消静音' : '静音'"
+                :title="effectiveVolume === 0 ? t('blog.mediaCard.unmuteTitle') : t('blog.mediaCard.muteTitle')"
                 @click="toggleMute"
             >
               <svg viewBox="0 0 24 24" class="volume-svg" aria-hidden="true">
@@ -161,7 +161,7 @@
                 max="100"
                 step="1"
                 :value="effectiveVolume"
-                aria-label="音量大小"
+                :aria-label="t('blog.mediaCard.volumeAria')"
                 class="nb-range-slider is-volume"
                 :style="{ '--pct': `${effectiveVolume}%` }"
                 @input="handleVolumeInput"
@@ -172,7 +172,7 @@
 
         <div class="nb-audio-meta-row">
           <div class="nb-audio-meta-left">
-            <span v-if="streamInfo.freeTrial" class="nb-player-footnote">仅含版权试听片段，完整收听请前往「原曲 ↗」</span>
+            <span v-if="streamInfo.freeTrial" class="nb-player-footnote">{{ t('blog.mediaCard.freeTrialHint') }}</span>
           </div>
           <button
               v-if="urls?.embedUrl"
@@ -180,7 +180,7 @@
               class="nb-switch-player-btn"
               @click="switchToOutchain"
           >
-            切换官方外链
+            {{ t('blog.mediaCard.switchOutchainBtn') }}
           </button>
         </div>
       </template>
@@ -194,13 +194,13 @@
             marginheight="0"
             width="100%"
             height="86"
-            title="网易云音乐外链播放器"
+            :title="t('blog.mediaCard.outchainIframeTitle')"
             referrerpolicy="no-referrer-when-downgrade"
         ></iframe>
         <div class="nb-audio-meta-row">
           <div class="nb-player-footnote">
-            <span v-if="fallbackNotice">{{ fallbackNotice }}</span>
-            <span v-else>当前为网易云官方外链播放器，完整播放或高音质可点击「原曲 ↗」</span>
+            <span v-if="fallbackNoticeKey">{{ t(fallbackNoticeKey) }}</span>
+            <span v-else>{{ t('blog.mediaCard.outchainDefaultHint') }}</span>
           </div>
           <button
               v-if="streamInfo.audioUrl"
@@ -208,7 +208,7 @@
               class="nb-switch-player-btn"
               @click="switchToCustomPlayer"
           >
-            返回自研播放器
+            {{ t('blog.mediaCard.backCustomPlayerBtn') }}
           </button>
         </div>
       </template>
@@ -218,6 +218,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import request from '@/utils/request.js'
 import {
   buildMediaPlatformUrls,
@@ -226,6 +227,7 @@ import {
   normalizeMediaCoverUrl,
 } from '@/utils/blogMedia.js'
 
+const { t } = useI18n()
 const VOLUME_STORAGE_KEY = 'star_realm_music_volume'
 
 const props = defineProps({
@@ -252,7 +254,7 @@ const playerExpanded = ref(false)
 const loadingAudio = ref(false)
 const coverBroken = ref(false)
 const useOutchainFallback = ref(false)
-const fallbackNotice = ref('')
+const fallbackNoticeKey = ref('')
 const isPlaying = ref(false)
 const currentTime = ref(0)
 const duration = ref(0)
@@ -304,7 +306,7 @@ watch(
     streamInfo.bitrateLabel = ''
     streamInfo.freeTrial = false
     useOutchainFallback.value = false
-    fallbackNotice.value = ''
+    fallbackNoticeKey.value = ''
   }
 )
 
@@ -362,16 +364,16 @@ const ensureStreamAndPlay = async () => {
       streamInfo.bitrateLabel = data.bitrateLabel || ''
       streamInfo.freeTrial = Boolean(data.freeTrial)
       useOutchainFallback.value = false
-      fallbackNotice.value = ''
+      fallbackNoticeKey.value = ''
     } else {
       streamInfo.songId = sid
       streamInfo.audioUrl = ''
       useOutchainFallback.value = true
-      fallbackNotice.value = '受版权或 VIP 限制无法获取直链，已切换官方外链播放器'
+      fallbackNoticeKey.value = 'blog.mediaCard.noticeVipFallback'
     }
   } catch {
     useOutchainFallback.value = true
-    fallbackNotice.value = '高音质直连请求超时，已切换官方外链播放器'
+    fallbackNoticeKey.value = 'blog.mediaCard.noticeTimeoutFallback'
   } finally {
     loadingAudio.value = false
     playerExpanded.value = true
@@ -499,7 +501,7 @@ const handleAudioError = () => {
   isPlaying.value = false
   autoplayPending.value = false
   useOutchainFallback.value = true
-  fallbackNotice.value = '直连音源失效或受限于防盗链，已切换官方外链播放器'
+  fallbackNoticeKey.value = 'blog.mediaCard.noticeErrorFallback'
 }
 </script>
 

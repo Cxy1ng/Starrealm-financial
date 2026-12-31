@@ -7,13 +7,13 @@
       <div class="topbar-left">
         <el-button plain @click="handleBack">
           <el-icon style="margin-right: 4px"><ArrowLeft /></el-icon>
-          {{ isFromBlackRoom ? '返回小黑屋' : '返回博客列表' }}
+          {{ isFromBlackRoom ? t('blog.editorPage.backToBlackRoom') : t('blog.editorPage.backToBlogList') }}
         </el-button>
         <span class="page-mode-pill" :class="{ 'is-republish': isHiddenRepublish }">
           {{ pageTitleLabel }}
         </span>
         <span v-if="draftSavedAt" class="draft-hint num-font">
-          本地草稿已暂存 · {{ draftSavedAt }}
+          {{ t('blog.editorPage.draftSavedAt', { time: draftSavedAt }) }}
         </span>
       </div>
 
@@ -24,7 +24,7 @@
             :disabled="loading || saving"
             @click="handleManualSave"
         >
-          手动保存
+          {{ t('blog.editorPage.manualSaveBtn') }}
         </el-button>
 
         <el-button
@@ -32,7 +32,7 @@
             :disabled="loading || saving || manualSaving"
             @click="handlePreviewDetail"
         >
-          展示页预览
+          {{ t('blog.editorPage.previewBtn') }}
         </el-button>
 
         <el-button
@@ -56,7 +56,7 @@
         class="blackroom-banner"
     >
       <template #title>
-        该博客当前处于「小黑屋」整改状态（隐藏原因：{{ form.hideReason || '内容待整改' }}）· 剩余可重新发布次数：{{ Math.max(0, 2 - (form.republishCount || 0)) }} / 2 次
+        {{ t('blog.editorPage.blackRoomBanner', { reason: form.hideReason || t('blog.editorPage.defaultHideReason'), left: Math.max(0, 2 - (form.republishCount || 0)) }) }}
       </template>
     </el-alert>
 
@@ -70,10 +70,10 @@
     >
       <template #title>
         <div class="draft-banner-row">
-          <span>检测到上次未发布的本地草稿「{{ pendingDraftData.title || '无标题博客' }}」（{{ pendingDraftData.savedAt }}）</span>
+          <span>{{ t('blog.editorPage.draftPromptTitle', { title: pendingDraftData.title || t('blog.editorPage.untitledBlog'), time: pendingDraftData.savedAt }) }}</span>
           <div class="draft-banner-btns">
-            <el-button size="small" type="primary" @click="restoreLocalDraft">恢复草稿</el-button>
-            <el-button size="small" link @click="discardLocalDraft">丢弃</el-button>
+            <el-button size="small" type="primary" @click="restoreLocalDraft">{{ t('blog.editorPage.restoreDraftBtn') }}</el-button>
+            <el-button size="small" link @click="discardLocalDraft">{{ t('blog.editorPage.discardDraftBtn') }}</el-button>
           </div>
         </div>
       </template>
@@ -88,11 +88,11 @@
               type="text"
               maxlength="120"
               class="nb-headline-input"
-              placeholder="请输入博客标题"
+              :placeholder="t('blog.editorPage.titlePh')"
               @input="markDirty"
           />
           <div class="title-sub-row">
-            <span>作者：{{ currentUser.nickname || currentUser.username }}</span>
+            <span>{{ t('blog.editorPage.authorLabel', { name: currentUser.nickname || currentUser.username }) }}</span>
             <span class="num-font">{{ (form.title || '').length }} / 120</span>
           </div>
         </div>
@@ -108,11 +108,11 @@
         <div class="side-panel-card">
           <div class="side-card-head">
             <div>
-              <h4 class="side-card-title">博客封面图 <span class="req-star">*</span></h4>
-              <span class="side-card-sub">列表卡片封面 · 比例 4:3</span>
+              <h4 class="side-card-title">{{ t('blog.editorPage.coverTitle') }} <span class="req-star">*</span></h4>
+              <span class="side-card-sub">{{ t('blog.editorPage.coverSub') }}</span>
             </div>
             <el-button size="small" type="primary" plain @click="openCoverCropper">
-              {{ form.cover ? '更换 / 裁剪' : '上传并裁剪' }}
+              {{ form.cover ? t('blog.editorPage.coverReplaceBtn') : t('blog.editorPage.coverUploadBtn') }}
             </el-button>
           </div>
 
@@ -120,20 +120,20 @@
             <img
                 v-if="form.cover"
                 :src="coverLoadBroken ? blogCoverFallback : resolveBlogCoverSrc(form.cover)"
-                alt="博客封面"
+                :alt="t('blog.editorPage.coverAlt')"
                 class="preview-cover-img"
                 @error="coverLoadBroken = true"
             />
             <div v-else class="preview-empty-box">
               <el-icon :size="24"><Picture /></el-icon>
-              <span>点击上传 4:3 封面图</span>
+              <span>{{ t('blog.editorPage.coverEmptyClick') }}</span>
             </div>
           </div>
 
           <div class="preset-strip">
             <div class="preset-strip-head">
-              <span class="preset-strip-label">预设渐变底图</span>
-              <span v-if="activeCoverPreset" class="preset-active-name">{{ activeCoverPreset.label }}</span>
+              <span class="preset-strip-label">{{ t('blog.editorPage.presetGradientLabel') }}</span>
+              <span v-if="activeCoverPreset" class="preset-active-name">{{ t(`blog.presets.${activeCoverPreset.key}`) }}</span>
             </div>
             <div class="preset-swatch-grid">
               <button
@@ -142,12 +142,12 @@
                   type="button"
                   class="preset-swatch-btn"
                   :class="{ active: form.cover === preset.token }"
-                  :title="preset.label"
+                  :title="t(`blog.presets.${preset.key}`)"
                   @click="selectPresetCover(preset.token)"
               >
                 <img
                     :src="preset.coverUrl"
-                    :alt="preset.label"
+                    :alt="t(`blog.presets.${preset.key}`)"
                     loading="lazy"
                     decoding="async"
                     class="preset-swatch-img"
@@ -162,8 +162,8 @@
         <div class="side-panel-card">
           <div class="side-card-head">
             <div>
-              <h4 class="side-card-title">展示页背景图</h4>
-              <span class="side-card-sub">详情页顶部横幅 · 比例 21:9（可选）</span>
+              <h4 class="side-card-title">{{ t('blog.editorPage.bannerTitle') }}</h4>
+              <span class="side-card-sub">{{ t('blog.editorPage.bannerSub') }}</span>
             </div>
             <div class="side-head-btns">
               <el-button
@@ -173,10 +173,10 @@
                   link
                   @click="clearBanner"
               >
-                清除
+                {{ t('blog.editorPage.clearBtn') }}
               </el-button>
               <el-button size="small" plain @click="openBannerCropper">
-                {{ form.banner ? '调整' : '上传裁剪' }}
+                {{ form.banner ? t('blog.editorPage.bannerAdjustBtn') : t('blog.editorPage.bannerUploadBtn') }}
               </el-button>
             </div>
           </div>
@@ -185,21 +185,21 @@
             <img
                 v-if="form.banner"
                 :src="bannerLoadBroken ? blogCoverFallback : resolveBlogBannerSrc(form.banner)"
-                alt="展示页背景图"
+                :alt="t('blog.editorPage.bannerAlt')"
                 class="preview-banner-img"
                 @error="bannerLoadBroken = true"
             />
             <img
                 v-else-if="form.cover"
                 :src="coverLoadBroken ? blogCoverFallback : resolveBlogBannerSrc(form.cover)"
-                alt="默认复用封面模糊背景"
+                :alt="t('blog.editorPage.bannerFallbackAlt')"
                 class="preview-banner-fallback"
                 :class="{ 'is-preset-cover': isCoverPreset || coverLoadBroken }"
                 @error="coverLoadBroken = true"
             />
             <div v-else class="preview-empty-box is-banner">
               <el-icon :size="22"><Picture /></el-icon>
-              <span>上传 21:9 背景大图</span>
+              <span>{{ t('blog.editorPage.bannerEmptyClick') }}</span>
             </div>
 
             <div
@@ -210,15 +210,15 @@
                   'is-neon-preset': isBannerPreset && isBannerNeonDark,
                 }"
             >
-              <span class="sim-title">{{ form.title || '展示页标题效果预览' }}</span>
-              <span v-if="!form.banner" class="sim-fallback-tag">未传背景图：展示页将复用封面视觉</span>
+              <span class="sim-title">{{ form.title || t('blog.editorPage.simTitleFallback') }}</span>
+              <span v-if="!form.banner" class="sim-fallback-tag">{{ t('blog.editorPage.simFallbackTag') }}</span>
             </div>
           </div>
 
           <div class="preset-strip">
             <div class="preset-strip-head">
-              <span class="preset-strip-label">预设渐变底图</span>
-              <span v-if="activeBannerPreset" class="preset-active-name">{{ activeBannerPreset.label }}</span>
+              <span class="preset-strip-label">{{ t('blog.editorPage.presetGradientLabel') }}</span>
+              <span v-if="activeBannerPreset" class="preset-active-name">{{ t(`blog.presets.${activeBannerPreset.key}`) }}</span>
             </div>
             <div class="preset-swatch-grid">
               <button
@@ -227,12 +227,12 @@
                   type="button"
                   class="preset-swatch-btn"
                   :class="{ active: form.banner === preset.token }"
-                  :title="preset.label"
+                  :title="t(`blog.presets.${preset.key}`)"
                   @click="selectPresetBanner(preset.token)"
               >
                 <img
                     :src="preset.bannerUrl"
-                    :alt="preset.label"
+                    :alt="t(`blog.presets.${preset.key}`)"
                     loading="lazy"
                     decoding="async"
                     class="preset-swatch-img"
@@ -245,7 +245,7 @@
 
         <!-- 可见范围设置 -->
         <div class="side-panel-card">
-          <h4 class="side-card-title" style="margin-bottom: 10px">可见范围</h4>
+          <h4 class="side-card-title" style="margin-bottom: 10px">{{ t('blog.editorPage.visibilityTitle') }}</h4>
           <div class="vis-radio-list">
             <label
                 v-for="opt in BLOG_VISIBILITY_OPTIONS"
@@ -261,10 +261,10 @@
                   @change="markDirty"
               />
               <div class="vis-radio-top">
-                <span class="vis-radio-name">{{ opt.label }}</span>
-                <el-tag size="small" :type="opt.tagType" effect="plain">{{ opt.shortLabel }}</el-tag>
+                <span class="vis-radio-name">{{ t(`blog.vis.${opt.value}.label`) }}</span>
+                <el-tag size="small" :type="opt.tagType" effect="plain">{{ t(`blog.vis.${opt.value}.shortLabel`) }}</el-tag>
               </div>
-              <div class="vis-radio-desc">{{ opt.desc }}</div>
+              <div class="vis-radio-desc">{{ t(`blog.vis.${opt.value}.desc`) }}</div>
             </label>
           </div>
         </div>
@@ -275,7 +275,7 @@
     <!-- 封面图裁剪器 (4:3 -> 800x600) -->
     <ImageCropperDialog
         v-model="coverCropVisible"
-        title="裁剪博客封面图 (4:3)"
+        :title="t('blog.editorPage.cropCoverTitle')"
         ratio-text="4:3"
         :aspect-ratio="4 / 3"
         :output-width="800"
@@ -288,7 +288,7 @@
     <!-- 背景图裁剪器 (21:9 -> 1470x630) -->
     <ImageCropperDialog
         v-model="bannerCropVisible"
-        title="裁剪展示页顶部背景图 (21:9)"
+        :title="t('blog.editorPage.cropBannerTitle')"
         ratio-text="21:9"
         :aspect-ratio="21 / 9"
         :output-width="1470"
@@ -303,6 +303,7 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ArrowLeft, Picture } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
@@ -325,12 +326,13 @@ import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import ImageCropperDialog from '@/components/ImageCropperDialog.vue'
 import BlogEditor from '@/components/blog/BlogEditor.vue'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const currentUser = ref(getStoredLoginUser())
 
 if (Number(currentUser.value?.perm || 0) >= 10 || currentUser.value?.role !== 'USER') {
-  ElMessage.warning('管理员账户仅支持审核与查看博客，无法新建或编辑个人博客')
+  ElMessage.warning(t('blog.editorPage.adminBlockedWarn'))
   router.replace('/main/blog')
 }
 
@@ -398,13 +400,13 @@ const draftStorageKey = computed(() => {
 })
 
 const pageTitleLabel = computed(() => {
-  if (isHiddenRepublish.value) return '小黑屋整改重发'
-  return isEditMode.value ? '编辑理财博客' : '撰写新博客'
+  if (isHiddenRepublish.value) return t('blog.editorPage.modeRepublish')
+  return isEditMode.value ? t('blog.editorPage.modeEdit') : t('blog.editorPage.modeCreate')
 })
 
 const submitButtonText = computed(() => {
-  if (isHiddenRepublish.value) return '保存并重新发布'
-  return isEditMode.value ? '保存修改' : '发布博客'
+  if (isHiddenRepublish.value) return t('blog.editorPage.submitRepublish')
+  return isEditMode.value ? t('blog.editorPage.submitEdit') : t('blog.editorPage.submitCreate')
 })
 
 let draftTimer = null
@@ -482,7 +484,7 @@ const restoreLocalDraft = () => {
   draftSavedAt.value = pendingDraftData.value.savedAt || ''
   pendingDraftData.value = null
   dirty.value = true
-  ElMessage.success('已恢复本地暂存草稿')
+  ElMessage.success(t('blog.editorPage.draftRestoredToast'))
 }
 
 const discardLocalDraft = () => {
@@ -538,12 +540,12 @@ const loadBlogForEdit = async () => {
         checkLocalDraft()
       }
     } else {
-      ElMessage.error(res?.msg || '加载博客信息失败')
+      ElMessage.error(res?.msg || t('blog.editorPage.loadEditFailed'))
       skipLeaveGuard.value = true
       router.replace('/main/blog')
     }
   } catch (err) {
-    ElMessage.error(err?.response?.data?.msg || '无法加载该博客或无访问权限')
+    ElMessage.error(err?.response?.data?.msg || t('blog.editorPage.noEditPermission'))
     skipLeaveGuard.value = true
     router.replace('/main/blog')
   } finally {
@@ -596,11 +598,11 @@ const selectPresetBanner = (token) => {
 const handleManualSave = async () => {
   if (isEditMode.value && !isHiddenRepublish.value && form.id) {
     if (!form.title || !form.title.trim()) {
-      ElMessage.warning('请输入博客标题')
+      ElMessage.warning(t('blog.editorPage.titleRequiredWarn'))
       return
     }
     if (!form.cover) {
-      ElMessage.warning('请先选择默认渐变或上传封面图')
+      ElMessage.warning(t('blog.editorPage.coverOrPresetWarn'))
       return
     }
     manualSaving.value = true
@@ -617,12 +619,12 @@ const handleManualSave = async () => {
         discardLocalDraft()
         dirty.value = false
         draftSavedAt.value = dayjs().format('HH:mm:ss')
-        ElMessage.success('已保存修改')
+        ElMessage.success(t('blog.editorPage.manualSavedToast'))
       } else {
-        ElMessage.error(res?.msg || '保存失败')
+        ElMessage.error(res?.msg || t('blog.editorPage.saveFailed'))
       }
     } catch (err) {
-      ElMessage.error(err?.response?.data?.msg || err?.message || '保存失败')
+      ElMessage.error(err?.response?.data?.msg || err?.message || t('blog.editorPage.saveFailed'))
     } finally {
       manualSaving.value = false
     }
@@ -630,7 +632,7 @@ const handleManualSave = async () => {
   }
 
   saveLocalDraft(true)
-  ElMessage.success(isHiddenRepublish.value ? '已手动暂存整改草稿（不消耗重发次数）' : '已手动保存本地草稿')
+  ElMessage.success(isHiddenRepublish.value ? t('blog.editorPage.draftSavedRepublishToast') : t('blog.editorPage.draftSavedLocalToast'))
 }
 
 const handlePreviewDetail = () => {
@@ -647,11 +649,11 @@ const handlePreviewDetail = () => {
         rawContent: form.content,
         blog: {
           id: form.id || null,
-          title: (form.title || '').trim() || '未命名博客',
+          title: (form.title || '').trim() || t('blog.editorPage.unnamedBlog'),
           cover: form.cover || '',
           banner: form.banner || '',
           visibility: form.visibility || 'PRIVATE',
-          content: form.content || '<p>正文暂为空</p>',
+          content: form.content || `<p>${t('blog.editorPage.emptyPreviewContent')}</p>`,
           userId: currentUser.value?.id,
           userName: currentUser.value?.username,
           userNickname: currentUser.value?.nickname || currentUser.value?.username,
@@ -664,22 +666,22 @@ const handlePreviewDetail = () => {
     skipLeaveGuard.value = true
     setBreadcrumbContext({
       key: 'blogPreview',
-      title: (form.title || '').trim() || '未命名博客',
+      title: (form.title || '').trim() || t('blog.editorPage.unnamedBlog'),
       previewReturnPath: route.fullPath
     })
     router.push('/main/blog/preview')
   } catch {
-    ElMessage.error('无法写入预览数据，请检查浏览器存储权限')
+    ElMessage.error(t('blog.editorPage.previewStorageErr'))
   }
 }
 
 const handleSubmit = async () => {
   if (!form.title || !form.title.trim()) {
-    ElMessage.warning('请输入博客标题')
+    ElMessage.warning(t('blog.editorPage.titleRequiredWarn'))
     return
   }
   if (!form.cover) {
-    ElMessage.warning('请先上传并裁剪博客封面图')
+    ElMessage.warning(t('blog.editorPage.coverRequiredWarn'))
     return
   }
   saving.value = true
@@ -709,7 +711,7 @@ const handleSubmit = async () => {
       } catch {}
       dirty.value = false
       skipLeaveGuard.value = true
-      ElMessage.success(isHiddenRepublish.value ? '整改内容已提交并重新发布' : isEditMode.value ? '博客保存成功' : '博客发布成功')
+      ElMessage.success(isHiddenRepublish.value ? t('blog.editorPage.republishSuccessToast') : isEditMode.value ? t('blog.editorPage.editSuccessToast') : t('blog.editorPage.createSuccessToast'))
       if (isFromBlackRoom.value) {
         router.push('/main/black-room')
       } else if (isEditMode.value && form.id) {
@@ -718,10 +720,10 @@ const handleSubmit = async () => {
         router.push('/main/blog')
       }
     } else {
-      ElMessage.error(res?.msg || '保存失败')
+      ElMessage.error(res?.msg || t('blog.editorPage.saveFailed'))
     }
   } catch (err) {
-    ElMessage.error(err?.response?.data?.msg || err?.message || '提交失败')
+    ElMessage.error(err?.response?.data?.msg || err?.message || t('blog.editorPage.submitFailed'))
   } finally {
     saving.value = false
   }
@@ -737,9 +739,9 @@ onBeforeRouteLeave(async () => {
   }
   try {
     await ElMessageBox.confirm(
-      '当前博客尚有未提交的修改（已暂存本地草稿），确认直接离开编辑页吗？',
-      '未保存提醒',
-      { confirmButtonText: '确认离开', cancelButtonText: '继续编辑', type: 'warning' }
+      t('blog.editorPage.leaveConfirmMsg'),
+      t('blog.editorPage.leaveConfirmTitle'),
+      { confirmButtonText: t('blog.editorPage.leaveConfirmBtn'), cancelButtonText: t('blog.editorPage.leaveCancelBtn'), type: 'warning' }
     )
     return true
   } catch {

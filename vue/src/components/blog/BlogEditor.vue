@@ -7,7 +7,7 @@
             type="button"
             class="tb-btn"
             :disabled="!editor.can().undo()"
-            title="撤销"
+            :title="t('blog.editor.undo')"
             @click="editor.chain().focus().undo().run()"
         >
           ↶
@@ -16,7 +16,7 @@
             type="button"
             class="tb-btn"
             :disabled="!editor.can().redo()"
-            title="重做"
+            :title="t('blog.editor.redo')"
             @click="editor.chain().focus().redo().run()"
         >
           ↷
@@ -25,7 +25,7 @@
         <span class="tb-sep"></span>
 
         <el-dropdown class="nb-heading-dropdown" trigger="click" @command="handleHeadingSelect">
-          <button type="button" class="tb-select-trigger" title="段落或标题层级">
+          <button type="button" class="tb-select-trigger" :title="t('blog.editor.headingTitle')">
             <span>{{ activeHeadingLabel }}</span>
             <el-icon :size="12"><ArrowDown /></el-icon>
           </button>
@@ -50,7 +50,7 @@
             type="button"
             class="tb-btn tb-strong"
             :class="{ active: editor.isActive('bold') }"
-            title="加粗"
+            :title="t('blog.editor.bold')"
             @click="editor.chain().focus().toggleBold().run()"
         >
           B
@@ -59,7 +59,7 @@
             type="button"
             class="tb-btn tb-italic"
             :class="{ active: editor.isActive('italic') }"
-            title="斜体"
+            :title="t('blog.editor.italic')"
             @click="editor.chain().focus().toggleItalic().run()"
         >
           I
@@ -68,7 +68,7 @@
             type="button"
             class="tb-btn tb-under"
             :class="{ active: editor.isActive('underline') }"
-            title="下划线"
+            :title="t('blog.editor.underline')"
             @click="editor.chain().focus().toggleUnderline().run()"
         >
           U
@@ -77,7 +77,7 @@
             type="button"
             class="tb-btn tb-strike"
             :class="{ active: editor.isActive('strike') }"
-            title="删除线"
+            :title="t('blog.editor.strike')"
             @click="editor.chain().focus().toggleStrike().run()"
         >
           S
@@ -86,17 +86,17 @@
             type="button"
             class="tb-btn"
             :class="{ active: editor.isActive('highlight') }"
-            title="荧光标记"
+            :title="t('blog.editor.highlightTitle')"
             @click="editor.chain().focus().toggleHighlight({ color: '#fde047' }).run()"
         >
-          高亮
+          {{ t('blog.editor.highlightText') }}
         </button>
 
         <el-popover placement="bottom" :width="196" trigger="click">
           <template #reference>
-            <button type="button" class="tb-btn" title="文字颜色">
+            <button type="button" class="tb-btn" :title="t('blog.editor.colorTitle')">
               <span class="color-indicator" :style="{ background: currentColor }"></span>
-              <span>字色</span>
+              <span>{{ t('blog.editor.colorText') }}</span>
             </button>
           </template>
           <div class="color-palette-grid">
@@ -124,28 +124,28 @@
             type="button"
             class="tb-btn"
             :class="{ active: editor.isActive({ textAlign: 'left' }) }"
-            title="左对齐"
+            :title="t('blog.editor.alignLeftTitle')"
             @click="editor.chain().focus().setTextAlign('left').run()"
         >
-          左
+          {{ t('blog.editor.alignLeftShort') }}
         </button>
         <button
             type="button"
             class="tb-btn"
             :class="{ active: editor.isActive({ textAlign: 'center' }) }"
-            title="居中对齐"
+            :title="t('blog.editor.alignCenterTitle')"
             @click="editor.chain().focus().setTextAlign('center').run()"
         >
-          中
+          {{ t('blog.editor.alignCenterShort') }}
         </button>
         <button
             type="button"
             class="tb-btn"
             :class="{ active: editor.isActive({ textAlign: 'right' }) }"
-            title="右对齐"
+            :title="t('blog.editor.alignRightTitle')"
             @click="editor.chain().focus().setTextAlign('right').run()"
         >
-          右
+          {{ t('blog.editor.alignRightShort') }}
         </button>
       </div>
 
@@ -154,34 +154,34 @@
             type="button"
             class="tb-btn"
             :class="{ active: editor.isActive('bulletList') }"
-            title="无序列表"
+            :title="t('blog.editor.bulletTitle')"
             @click="editor.chain().focus().toggleBulletList().run()"
         >
-          • 列表
+          {{ t('blog.editor.bulletText') }}
         </button>
         <button
             type="button"
             class="tb-btn"
             :class="{ active: editor.isActive('orderedList') }"
-            title="有序列表"
+            :title="t('blog.editor.orderedTitle')"
             @click="editor.chain().focus().toggleOrderedList().run()"
         >
-          1. 列表
+          {{ t('blog.editor.orderedText') }}
         </button>
         <button
             type="button"
             class="tb-btn"
             :class="{ active: editor.isActive('blockquote') }"
-            title="引用块"
+            :title="t('blog.editor.quoteTitle')"
             @click="editor.chain().focus().toggleBlockquote().run()"
         >
-          “ 引用
+          {{ t('blog.editor.quoteText') }}
         </button>
         <button
             type="button"
             class="tb-btn"
             :class="{ active: editor.isActive('codeBlock') }"
-            title="代码块"
+            :title="t('blog.editor.codeBlockTitle')"
             @click="editor.chain().focus().toggleCodeBlock().run()"
         >
           &lt;/&gt;
@@ -189,7 +189,7 @@
         <button
             type="button"
             class="tb-btn"
-            title="分割线"
+            :title="t('blog.editor.dividerTitle')"
             @click="editor.chain().focus().setHorizontalRule().run()"
         >
           —
@@ -201,20 +201,20 @@
             type="button"
             class="tb-btn"
             :class="{ active: editor.isActive('link') }"
-            title="插入或移除超链接"
+            :title="t('blog.editor.linkTitle')"
             @click="openLinkDialog"
         >
           <svg class="tb-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1.5 1.5" />
             <path d="M13.5 10.5a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1.5-1.5" />
           </svg>
-          <span>链接</span>
+          <span>{{ t('blog.editor.linkText') }}</span>
         </button>
         <button
             type="button"
             class="tb-btn"
             :disabled="uploadingImage"
-            title="上传本地图片（JPG/PNG/GIF/WEBP）"
+            :title="t('blog.editor.imgTitle')"
             @click="triggerImageUpload"
         >
           <svg class="tb-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -222,12 +222,12 @@
             <circle cx="9" cy="9" r="1.3" />
             <path d="m20 15-4.2-4.2a1.5 1.5 0 0 0-2.1 0L7.5 17" />
           </svg>
-          <span>{{ uploadingImage ? '上传中...' : '图片' }}</span>
+          <span>{{ uploadingImage ? t('blog.editor.imgUploading') : t('blog.editor.imgText') }}</span>
         </button>
         <button
             type="button"
             class="tb-btn tb-music-btn"
-            title="插入网易云音乐卡片"
+            :title="t('blog.editor.musicTitle')"
             @click="openMediaModal('music')"
         >
           <svg class="tb-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -235,19 +235,19 @@
             <circle cx="6.5" cy="17.5" r="2.2" />
             <circle cx="15.5" cy="16" r="2.2" />
           </svg>
-          <span>音乐</span>
+          <span>{{ t('blog.editor.musicText') }}</span>
         </button>
         <button
             type="button"
             class="tb-btn tb-video-btn"
-            title="插入 Bilibili / YouTube 视频卡片"
+            :title="t('blog.editor.videoTitle')"
             @click="openMediaModal('video')"
         >
           <svg class="tb-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="8" />
             <polygon points="10,8.5 16,12 10,15.5" fill="currentColor" stroke="none" />
           </svg>
-          <span>视频</span>
+          <span>{{ t('blog.editor.videoText') }}</span>
         </button>
       </div>
     </div>
@@ -268,30 +268,30 @@
     <!-- 底部状态条 -->
     <div class="nb-editor-statusbar">
       <span class="status-left">
-        支持 Markdown 快捷输入（`# ` 标题、`> ` 引用、`---` 分割线），仅支持上传图片及网易云 / B站 / YouTube 卡片
+        {{ t('blog.editor.statusBarHint') }}
       </span>
       <span class="status-right num-font">
-        正文 {{ characterCount }} 字 · 媒体卡片 {{ cardCount }} 张
+        {{ t('blog.editor.statusBarCount', { chars: characterCount, cards: cardCount }) }}
       </span>
     </div>
 
     <!-- 插入超链接弹窗 -->
     <el-dialog
         v-model="linkDialogVisible"
-        title="插入网页链接"
+        :title="t('blog.editor.linkDialogTitle')"
         width="min(calc(440px * var(--app-font-scale, 1)), 92vw)"
         append-to-body
         destroy-on-close
     >
       <el-form label-position="top">
-        <el-form-item label="目标网址 (http:// 或 https://)">
+        <el-form-item :label="t('blog.editor.linkTargetLabel')">
           <el-input v-model="linkInput" placeholder="https://example.com" @keydown.enter.prevent="confirmLink" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button v-if="editor?.isActive('link')" type="danger" link @click="removeLink">移除链接</el-button>
-        <el-button @click="linkDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="confirmLink">确定</el-button>
+        <el-button v-if="editor?.isActive('link')" type="danger" link @click="removeLink">{{ t('blog.editor.removeLinkBtn') }}</el-button>
+        <el-button @click="linkDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" @click="confirmLink">{{ t('common.confirm') }}</el-button>
       </template>
     </el-dialog>
 
@@ -304,47 +304,47 @@
         destroy-on-close
     >
       <el-form label-position="top" class="media-modal-form">
-        <el-form-item :label="mediaDialog.kind === 'music' ? '网易云单曲链接或歌曲 ID' : 'B站 / YouTube 链接或 BV 号'">
+        <el-form-item :label="mediaDialog.kind === 'music' ? t('blog.editor.mediaMusicUrlLabel') : t('blog.editor.mediaVideoUrlLabel')">
           <div class="media-resolve-row">
             <el-input
                 v-model="mediaDialog.rawUrl"
                 :placeholder="mediaDialog.kind === 'music'
-                  ? '如：https://music.163.com/#/song?id=186016 或 186016'
-                  : '如：https://www.bilibili.com/video/BV1xx411c7mD 或 https://youtu.be/...'"
+                  ? t('blog.editor.mediaMusicUrlPh')
+                  : t('blog.editor.mediaVideoUrlPh')"
                 clearable
                 @keydown.enter.prevent="handleResolveMedia"
             />
-            <el-button :loading="mediaDialog.resolving" @click="handleResolveMedia">自动识别</el-button>
+            <el-button :loading="mediaDialog.resolving" @click="handleResolveMedia">{{ t('blog.editor.autoResolveBtn') }}</el-button>
           </div>
           <div v-if="detectedPreview" class="media-detect-badge">
-            已识别：{{ detectedPreview.platformLabel }} · {{ detectedPreview.mediaId }}
+            {{ t('blog.editor.detectedBadge', { platform: detectedPreview.platform === 'netease' ? t('blog.mediaCard.neteaseName') : detectedPreview.platformLabel, id: detectedPreview.mediaId }) }}
             <template v-if="detectedPreview.platform === 'bilibili' && detectedPreview.page !== '1'">
-              （第 {{ detectedPreview.page }} P）
+              {{ t('blog.editor.detectedPage', { page: detectedPreview.page }) }}
             </template>
           </div>
         </el-form-item>
 
-        <el-form-item :label="mediaDialog.kind === 'music' ? '歌曲名称' : '视频标题'">
+        <el-form-item :label="mediaDialog.kind === 'music' ? t('blog.editor.mediaMusicTitleLabel') : t('blog.editor.mediaVideoTitleLabel')">
           <el-input
               v-model="mediaDialog.title"
-              :placeholder="mediaDialog.kind === 'music' ? '填写歌名（自动识别失败时可手动输入）' : '填写视频标题'"
+              :placeholder="mediaDialog.kind === 'music' ? t('blog.editor.mediaMusicTitlePh') : t('blog.editor.mediaVideoTitlePh')"
               maxlength="120"
           />
         </el-form-item>
 
-        <el-form-item v-if="mediaDialog.kind === 'music'" label="歌手 / 创作者（可选）">
-          <el-input v-model="mediaDialog.artist" placeholder="如：周杰伦" maxlength="80" />
+        <el-form-item v-if="mediaDialog.kind === 'music'" :label="t('blog.editor.mediaArtistLabel')">
+          <el-input v-model="mediaDialog.artist" :placeholder="t('blog.editor.mediaArtistPh')" maxlength="80" />
         </el-form-item>
 
-        <el-form-item label="卡片封面图片 URL（可选）">
+        <el-form-item :label="t('blog.editor.mediaCoverLabel')">
           <div class="media-cover-row">
-            <el-input v-model="mediaDialog.cover" placeholder="输入链接后可自动识别，也可留空使用默认样式" maxlength="500" />
+            <el-input v-model="mediaDialog.cover" :placeholder="t('blog.editor.mediaCoverPh')" maxlength="500" />
             <img
                 v-if="normalizedDialogCover"
                 :src="mediaDialog.coverBroken ? IMAGE_FALLBACK_SRC : normalizedDialogCover"
                 referrerpolicy="no-referrer"
-                :alt="mediaDialog.coverBroken ? '封面图加载失败' : '封面预览'"
-                :title="mediaDialog.coverBroken ? '封面图加载失败' : '封面预览'"
+                :alt="mediaDialog.coverBroken ? t('blog.editor.coverFailAlt') : t('blog.editor.coverPreviewAlt')"
+                :title="mediaDialog.coverBroken ? t('blog.editor.coverFailAlt') : t('blog.editor.coverPreviewAlt')"
                 class="media-cover-preview"
                 :class="{ 'is-video': mediaDialog.kind === 'video' }"
                 @error="mediaDialog.coverBroken = true"
@@ -354,9 +354,9 @@
       </el-form>
 
       <template #footer>
-        <el-button @click="mediaDialog.visible = false">取消</el-button>
+        <el-button @click="mediaDialog.visible = false">{{ t('common.cancel') }}</el-button>
         <el-button type="primary" :loading="mediaDialog.resolving" :disabled="!detectedPreview" @click="confirmInsertMediaCard">
-          {{ mediaDialog.updateFn ? '保存修改' : '插入卡片到正文' }}
+          {{ mediaDialog.updateFn ? t('blog.editor.saveEditCardBtn') : t('blog.editor.insertCardBtn') }}
         </el-button>
       </template>
     </el-dialog>
@@ -365,6 +365,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ArrowDown } from '@element-plus/icons-vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
@@ -377,10 +378,13 @@ import Placeholder from '@tiptap/extension-placeholder'
 import CharacterCount from '@tiptap/extension-character-count'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request.js'
+import { currentLocaleRef } from '@/i18n/index.js'
 import { buildMediaPlatformUrls, normalizeMediaCoverUrl, parseMediaInput } from '@/utils/blogMedia.js'
 import { IMAGE_FALLBACK_SRC, applyImageFallback } from '@/utils/imageFallback.js'
 import MusicCardExtension from './MusicCardExtension.js'
 import VideoCardExtension from './VideoCardExtension.js'
+
+const { t } = useI18n()
 
 // 隔离加载失败的图片展示：仅更新 NodeView DOM，不改写 ProseMirror 节点属性与正文 HTML
 const SafeBlogImage = Image.extend({
@@ -457,19 +461,19 @@ watch(
 const mediaDialogTitle = computed(() => {
   const isEdit = Boolean(mediaDialog.updateFn)
   if (mediaDialog.kind === 'music') {
-    return isEdit ? '编辑网易云音乐卡片' : '插入网易云音乐卡片'
+    return isEdit ? t('blog.editor.mediaEditMusicTitle') : t('blog.editor.mediaInsertMusicTitle')
   }
-  return isEdit ? '编辑 Bilibili / YouTube 视频卡片' : '插入 Bilibili / YouTube 视频卡片'
+  return isEdit ? t('blog.editor.mediaEditVideoTitle') : t('blog.editor.mediaInsertVideoTitle')
 })
 
-const colorSwatches = [
-  { label: '默认', value: '', preview: 'transparent' },
-  { label: '星界蓝', value: '#2563eb', preview: '#2563eb' },
-  { label: '翡翠绿', value: '#059669', preview: '#059669' },
-  { label: '琥珀橙', value: '#d97706', preview: '#d97706' },
-  { label: '珊瑚红', value: '#dc2626', preview: '#dc2626' },
-  { label: '青墨灰', value: '#64748b', preview: '#64748b' },
-]
+const colorSwatches = computed(() => [
+  { label: t('blog.editor.swatches.default'), value: '', preview: 'transparent' },
+  { label: t('blog.editor.swatches.blue'), value: '#2563eb', preview: '#2563eb' },
+  { label: t('blog.editor.swatches.green'), value: '#059669', preview: '#059669' },
+  { label: t('blog.editor.swatches.amber'), value: '#d97706', preview: '#d97706' },
+  { label: t('blog.editor.swatches.red'), value: '#dc2626', preview: '#dc2626' },
+  { label: t('blog.editor.swatches.slate'), value: '#64748b', preview: '#64748b' },
+])
 
 const editor = useEditor({
   content: props.modelValue || '',
@@ -492,7 +496,7 @@ const editor = useEditor({
     Color,
     Highlight.configure({ multicolor: true }),
     Placeholder.configure({
-      placeholder: '开始记录您的理财复盘或随笔… 支持插入图片、网易云音乐、B站与 YouTube 视频卡片',
+      placeholder: () => t('blog.editor.placeholder'),
     }),
     CharacterCount,
     MusicCardExtension.configure({
@@ -512,6 +516,13 @@ const editor = useEditor({
     emit('update:modelValue', ed.getHTML())
     emit('dirty')
   },
+})
+
+watch(currentLocaleRef, () => {
+  const ed = editor.value
+  if (ed?.view?.state) {
+    ed.view.dispatch(ed.view.state.tr)
+  }
 })
 
 watch(
@@ -534,12 +545,12 @@ onBeforeUnmount(() => {
   editor.value?.destroy()
 })
 
-const headingOptions = [
-  { value: '0', label: '正文段落' },
-  { value: '1', label: '一级标题 H1' },
-  { value: '2', label: '二级标题 H2' },
-  { value: '3', label: '三级标题 H3' },
-]
+const headingOptions = computed(() => [
+  { value: '0', label: t('blog.editor.headings.p') },
+  { value: '1', label: t('blog.editor.headings.h1') },
+  { value: '2', label: t('blog.editor.headings.h2') },
+  { value: '3', label: t('blog.editor.headings.h3') },
+])
 
 const activeHeadingLevel = computed(() => {
   const ed = editor.value
@@ -551,8 +562,8 @@ const activeHeadingLevel = computed(() => {
 })
 
 const activeHeadingLabel = computed(() => {
-  const hit = headingOptions.find((item) => item.value === activeHeadingLevel.value)
-  return hit ? hit.label : '正文段落'
+  const hit = headingOptions.value.find((item) => item.value === activeHeadingLevel.value)
+  return hit ? hit.label : t('blog.editor.headings.p')
 })
 
 const currentColor = computed(() => editor.value?.getAttributes('textStyle')?.color || '')
@@ -612,7 +623,7 @@ const confirmLink = () => {
     return
   }
   if (!/^https?:\/\//i.test(url)) {
-    ElMessage.warning('请输入以 http:// 或 https:// 开头的安全网址')
+    ElMessage.warning(t('blog.editor.invalidUrlWarn'))
     return
   }
   editor.value?.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
@@ -636,11 +647,11 @@ const handleImageFileChange = async (e) => {
   if (!file) return
   const allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
   if (!allowed.includes(file.type)) {
-    ElMessage.error('正文仅支持上传 JPG、PNG、GIF、WEBP 图片，音视频请插入卡片')
+    ElMessage.error(t('blog.editor.imgTypeErr'))
     return
   }
   if (file.size > 10 * 1024 * 1024) {
-    ElMessage.error('单张图片大小不能超过 10MB')
+    ElMessage.error(t('blog.editor.imgSizeErr'))
     return
   }
   uploadingImage.value = true
@@ -653,12 +664,12 @@ const handleImageFileChange = async (e) => {
     const imgUrl = res?.data?.[0]?.url
     if (res?.errno === 0 && imgUrl) {
       editor.value?.chain().focus().setImage({ src: imgUrl }).run()
-      ElMessage.success('图片已插入正文')
+      ElMessage.success(t('blog.editor.imgInsertedToast'))
     } else {
-      ElMessage.error(res?.message || '图片上传失败')
+      ElMessage.error(res?.message || t('blog.editor.imgUploadFail'))
     }
   } catch {
-    ElMessage.error('图片上传请求异常')
+    ElMessage.error(t('blog.editor.imgUploadErr'))
   } finally {
     uploadingImage.value = false
   }
@@ -701,8 +712,8 @@ const handleResolveMedia = async (silent = false) => {
     if (!silent) {
       ElMessage.warning(
         mediaDialog.kind === 'music'
-          ? '请输入正确的网易云单曲链接或歌曲 ID'
-          : '请输入正确的 B站或 YouTube 视频链接 / BV 号'
+          ? t('blog.editor.resolveMusicWarn')
+          : t('blog.editor.resolveVideoWarn')
       )
     }
     return
@@ -720,13 +731,13 @@ const handleResolveMedia = async (silent = false) => {
       if (res.data.cover) mediaDialog.cover = normalizeMediaCoverUrl(res.data.cover)
       if (!silent) {
         ElMessage[res.data.resolved ? 'success' : 'info'](
-          res.data.resolved ? '已识别媒体信息，可按需微调后插入' : '已识别平台标识，请手动填写展示标题后插入'
+          res.data.resolved ? t('blog.editor.resolvedSuccess') : t('blog.editor.resolvedPartial')
         )
       }
     }
   } catch {
     if (!silent) {
-      ElMessage.info('已识别平台标识，请手动填写标题后插入')
+      ElMessage.info(t('blog.editor.resolvedPartial'))
     }
   } finally {
     mediaDialog.resolving = false
@@ -766,7 +777,7 @@ const confirmInsertMediaCard = async () => {
     const attrs = {
       platform: 'netease',
       songId: preview.mediaId,
-      title: mediaDialog.title.trim() || `网易云音乐 #${preview.mediaId}`,
+      title: mediaDialog.title.trim() || t('blog.editor.defaultMusicTitle', { id: preview.mediaId }),
       artist: mediaDialog.artist.trim(),
       cover: coverUrl,
     }
@@ -784,7 +795,7 @@ const confirmInsertMediaCard = async () => {
       platform: preview.platform,
       videoId: preview.mediaId,
       page: preview.page || '1',
-      title: mediaDialog.title.trim() || `${preview.platformLabel} 视频`,
+      title: mediaDialog.title.trim() || t('blog.editor.defaultVideoTitle', { platform: preview.platformLabel }),
       cover: coverUrl,
     }
     if (mediaDialog.updateFn) {

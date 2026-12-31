@@ -5,7 +5,7 @@
         <span class="nb-video-platform" :class="`is-${platform}`">
           {{ platform === 'bilibili' ? 'Bilibili' : 'YouTube' }}
         </span>
-        <span class="nb-video-title">{{ title || `${platformLabel} 视频` }}</span>
+        <span class="nb-video-title">{{ title || t('blog.editor.defaultVideoTitle', { platform: platformLabel }) }}</span>
         <span class="nb-video-id num-font">
           {{ videoId }}<template v-if="platform === 'bilibili' && page && page !== '1'"> · P{{ page }}</template>
         </span>
@@ -20,7 +20,7 @@
               round
               @click="playing = false"
           >
-            收起画面
+            {{ t('blog.mediaCard.collapseVideo') }}
           </el-button>
           <a
               v-if="urls?.originUrl"
@@ -29,13 +29,13 @@
               rel="noopener noreferrer"
               class="nb-origin-link"
           >
-            前往原视频 ↗
+            {{ t('blog.mediaCard.originVideoLink') }}
           </a>
         </template>
         <template v-else>
           <div class="nb-card-edit-actions">
-            <button type="button" class="nb-card-mini-btn is-edit" @click="$emit('edit')">编辑</button>
-            <button type="button" class="nb-card-mini-btn is-remove" @click="$emit('remove')">移除</button>
+            <button type="button" class="nb-card-mini-btn is-edit" @click="$emit('edit')">{{ t('blog.mediaCard.editBtn') }}</button>
+            <button type="button" class="nb-card-mini-btn is-remove" @click="$emit('remove')">{{ t('blog.mediaCard.removeBtn') }}</button>
           </div>
         </template>
       </div>
@@ -50,7 +50,7 @@
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
           referrerpolicy="no-referrer-when-downgrade"
-          title="博客内嵌视频播放器"
+          :title="t('blog.mediaCard.videoIframeTitle')"
       ></iframe>
 
       <div v-else class="nb-video-poster">
@@ -58,7 +58,7 @@
             v-if="safeCover || coverBroken"
             :src="coverBroken ? IMAGE_FALLBACK_SRC : safeCover"
             referrerpolicy="no-referrer"
-            :alt="coverBroken ? '视频封面加载失败' : '视频封面'"
+            :alt="coverBroken ? t('blog.mediaCard.videoCoverFailAlt') : t('blog.mediaCard.videoCoverAlt')"
             class="nb-video-poster-img"
             @error="coverBroken = true"
         />
@@ -70,10 +70,10 @@
               @click="playing = true"
           >
             <span class="play-triangle">▶</span>
-            <span>点击加载播放器</span>
+            <span>{{ t('blog.mediaCard.clickLoadPlayer') }}</span>
           </button>
           <div v-else class="nb-edit-video-hint">
-            <span>{{ platformLabel }} 视频卡片（发布后可在展示页点击播放）</span>
+            <span>{{ t('blog.mediaCard.editVideoHint', { platform: platformLabel }) }}</span>
           </div>
         </div>
       </div>
@@ -83,8 +83,11 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { buildMediaPlatformUrls, normalizeMediaCoverUrl } from '@/utils/blogMedia.js'
 import { IMAGE_FALLBACK_SRC } from '@/utils/imageFallback.js'
+
+const { t } = useI18n()
 
 const props = defineProps({
   mode: { type: String, default: 'view' },

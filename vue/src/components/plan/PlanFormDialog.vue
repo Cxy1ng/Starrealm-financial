@@ -15,16 +15,16 @@
       :closable="false"
       show-icon
       style="margin-bottom: 14px"
-      :title="`隐藏原因：${initialPlan.hideReason}`"
+      :title="t('plan.form.hideReasonPrefix', { reason: initialPlan.hideReason })"
     />
 
     <div class="plan-dialog-layout">
       <!-- 左侧：4:3 封面预览、裁剪上传与默认预设底图选择 -->
       <div class="plan-cover-column">
         <div class="section-label">
-          <span>计划封面 <em class="req-star">*</em></span>
+          <span>{{ t('plan.form.coverLabel') }} <em class="req-star">*</em></span>
           <el-button size="small" plain :icon="Crop" @click="cropperVisible = true">
-            裁剪上传
+            {{ t('plan.form.cropUploadBtn') }}
           </el-button>
         </div>
 
@@ -36,14 +36,14 @@
             class="cover-preview-img"
           >
             <template #error>
-              <img :src="fallbackSrc" alt="封面加载失败占位图" class="cover-fallback-img" />
+              <img :src="fallbackSrc" :alt="t('plan.coverFallbackAlt')" class="cover-fallback-img" />
             </template>
           </el-image>
         </div>
 
         <div class="preset-label-row">
-          <span>默认预设封面</span>
-          <span class="preset-hint">4:3 比例</span>
+          <span>{{ t('plan.form.presetLabel') }}</span>
+          <span class="preset-hint">{{ t('plan.form.presetRatio') }}</span>
         </div>
 
         <div class="preset-thumb-grid">
@@ -53,17 +53,17 @@
             type="button"
             class="preset-thumb-btn"
             :class="{ 'is-active': form.cover === preset.token }"
-            :title="preset.label"
+            :title="t(`plan.presets.${preset.key}`)"
             @click="selectPresetCover(preset.token)"
           >
             <img
               :src="preset.coverUrl"
-              :alt="preset.label"
+              :alt="t(`plan.presets.${preset.key}`)"
               loading="lazy"
               decoding="async"
               class="preset-thumb-img"
             />
-            <span class="preset-thumb-name">{{ preset.label }}</span>
+            <span class="preset-thumb-name">{{ t(`plan.presets.${preset.key}`) }}</span>
           </button>
         </div>
       </div>
@@ -77,28 +77,28 @@
           label-position="top"
           class="plan-compact-form"
         >
-          <el-form-item label="计划名称" prop="name">
+          <el-form-item :label="t('plan.form.nameLabel')" prop="name">
             <el-input
               v-model="form.name"
-              placeholder="例如：年度旅行基金 / 应急备用金"
+              :placeholder="t('plan.form.namePh')"
               maxlength="40"
               show-word-limit
               clearable
             />
           </el-form-item>
 
-          <el-form-item label="目标金额（元）" prop="money">
+          <el-form-item :label="t('plan.form.targetUnitLabel', { currency: localePrefsRef.currency })" prop="money">
             <el-input
               v-model="form.money"
-              placeholder="请输入目标金额（支持两位小数）"
+              :placeholder="t('plan.form.targetPh')"
               clearable
             >
               <template #prefix>
-                <span class="num-font money-prefix">¥</span>
+                <span class="num-font money-prefix">{{ currencySymbol }}</span>
               </template>
             </el-input>
             <div class="quick-money-row">
-              <span class="quick-label">参考额：</span>
+              <span class="quick-label">{{ t('plan.form.quickAmountLabel') }}</span>
               <button
                 v-for="amt in QUICK_AMOUNTS"
                 :key="amt"
@@ -107,18 +107,18 @@
                 :class="{ 'is-active': String(form.money) === String(amt) }"
                 @click="form.money = String(amt)"
               >
-                ¥{{ Number(amt).toLocaleString('zh-CN') }}
+                {{ formatQuickMoney(amt) }}
               </button>
             </div>
           </el-form-item>
 
-          <el-form-item label="执行周期（开始日期 至 结束日期）" prop="dateRange">
+          <el-form-item :label="t('plan.form.periodLabel')" prop="dateRange">
             <el-date-picker
               v-model="form.dateRange"
               type="daterange"
-              range-separator="至"
-              start-placeholder="开始日期"
-              end-placeholder="结束日期"
+              :range-separator="t('plan.form.rangeSep')"
+              :start-placeholder="t('plan.form.startPh')"
+              :end-placeholder="t('plan.form.endPh')"
               value-format="YYYY-MM-DD"
               format="YYYY-MM-DD"
               :disabled-date="isDateDisabled"
@@ -129,12 +129,12 @@
 
           <div class="plan-calc-summary" v-if="periodSummary">
             <div class="calc-stat">
-              <span class="calc-k">周期天数</span>
-              <strong class="calc-v num-font">{{ periodSummary.days }} 天</strong>
+              <span class="calc-k">{{ t('plan.form.cycleDaysLabel') }}</span>
+              <strong class="calc-v num-font">{{ t('plan.form.daysUnit', { days: periodSummary.days }) }}</strong>
             </div>
             <div class="calc-divider"></div>
             <div class="calc-stat">
-              <span class="calc-k">日均目标参考</span>
+              <span class="calc-k">{{ t('plan.form.dailyTargetLabel') }}</span>
               <strong class="calc-v num-font">{{ periodSummary.dailyAvg }}</strong>
             </div>
           </div>
@@ -144,16 +144,16 @@
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button @click="emit('update:modelValue', false)">取消</el-button>
+        <el-button @click="emit('update:modelValue', false)">{{ t('common.cancel') }}</el-button>
         <el-button type="primary" :loading="submitting" @click="submitForm">
-          {{ isRepublish ? '确认修改并重发' : isEdit ? '保存修改' : '创建存钱计划' }}
+          {{ isRepublish ? t('plan.form.republishBtn') : isEdit ? t('plan.form.saveBtn') : t('plan.form.createSubmitBtn') }}
         </el-button>
       </div>
     </template>
 
     <ImageCropperDialog
       v-model="cropperVisible"
-      title="裁剪计划封面（4:3）"
+      :title="t('plan.form.cropDialogTitle')"
       ratio-text="4:3"
       :aspect-ratio="4 / 3"
       :output-width="800"
@@ -167,13 +167,15 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Crop } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request.js'
 import ImageCropperDialog from '@/components/ImageCropperDialog.vue'
+import { localePrefsRef } from '@/i18n/index.js'
+import { formatCurrencyAmount, getCurrencySymbol } from '@/utils/localePrefs.js'
 import {
   DEFAULT_PLAN_COVER_TOKEN,
-  formatMoneyNumber,
   isValidPlanCover,
   parsePlanYmd,
 } from '@/utils/planMedia.js'
@@ -182,6 +184,10 @@ import {
   getPlanCoverFallbackSrc,
   resolvePlanCoverSrc,
 } from '@/utils/planMediaAssets.js'
+
+const { t } = useI18n()
+const currencySymbol = computed(() => getCurrencySymbol(localePrefsRef.value.currency))
+const formatQuickMoney = (amt) => formatCurrencyAmount(amt, { ...localePrefsRef.value, decimals: 0 })
 
 const QUICK_AMOUNTS = [1000, 3000, 5000, 10000, 50000]
 
@@ -211,8 +217,8 @@ const form = reactive({
 const isEdit = computed(() => props.mode === 'edit' || (props.mode !== 'republish' && Boolean(form.id)))
 const isRepublish = computed(() => props.mode === 'republish')
 const dialogTitle = computed(() => {
-  if (isRepublish.value) return '修改并重发存钱计划'
-  return isEdit.value ? '编辑存钱计划' : '新建存钱计划'
+  if (isRepublish.value) return t('plan.form.republishTitle')
+  return isEdit.value ? t('plan.form.editTitle') : t('plan.form.createTitle')
 })
 
 const fallbackSrc = getPlanCoverFallbackSrc()
@@ -231,25 +237,25 @@ const isDateDisabled = (cellDate) => {
 
 const validateDateRange = (_rule, value, callback) => {
   if (!Array.isArray(value) || value.length !== 2 || !value[0] || !value[1]) {
-    callback(new Error('请选择开始日期和结束日期'))
+    callback(new Error(t('plan.form.ruleRangeRequired')))
     return
   }
   const startDt = parsePlanYmd(value[0])
   const endDt = parsePlanYmd(value[1])
   if (!startDt || !endDt) {
-    callback(new Error('日期格式需为 YYYY-MM-DD'))
+    callback(new Error(t('plan.form.ruleDateFormat')))
     return
   }
   if (!isEdit.value && !isRepublish.value) {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
     if (startDt.getTime() < today.getTime()) {
-      callback(new Error('新建计划开始日期必须在今天或之后'))
+      callback(new Error(t('plan.form.ruleStartToday')))
       return
     }
   }
   if (startDt.getTime() >= endDt.getTime()) {
-    callback(new Error('开始日期必须早于结束日期'))
+    callback(new Error(t('plan.form.ruleStartBeforeEnd')))
     return
   }
   callback()
@@ -258,21 +264,21 @@ const validateDateRange = (_rule, value, callback) => {
 const validateMoney = (_rule, value, callback) => {
   const str = String(value ?? '').trim()
   if (!str) {
-    callback(new Error('请输入目标金额'))
+    callback(new Error(t('plan.form.ruleMoneyRequired')))
     return
   }
   if (!/^(0|[1-9]\d*)(\.\d{1,2})?$/.test(str) || Number(str) <= 0) {
-    callback(new Error('请输入大于 0 的有效金额（最多两位小数）'))
+    callback(new Error(t('plan.form.ruleMoneyValid')))
     return
   }
   callback()
 }
 
-const rules = {
-  name: [{ required: true, whitespace: true, message: '请输入计划名称', trigger: 'blur' }],
+const rules = computed(() => ({
+  name: [{ required: true, whitespace: true, message: t('plan.form.ruleNameRequired'), trigger: 'blur' }],
   money: [{ required: true, validator: validateMoney, trigger: 'blur' }],
   dateRange: [{ required: true, validator: validateDateRange, trigger: 'change' }],
-}
+}))
 
 const periodSummary = computed(() => {
   if (!Array.isArray(form.dateRange) || form.dateRange.length !== 2) return null
@@ -282,7 +288,7 @@ const periodSummary = computed(() => {
   const days = Math.round((endDt.getTime() - startDt.getTime()) / 86400_000) + 1
   const target = Number(form.money)
   const dailyAvg = Number.isFinite(target) && target > 0
-    ? `¥${formatMoneyNumber(target / days)} / 天`
+    ? t('plan.form.dailyUnit', { amount: formatCurrencyAmount(target / days, localePrefsRef.value) })
     : '--'
   return { days, dailyAvg }
 })
@@ -324,7 +330,7 @@ const submitForm = async () => {
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
   if (!isValidPlanCover(form.cover)) {
-    ElMessage.warning('请先上传或选择一张计划封面图')
+    ElMessage.warning(t('plan.form.warnNoCover'))
     return
   }
 
@@ -353,11 +359,11 @@ const submitForm = async () => {
       res = await request.post('/plans', payload)
     }
     if (res.code === 200) {
-      ElMessage.success(isRepublish.value ? '修改并重发成功' : '保存成功')
+      ElMessage.success(isRepublish.value ? t('plan.form.republishSuccess') : t('plan.form.saveSuccess'))
       emit('update:modelValue', false)
       emit('saved')
     } else {
-      ElMessage.error(res.msg || '保存失败')
+      ElMessage.error(res.msg || t('plan.form.saveFailed'))
     }
   } finally {
     submitting.value = false

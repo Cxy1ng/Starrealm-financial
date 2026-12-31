@@ -2,10 +2,10 @@
   <section class="heatmap-card">
     <div class="heatmap-header">
       <div class="heatmap-title-group">
-        <span class="heatmap-title">攒钱活跃点阵图</span>
+        <span class="heatmap-title">{{ t('plan.heatmap.title') }}</span>
         <span class="heatmap-stats num-font">
-          近期净攒 <strong>{{ formatSignedMoney(heatmap.totalWindowNet) }}</strong>
-          · 净存入 <strong>{{ heatmap.activeDepositDays }}</strong> 天
+          {{ t('plan.heatmap.netPrefix') }} <strong>{{ formatHeatmapSigned(heatmap.totalWindowNet) }}</strong>
+          · {{ t('plan.heatmap.activeDays', { days: heatmap.activeDepositDays }) }}
         </span>
       </div>
 
@@ -16,7 +16,7 @@
           :class="{ 'is-active': activePeriod === 'RECENT' }"
           @click="activePeriod = 'RECENT'"
         >
-          近半年
+          {{ t('plan.heatmap.recentHalfYear') }}
         </button>
         <button
           v-for="yr in heatmap.years"
@@ -37,11 +37,11 @@
         <div class="weekday-col" aria-hidden="true">
           <span class="wd-spacer"></span>
           <span class="wd-label"></span>
-          <span class="wd-label">一</span>
+          <span class="wd-label">{{ t('plan.heatmap.weekdays.0') }}</span>
           <span class="wd-label"></span>
-          <span class="wd-label">三</span>
+          <span class="wd-label">{{ t('plan.heatmap.weekdays.1') }}</span>
           <span class="wd-label"></span>
-          <span class="wd-label">五</span>
+          <span class="wd-label">{{ t('plan.heatmap.weekdays.2') }}</span>
           <span class="wd-label"></span>
         </div>
 
@@ -62,14 +62,14 @@
             >
               <template #content>
                 <div class="heatmap-tip num-font">
-                  <div class="tip-date">{{ day.date }}</div>
-                  <div v-if="day.count === 0" class="tip-zero">当日无存钱变动</div>
+                  <div class="tip-date">{{ formatLocalizedDate(day.date, localePrefsRef) }}</div>
+                  <div v-if="day.count === 0" class="tip-zero">{{ t('plan.heatmap.noChange') }}</div>
                   <template v-else>
                     <div>
-                      净变动：<strong>{{ formatSignedMoney(day.netAmount) }}</strong>（{{ day.count }} 笔）
+                      {{ t('plan.heatmap.netChange', { amount: formatHeatmapSigned(day.netAmount), count: day.count }) }}
                     </div>
                     <div v-if="day.grossDeposit > 0 && day.grossDeduction > 0" class="tip-breakdown">
-                      收入 +¥{{ formatMoneyNumber(day.grossDeposit) }} / 支出 -¥{{ formatMoneyNumber(day.grossDeduction) }}
+                      {{ t('plan.heatmap.breakdown', { income: formatHeatmapAbs(day.grossDeposit), expense: formatHeatmapAbs(day.grossDeduction) }) }}
                     </div>
                   </template>
                 </div>
@@ -88,7 +88,7 @@
                   },
                 ]"
                 :disabled="!day.inRange || day.count === 0"
-                :aria-label="`${day.date} ${formatSignedMoney(day.netAmount)}`"
+                :aria-label="`${formatLocalizedDate(day.date, localePrefsRef)} ${formatHeatmapSigned(day.netAmount)}`"
                 @click="handleCellClick(day)"
               />
             </el-tooltip>
@@ -98,15 +98,15 @@
     </div>
 
     <div class="heatmap-footer">
-      <span class="heatmap-tip-note">点击有记录的方格可筛选定位当日明细（亮暗绿色表示当日净攒钱量）</span>
+      <span class="heatmap-tip-note">{{ t('plan.heatmap.footerHint') }}</span>
       <div class="legend-strip">
-        <span class="legend-text">少</span>
+        <span class="legend-text">{{ t('plan.heatmap.less') }}</span>
         <span class="heat-cell legend-tile level-0"></span>
         <span class="heat-cell legend-tile level-1"></span>
         <span class="heat-cell legend-tile level-2"></span>
         <span class="heat-cell legend-tile level-3"></span>
         <span class="heat-cell legend-tile level-4"></span>
-        <span class="legend-text">多</span>
+        <span class="legend-text">{{ t('plan.heatmap.more') }}</span>
       </div>
     </div>
   </section>
@@ -114,11 +114,12 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import {
-  buildSavingsHeatmap,
-  formatMoneyNumber,
-  formatSignedMoney,
-} from '@/utils/planMedia.js'
+import { useI18n } from 'vue-i18n'
+import { currentLocaleRef, localePrefsRef } from '@/i18n/index.js'
+import { formatCurrencyAmount, formatLocalizedDate } from '@/utils/localePrefs.js'
+import { buildSavingsHeatmap } from '@/utils/planMedia.js'
+
+const { t } = useI18n()
 
 const props = defineProps({
   details: { type: Array, default: () => [] },
@@ -129,12 +130,18 @@ const emit = defineEmits(['select-date'])
 
 const activePeriod = ref('RECENT')
 
-const heatmap = computed(() =>
-  buildSavingsHeatmap(props.details, {
+const formatHeatmapSigned = (val) =>
+  formatCurrencyAmount(val, { ...localePrefsRef.value, showPlus: true, decimals: 2 })
+const formatHeatmapAbs = (val) =>
+  formatCurrencyAmount(Math.abs(Number(val) || 0), localePrefsRef.value)
+
+const heatmap = computed(() => {
+  void currentLocaleRef.value
+  return buildSavingsHeatmap(props.details, {
     year: activePeriod.value,
     weeks: 26,
   })
-)
+})
 
 const handleCellClick = (day) => {
   if (!day?.inRange || day.count === 0) return

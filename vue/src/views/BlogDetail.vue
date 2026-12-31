@@ -35,23 +35,23 @@
           <div class="toolbar-left">
             <button v-if="isPreviewMode" type="button" class="glass-pill-btn" @click="returnFromPreview">
               <el-icon><ArrowLeft /></el-icon>
-              <span>返回继续编辑</span>
+              <span>{{ t('blog.detail.backFromPreview') }}</span>
             </button>
             <button v-else type="button" class="glass-pill-btn" @click="goBack">
               <el-icon><ArrowLeft /></el-icon>
-              <span>{{ isFromBlackRoom ? '返回小黑屋' : '返回博客' }}</span>
+              <span>{{ isFromBlackRoom ? t('blog.detail.backToBlackRoom') : t('blog.detail.backToBlogs') }}</span>
             </button>
           </div>
 
           <div class="toolbar-right">
-            <span v-if="isPreviewMode" class="hero-vis-badge">预览模式 · 未保存草稿不会立即发布</span>
+            <span v-if="isPreviewMode" class="hero-vis-badge">{{ t('blog.detail.previewBadge') }}</span>
 
             <!-- 作者本人工具：设置可见范围 / 进入编辑页 / 删除 -->
             <template v-else-if="isAuthor && !isAdmin">
               <el-dropdown trigger="click" @command="handleChangeVisibility">
                 <button type="button" class="glass-pill-btn" :disabled="updatingVis">
                   <el-icon><View /></el-icon>
-                  <span>{{ visibilityMeta.label }}</span>
+                  <span>{{ localizedVisibilityLabel }}</span>
                   <el-icon><ArrowDown /></el-icon>
                 </button>
                 <template #dropdown>
@@ -62,7 +62,7 @@
                         :command="opt.value"
                         :disabled="opt.value === (blog.visibility || 'PRIVATE')"
                     >
-                      <span>{{ opt.label }}</span>
+                      <span>{{ t(`blog.vis.${opt.value}.label`) }}</span>
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -70,12 +70,12 @@
 
               <button type="button" class="glass-pill-btn is-primary" @click="goEdit">
                 <el-icon><Edit /></el-icon>
-                <span>{{ Number(blog.isHidden) === 1 ? '整改编辑' : '编辑博客' }}</span>
+                <span>{{ Number(blog.isHidden) === 1 ? t('blog.detail.republishEditBtn') : t('blog.detail.editBlogBtn') }}</span>
               </button>
 
               <button type="button" class="glass-pill-btn is-danger" @click="handleDelete">
                 <el-icon><Delete /></el-icon>
-                <span>删除</span>
+                <span>{{ t('blog.deleteBtn') }}</span>
               </button>
             </template>
 
@@ -86,16 +86,16 @@
                   type="button"
                   class="glass-pill-btn is-warning"
                   :disabled="!canAdminHideItem(blog)"
-                  :title="canAdminHideItem(blog) ? '移入小黑屋等待用户修改' : '已达 2 次整改上限，不可再隐藏'"
+                  :title="canAdminHideItem(blog) ? t('blog.hideTitle') : t('blog.detail.hideLimitDetailTip')"
                   @click="handleAdminHide"
               >
                 <el-icon><Lock /></el-icon>
-                <span>移入小黑屋</span>
+                <span>{{ t('blog.detail.moveToBlackRoomBtn') }}</span>
               </button>
 
               <button type="button" class="glass-pill-btn is-danger" @click="handleDelete">
                 <el-icon><Delete /></el-icon>
-                <span>删除</span>
+                <span>{{ t('blog.deleteBtn') }}</span>
               </button>
             </template>
           </div>
@@ -104,25 +104,25 @@
         <!-- 底部标题与作者栏 -->
         <div class="nb-hero-footer">
           <div class="hero-badges-row">
-            <span class="hero-vis-badge">{{ visibilityMeta.label }}</span>
-            <span v-if="Number(blog.isHidden) === 1" class="hero-hidden-badge">小黑屋整改中</span>
+            <span class="hero-vis-badge">{{ localizedVisibilityLabel }}</span>
+            <span v-if="Number(blog.isHidden) === 1" class="hero-hidden-badge">{{ t('blog.detail.hiddenBadge') }}</span>
           </div>
           <h1 class="nb-hero-title">{{ blog.title }}</h1>
           <div class="nb-hero-meta-row">
             <div class="author-chip">
               <el-avatar :size="30" :src="blog.userAvatar || avatarFallback">
-                <img v-if="blog.userAvatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+                <img v-if="blog.userAvatar" :src="IMAGE_FALLBACK_SRC" :alt="t('blog.detail.avatarFallbackAlt')" class="sr-img-fallback" />
               </el-avatar>
-              <span class="author-name">{{ blog.userNickname || blog.userName || '匿名用户' }}</span>
+              <span class="author-name">{{ blog.userNickname || blog.userName || t('blog.detail.anonymousAuthor') }}</span>
             </div>
             <span class="meta-sep">·</span>
-            <span class="num-font">发布于 {{ blog.date }}</span>
+            <span class="num-font">{{ t('blog.detail.publishedAt', { date: formatLocalizedDate(blog.date, localePrefsRef) }) }}</span>
             <template v-if="formattedUpdatedAt">
               <span class="meta-sep">·</span>
-              <span class="num-font">更新于 {{ formattedUpdatedAt }}</span>
+              <span class="num-font">{{ t('blog.detail.updatedAt', { date: formattedUpdatedAt }) }}</span>
             </template>
             <span class="meta-sep">·</span>
-            <span class="num-font">约 {{ readingStats.charCount }} 字 · 阅读 {{ readingStats.readMinutes }} 分钟</span>
+            <span class="num-font">{{ t('blog.detail.readingStats', { chars: readingStats.charCount, mins: readingStats.readMinutes }) }}</span>
           </div>
         </div>
       </section>
@@ -136,7 +136,7 @@
           class="nb-detail-alert"
       >
         <template #title>
-          该博客已被移入小黑屋（原因：{{ blog.hideReason || '待整改' }}），当前重发进度 {{ blog.republishCount || 0 }} / 2 次
+          {{ t('blog.detail.hiddenAlert', { reason: blog.hideReason || t('blog.detail.defaultHideReason'), count: blog.republishCount || 0 }) }}
         </template>
       </el-alert>
 
@@ -151,7 +151,7 @@
           <div class="footer-stats-left">
             <span class="stat-chip num-font">
               <el-icon><View /></el-icon>
-              <span>浏览 {{ blog.viewCount || 0 }}</span>
+              <span>{{ t('blog.detail.viewsCount', { count: blog.viewCount || 0 }) }}</span>
             </span>
             <button
                 type="button"
@@ -159,7 +159,7 @@
                 :class="{ active: blog.currentReaction === 'LIKE' }"
                 @click="handleToggleReaction('LIKE')"
             >
-              <span>👍 赞 {{ blog.likeCount || 0 }}</span>
+              <span>👍 {{ t('blog.detail.likeBtn', { count: blog.likeCount || 0 }) }}</span>
             </button>
             <button
                 type="button"
@@ -167,7 +167,7 @@
                 :class="{ active: blog.currentReaction === 'DISLIKE' }"
                 @click="handleToggleReaction('DISLIKE')"
             >
-              <span>👎 踩 {{ blog.dislikeCount || 0 }}</span>
+              <span>👎 {{ t('blog.detail.dislikeBtn', { count: blog.dislikeCount || 0 }) }}</span>
             </button>
           </div>
 
@@ -179,7 +179,7 @@
                 @click="handleToggleFavorite"
             >
               <el-icon><Star /></el-icon>
-              <span>{{ blog.favorited ? '已收藏' : '收藏' }} {{ blog.favoriteCount || 0 }}</span>
+              <span>{{ blog.favorited ? t('blog.detail.favoritedText') : t('blog.detail.favoriteText') }} {{ blog.favoriteCount || 0 }}</span>
             </button>
             <button
                 v-if="!isAuthor && !isAdmin"
@@ -189,7 +189,7 @@
                 @click="reportDialogVisible = true"
             >
               <el-icon><Warning /></el-icon>
-              <span>{{ blog.reported ? '已举报' : '举报' }}</span>
+              <span>{{ blog.reported ? t('blog.detail.reportedText') : t('blog.detail.reportText') }}</span>
             </button>
           </div>
         </section>
@@ -197,11 +197,11 @@
         <!-- 评论区预留位置（暂不展示评论数据流） -->
         <section class="nb-comment-slot-card">
           <div class="comment-slot-head">
-            <span class="comment-slot-title">评论区</span>
-            <span class="comment-slot-badge">预留位置</span>
+            <span class="comment-slot-title">{{ t('blog.detail.commentTitle') }}</span>
+            <span class="comment-slot-badge">{{ t('blog.detail.commentBadge') }}</span>
           </div>
           <div class="comment-slot-body">
-            评论功能暂未开启，后续随平台社交互动模块一并上线。
+            {{ t('blog.detail.commentPlaceholder') }}
           </div>
         </section>
       </template>
@@ -219,15 +219,17 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ArrowDown, ArrowLeft, Delete, Edit, Lock, Star, View, Warning } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import dayjs from 'dayjs'
 import avatarFallback from '@/assets/avatar.jpg'
 import { IMAGE_FALLBACK_SRC } from '@/utils/imageFallback.js'
 import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import { clearBreadcrumbContext, resolveBreadcrumbKey, setBreadcrumbContext } from '@/utils/breadcrumb.js'
 import { canAdminHideItem, promptGovernanceReason } from '@/utils/governance.js'
+import { localePrefsRef } from '@/i18n/index.js'
+import { formatLocalizedDate } from '@/utils/localePrefs.js'
 import {
   BLOG_SOCIAL_PREVIEW_ENABLED,
   BLOG_VISIBILITY_OPTIONS,
@@ -241,6 +243,7 @@ import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import BlogRichViewer from '@/components/blog/BlogRichViewer.vue'
 import BlogReportDialog from '@/components/blog/BlogReportDialog.vue'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const currentUser = ref(getStoredLoginUser())
@@ -276,10 +279,11 @@ watch(heroBgUrl, () => {
 const isUsingCoverFallback = computed(() => !heroBgUrl.value || heroBgBroken.value)
 const displayHeroBgUrl = computed(() => (isUsingCoverFallback.value ? blogCoverFallback : heroBgUrl.value))
 const visibilityMeta = computed(() => getVisibilityMeta(blog.value?.visibility))
+const localizedVisibilityLabel = computed(() => t(`blog.vis.${visibilityMeta.value.value}.label`))
 const readingStats = computed(() => estimateReadingStats(blog.value?.content || ''))
 const formattedUpdatedAt = computed(() => {
   if (!blog.value?.updatedAt) return ''
-  return dayjs(blog.value.updatedAt).format('YYYY-MM-DD HH:mm')
+  return formatLocalizedDate(blog.value.updatedAt, { ...localePrefsRef.value, withTime: true }).slice(0, 16)
 })
 
 const loadDetail = async () => {
@@ -296,7 +300,7 @@ const loadDetail = async () => {
         }
       }
     } catch {}
-    ElMessage.info('暂无草稿预览内容，已返回编辑页')
+    ElMessage.info(t('blog.detail.noPreviewDraft'))
     router.replace('/main/blog/new')
     return
   }
@@ -317,11 +321,11 @@ const loadDetail = async () => {
         }).catch(() => {})
       }
     } else {
-      ElMessage.error(res?.msg || '博客不存在或无权限访问')
+      ElMessage.error(res?.msg || t('blog.detail.notFoundOrDenied'))
       router.replace('/main/blog')
     }
   } catch (err) {
-    ElMessage.error(err?.response?.data?.msg || '博客加载失败或无访问权限')
+    ElMessage.error(err?.response?.data?.msg || t('blog.detail.loadFailed'))
     router.replace('/main/blog')
   } finally {
     loading.value = false
@@ -394,12 +398,13 @@ const handleChangeVisibility = async (nextVis) => {
     const res = await request.put(`/blogs/${blog.value.id}/visibility`, { visibility: nextVis })
     if (res?.code === 200) {
       blog.value.visibility = res.data?.visibility || nextVis
-      ElMessage.success(`已调整为「${getVisibilityMeta(blog.value.visibility).label}」`)
+      const visCode = getVisibilityMeta(blog.value.visibility).value
+      ElMessage.success(t('blog.detail.visUpdated', { label: t(`blog.vis.${visCode}.label`) }))
     } else {
-      ElMessage.error(res?.msg || '修改可见范围失败')
+      ElMessage.error(res?.msg || t('blog.detail.visUpdateFailed'))
     }
   } catch (err) {
-    ElMessage.error(err?.response?.data?.msg || '修改可见范围失败')
+    ElMessage.error(err?.response?.data?.msg || t('blog.detail.visUpdateFailed'))
   } finally {
     updatingVis.value = false
   }
@@ -408,21 +413,21 @@ const handleChangeVisibility = async (nextVis) => {
 const handleAdminHide = async () => {
   if (!blog.value) return
   if (!canAdminHideItem(blog.value)) {
-    ElMessage.warning('该博客已达到最多 2 次整改重发上限，不可再隐藏')
+    ElMessage.warning(t('blog.detail.hideLimitWarnDetail'))
     return
   }
   const reason = await promptGovernanceReason({
-    title: '隐藏理财博客至小黑屋',
-    message: `隐藏「${blog.value.title}」后将通知作者整改重发（最多 2 次），请填写隐藏原因：`,
-    confirmText: '确认隐藏',
+    title: t('blog.hideDialogTitle'),
+    message: t('blog.detail.hideDialogMsg', { title: blog.value.title }),
+    confirmText: t('blog.hideConfirmText'),
   })
   if (!reason) return
   const res = await request.put(`/blogs/${blog.value.id}/hide`, { reason })
   if (res?.code === 200) {
-    ElMessage.success('已移入小黑屋并通知作者')
+    ElMessage.success(t('blog.detail.hideSuccessAuthor'))
     loadDetail()
   } else {
-    ElMessage.error(res?.msg || '操作失败')
+    ElMessage.error(res?.msg || t('blog.opFailed'))
   }
 }
 
@@ -430,33 +435,33 @@ const handleDelete = async () => {
   if (!blog.value?.id) return
   if (isAdmin.value) {
     const reason = await promptGovernanceReason({
-      title: '管理员删除理财博客确认',
-      message: '删除该理财博客将通知对应用户并保留 30 天冷静期，请填写删除理由：',
-      confirmText: '确认删除',
+      title: t('blog.adminDelTitle'),
+      message: t('blog.adminDelMsg'),
+      confirmText: t('blog.adminDelConfirm'),
     })
     if (!reason) return
     const res = await request.delete(`/blogs/${blog.value.id}`, { params: { reason } })
     if (res?.code === 200) {
-      ElMessage.success('已删除博客')
+      ElMessage.success(t('blog.detail.delSuccessAdmin'))
       goBack()
     } else {
-      ElMessage.error(res?.msg || '删除失败')
+      ElMessage.error(res?.msg || t('blog.detail.delFailed'))
     }
     return
   }
 
   try {
-    await ElMessageBox.confirm('确定删除这篇理财博客吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
-      confirmButtonText: '确认',
-      cancelButtonText: '取消',
+    await ElMessageBox.confirm(t('blog.userDelMsg'), t('blog.delTitle'), {
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel'),
       type: 'warning',
     })
     const res = await request.delete(`/blogs/${blog.value.id}`)
     if (res?.code === 200) {
-      ElMessage.success('删除成功')
+      ElMessage.success(t('blog.detail.delSuccess'))
       goBack()
     } else {
-      ElMessage.error(res?.msg || '删除失败')
+      ElMessage.error(res?.msg || t('blog.detail.delFailed'))
     }
   } catch {}
 }
@@ -469,7 +474,7 @@ const handleToggleReaction = async (type) => {
     blog.value.likeCount = res.data.likeCount
     blog.value.dislikeCount = res.data.dislikeCount
   } else {
-    ElMessage.error(res?.msg || '操作失败')
+    ElMessage.error(res?.msg || t('blog.opFailed'))
   }
 }
 
@@ -480,7 +485,7 @@ const handleToggleFavorite = async () => {
     blog.value.favorited = res.data.favorited
     blog.value.favoriteCount = res.data.favoriteCount
   } else {
-    ElMessage.error(res?.msg || '操作失败')
+    ElMessage.error(res?.msg || t('blog.opFailed'))
   }
 }
 

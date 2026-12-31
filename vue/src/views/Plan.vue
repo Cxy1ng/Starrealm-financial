@@ -8,7 +8,7 @@
             <el-input
               v-model="data.name"
               class="plan-search-input"
-              placeholder="搜索存钱计划名称"
+              :placeholder="t('plan.searchPh')"
               clearable
               :prefix-icon="Search"
               @input="scheduleAutoSearch"
@@ -19,17 +19,17 @@
                 <button
                   type="button"
                   class="inline-search-btn"
-                  title="查询"
+                  :title="t('plan.searchTitle')"
                   @click.stop="handleSearch"
                 >
-                  查询
+                  {{ t('plan.searchBtn') }}
                 </button>
               </template>
             </el-input>
           </div>
 
           <div class="plan-toolbar-right">
-            <span class="plan-total-pill num-font">共 {{ data.total }} 项</span>
+            <span class="plan-total-pill num-font">{{ t('plan.totalPill', { count: data.total }) }}</span>
             <el-button
               v-if="data.user.role === 'USER'"
               type="success"
@@ -37,7 +37,7 @@
               class="btn-create-plan"
               @click="handleAdd"
             >
-              新建计划
+              {{ t('plan.createBtn') }}
             </el-button>
           </div>
         </div>
@@ -66,7 +66,7 @@
                 class="plan-cover"
               >
                 <template #error>
-                  <img :src="fallbackCoverSrc" alt="封面加载失败占位图" class="plan-cover-fallback" />
+                  <img :src="fallbackCoverSrc" :alt="t('plan.coverFallbackAlt')" class="plan-cover-fallback" />
                 </template>
               </el-image>
             </div>
@@ -75,18 +75,18 @@
               <div class="plan-header-row">
                 <div class="plan-title-group">
                   <div class="plan-title" :title="item.name">{{ item.name }}</div>
-                  <el-tag :type="statusTagType(item.status)" size="small" class="plan-status-tag">{{ item.status }}</el-tag>
+                  <el-tag :type="statusTagType(item.status)" size="small" class="plan-status-tag">{{ translatePlanStatus(item.status, currentLocaleRef) }}</el-tag>
                 </div>
-                <div class="plan-date num-font" :title="`执行周期 ${item.start || '-'} 至 ${item.end || '-'}`">
+                <div class="plan-date num-font" :title="t('plan.periodRangeTitle', { start: item.start ? formatLocalizedDate(item.start, localePrefsRef) : '-', end: item.end ? formatLocalizedDate(item.end, localePrefsRef) : '-' })">
                   <el-icon><Calendar /></el-icon>
-                  <span>截止 {{ item.end }}</span>
+                  <span>{{ t('plan.deadlineText', { date: formatLocalizedDate(item.end, localePrefsRef) }) }}</span>
                 </div>
               </div>
 
               <div class="plan-metrics-line num-font">
-                <span class="saved-val">已攒 ¥{{ formatMoneyNumber(item.savedAmount || 0) }}</span>
+                <span class="saved-val">{{ t('plan.savedPrefix') }} {{ formatPlanMoney(item.savedAmount || 0) }}</span>
                 <span class="metric-sep">/</span>
-                <span class="target-val">目标 ¥{{ formatMoneyNumber(item.money || 0) }}</span>
+                <span class="target-val">{{ t('plan.targetPrefix') }} {{ formatPlanMoney(item.money || 0) }}</span>
               </div>
 
               <BossProgressBar
@@ -98,7 +98,7 @@
               <div class="plan-footer">
                 <div class="plan-user-info">
                   <span class="plan-meta-item"><el-icon><User /></el-icon> {{ item.userName }}</span>
-                  <span class="plan-meta-item num-font"><el-icon><Calendar /></el-icon> {{ item.date }}</span>
+                  <span class="plan-meta-item num-font"><el-icon><Calendar /></el-icon> {{ formatLocalizedDate(item.date, localePrefsRef) }}</span>
                 </div>
                 <div class="plan-actions">
                   <el-button
@@ -106,10 +106,10 @@
                     size="small"
                     type="primary"
                     :disabled="isPlanExpired(item)"
-                    :title="isPlanExpired(item) ? '该存钱计划已到期' : '从真实账单选取资金入账'"
+                    :title="isPlanExpired(item) ? t('plan.expiredTip') : t('plan.depositTip')"
                     @click.stop="openDepositModal(item)"
                   >
-                    {{ isPlanExpired(item) ? '已结束' : '存一笔' }}
+                    {{ isPlanExpired(item) ? t('plan.endedBtn') : t('plan.depositBtn') }}
                   </el-button>
                   <el-button
                     v-if="data.user.role === 'USER'"
@@ -118,7 +118,7 @@
                     link
                     @click.stop="handleEdit(item)"
                   >
-                    编辑
+                    {{ t('plan.editBtn') }}
                   </el-button>
                   <el-button
                     v-if="data.user.perm >= 10"
@@ -126,10 +126,10 @@
                     type="warning"
                     link
                     :disabled="!canAdminHideItem(item)"
-                    :title="canAdminHideItem(item) ? '移入小黑屋等待用户修改' : '已达 2 次整改重发上限，不可再隐藏，请直接删除'"
+                    :title="canAdminHideItem(item) ? t('plan.hideTitle') : t('plan.hideLimitTip')"
                     @click.stop="handleHide(item)"
                   >
-                    隐藏
+                    {{ t('plan.hideBtn') }}
                   </el-button>
                   <el-button
                     size="small"
@@ -138,7 +138,7 @@
                     type="danger"
                     @click.stop="del(item.id)"
                   >
-                    删除
+                    {{ t('plan.deleteBtn') }}
                   </el-button>
                 </div>
               </div>
@@ -165,9 +165,9 @@
     <el-card style="margin-top: 10px" v-else>
       <el-card class="empty-placeholder-card" shadow="never">
         <div class="empty-card-inner">
-          <div class="empty-card-title">暂无存钱计划</div>
+          <div class="empty-card-title">{{ t('plan.emptyTitle') }}</div>
           <div class="empty-card-sub">
-            {{ data.user.role === 'USER' ? '点击上方「新建计划」创建您的第一个储蓄目标' : '当前没有任何存钱计划记录' }}
+            {{ data.user.role === 'USER' ? t('plan.emptyUserSub') : t('plan.emptyAdminSub') }}
           </div>
           <el-button
             v-if="data.user.role === 'USER'"
@@ -176,7 +176,7 @@
             style="margin-top: 8px"
             @click="handleAdd"
           >
-            新建存钱计划
+            {{ t('plan.emptyCreateBtn') }}
           </el-button>
         </div>
       </el-card>
@@ -202,13 +202,16 @@
 <script setup>
 import { onBeforeUnmount, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Calendar, Delete, Edit, Plus, Search, User } from '@element-plus/icons-vue'
 import request from '@/utils/request.js'
 import { getStoredLoginUser } from '@/utils/auth.js'
 import { canAdminHideItem, promptGovernanceReason } from '@/utils/governance.js'
 import { createDebouncedTask } from '@/utils/billFilter.js'
-import { formatMoneyNumber } from '@/utils/planMedia.js'
+import { currentLocaleRef, localePrefsRef } from '@/i18n/index.js'
+import { translatePlanStatus } from '@/i18n/enums.js'
+import { formatCurrencyAmount, formatLocalizedDate } from '@/utils/localePrefs.js'
 import { getPlanCoverFallbackSrc, resolvePlanCoverSrc } from '@/utils/planMediaAssets.js'
 import { cacheBreadcrumbEntities, setBreadcrumbContext } from '@/utils/breadcrumb.js'
 import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
@@ -217,8 +220,10 @@ import BossProgressBar from '@/components/BossProgressBar.vue'
 import PlanFormDialog from '@/components/plan/PlanFormDialog.vue'
 import PlanDepositModal from '@/components/plan/PlanDepositModal.vue'
 
+const { t } = useI18n()
 const router = useRouter()
 const fallbackCoverSrc = getPlanCoverFallbackSrc()
+const formatPlanMoney = (val) => formatCurrencyAmount(val, localePrefsRef.value)
 const { showSkeleton, isRefreshing, beginLoad, endLoad } = useSkeletonBuffer()
 
 const formDialogVisible = ref(false)
@@ -334,7 +339,7 @@ const handleEdit = (row) => {
 
 const openDepositModal = (item) => {
   if (isPlanExpired(item)) {
-    ElMessage.warning('该存钱计划已结束过期，已停止存钱功能')
+    ElMessage.warning(t('plan.expiredToast'))
     return
   }
   activeDepositPlan.value = JSON.parse(JSON.stringify(item))
@@ -350,21 +355,21 @@ const handleDeposited = (resPayload) => {
 
 const handleHide = async (item) => {
   if (!canAdminHideItem(item)) {
-    ElMessage.warning('该计划已达到最多 2 次整改重发上限，不可再隐藏，请直接删除')
+    ElMessage.warning(t('plan.hideLimitWarn'))
     return
   }
   const reason = await promptGovernanceReason({
-    title: '隐藏存钱计划至小黑屋',
-    message: `隐藏「${item.name}」后将通知用户整改重发（最多 2 次），请填写隐藏原因：`,
-    confirmText: '确认隐藏',
+    title: t('plan.hideDialogTitle'),
+    message: t('plan.hideDialogMsg', { name: item.name }),
+    confirmText: t('plan.hideConfirmText'),
   })
   if (!reason) return
   request.put(`/plans/${item.id}/hide`, { reason }).then((res) => {
     if (res.code === 200) {
-      ElMessage.success('已移入小黑屋并通知用户')
+      ElMessage.success(t('plan.hideSuccess'))
       load()
     } else {
-      ElMessage.error(res.msg || '操作失败')
+      ElMessage.error(res.msg || t('plan.opFailed'))
     }
   })
 }
@@ -372,14 +377,14 @@ const handleHide = async (item) => {
 const del = async (id) => {
   if (data.user.perm >= 10) {
     const reason = await promptGovernanceReason({
-      title: '管理员删除存钱计划确认',
-      message: '删除该存钱计划将通知对应用户并保留 30 天冷静期，请填写删除理由：',
-      confirmText: '确认删除',
+      title: t('plan.adminDelTitle'),
+      message: t('plan.adminDelMsg'),
+      confirmText: t('plan.adminDelConfirm'),
     })
     if (!reason) return
     request.delete('/plans/' + id, { params: { reason } }).then((res) => {
       if (res.code === 200) {
-        ElMessage.success('操作成功')
+        ElMessage.success(t('plan.opSuccess'))
         load()
       } else {
         ElMessage.error(res.msg)
@@ -387,15 +392,15 @@ const del = async (id) => {
     })
     return
   }
-  ElMessageBox.confirm('确定删除该存钱计划吗？5 分钟内可在「陶片放逐」撤回。', '删除确认', {
-    confirmButtonText: '确认',
-    cancelButtonText: '取消',
+  ElMessageBox.confirm(t('plan.userDelMsg'), t('plan.delTitle'), {
+    confirmButtonText: t('common.confirm'),
+    cancelButtonText: t('common.cancel'),
     type: 'warning',
   })
     .then(() => {
       request.delete('/plans/' + id).then((res) => {
         if (res.code === 200) {
-          ElMessage.success('操作成功')
+          ElMessage.success(t('plan.opSuccess'))
           load()
         } else {
           ElMessage.error(res.msg)

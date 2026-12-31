@@ -1,4 +1,6 @@
 import { getBlogPresetGradient } from './blogMedia.js'
+import { formatCurrencyAmount, formatLocalizedDate, getLocalePrefs, normalizeLocaleCode } from './localePrefs.js'
+import { translateWeekday } from '../i18n/enums.js'
 
 export const DEFAULT_PLAN_COVER_TOKEN = 'gradient:azure-prism'
 
@@ -21,6 +23,52 @@ export const PLAN_JOIN_POLICY_OPTIONS = [
 ]
 
 const WEEKDAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+export function getPlanModeOptions(locale) {
+  const lang = normalizeLocaleCode(locale || getLocalePrefs().locale)
+  if (lang === 'en-US') {
+    return [
+      { value: 'SOLO', label: 'Solo Goal', desc: 'Private plan visible and funded only by yourself' },
+      { value: 'SHARED', label: 'Shared Goal', desc: 'Invite others to deposit their own bills (cannot revert to Solo)' }
+    ]
+  }
+  if (lang === 'ja-JP') {
+    return [
+      { value: 'SOLO', label: '個人積立', desc: '自分のみ閲覧・入金できる個人目標プラン' },
+      { value: 'SHARED', label: '共同積立', desc: '招待コードで仲間と各自の明細を入金（個人モードへ戻せません）' }
+    ]
+  }
+  if (lang === 'de-DE') {
+    return [
+      { value: 'SOLO', label: 'Einzelziel', desc: 'Nur für Sie sichtbar und mit eigenen Buchungen besparbar' },
+      { value: 'SHARED', label: 'Gemeinsam', desc: 'Per Einladungscode gemeinsam besparen (nicht umkehrbar)' }
+    ]
+  }
+  return PLAN_MODE_OPTIONS
+}
+
+export function getPlanJoinPolicyOptions(locale) {
+  const lang = normalizeLocaleCode(locale || getLocalePrefs().locale)
+  if (lang === 'en-US') {
+    return [
+      { value: 'APPROVAL', label: 'Approval required' },
+      { value: 'DIRECT', label: 'Join via code directly' }
+    ]
+  }
+  if (lang === 'ja-JP') {
+    return [
+      { value: 'APPROVAL', label: '作成者の承認が必要' },
+      { value: 'DIRECT', label: 'コードで即時参加' }
+    ]
+  }
+  if (lang === 'de-DE') {
+    return [
+      { value: 'APPROVAL', label: 'Genehmigung nötig' },
+      { value: 'DIRECT', label: 'Direkt per Code beitreten' }
+    ]
+  }
+  return PLAN_JOIN_POLICY_OPTIONS
+}
 
 /**
  * 判断存钱计划模式切换是否合法：一旦切换或创建为「多人共攒」，不允许退回「个人独攒」
@@ -45,15 +93,25 @@ export function isValidPlanCover(value) {
   return lower.startsWith('/files/') || lower.startsWith('http://') || lower.startsWith('https://')
 }
 
-export function formatMoneyNumber(value) {
-  const num = Number(value) || 0
-  return num.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export function formatMoneyNumber(value, localeOverride) {
+  const prefs = getLocalePrefs()
+  return formatCurrencyAmount(value, {
+    locale: localeOverride || prefs.locale,
+    currency: prefs.currency,
+    withSymbol: false,
+    decimals: 2
+  })
 }
 
-export function formatSignedMoney(value) {
+export function formatSignedMoney(value, options = {}) {
   const num = Number(value) || 0
-  const prefix = num >= 0 ? '+¥' : '-¥'
-  return `${prefix}${formatMoneyNumber(Math.abs(num))}`
+  const prefs = getLocalePrefs()
+  return formatCurrencyAmount(num, {
+    locale: options.locale || prefs.locale,
+    currency: options.currency || prefs.currency,
+    showPlus: true,
+    decimals: 2
+  })
 }
 
 /**
@@ -131,10 +189,16 @@ export function groupDetailsByDate(details = [], referenceDate = new Date()) {
   const todayYmd = formatYmd(referenceDate)
   const yesterdayYmd = formatYmd(addDays(referenceDate, -1))
 
+  const prefs = getLocalePrefs()
+  const lang = normalizeLocaleCode(prefs.locale)
+  const todayText = { 'zh-CN': '今天', 'en-US': 'Today', 'ja-JP': '今日', 'de-DE': 'Heute' }[lang]
+  const yesterdayText = { 'zh-CN': '昨天', 'en-US': 'Yesterday', 'ja-JP': '昨日', 'de-DE': 'Gestern' }[lang]
+  const unknownText = { 'zh-CN': '未知日期', 'en-US': 'Unknown Date', 'ja-JP': '不明な日付', 'de-DE': 'Unbekannt' }[lang]
+
   const map = new Map()
   for (const item of details) {
     if (!item) continue
-    const dateKey = String(item.date || '').trim().slice(0, 10) || '未知日期'
+    const dateKey = String(item.date || '').trim().slice(0, 10) || unknownText
     if (!map.has(dateKey)) {
       map.set(dateKey, {
         date: dateKey,
@@ -160,13 +224,14 @@ export function groupDetailsByDate(details = [], referenceDate = new Date()) {
   const sortedDates = Array.from(map.values()).sort((a, b) => b.date.localeCompare(a.date))
   return sortedDates.map((group) => {
     const dt = parsePlanYmd(group.date)
-    let title = group.date
+    const displayDate = dt ? formatLocalizedDate(group.date, prefs) : group.date
+    let title = displayDate
     if (group.date === todayYmd) {
-      title = `今天 · ${group.date}`
+      title = `${todayText} · ${displayDate}`
     } else if (group.date === yesterdayYmd) {
-      title = `昨天 · ${group.date}`
+      title = `${yesterdayText} · ${displayDate}`
     } else if (dt) {
-      title = `${group.date} · ${WEEKDAY_NAMES[dt.getDay()]}`
+      title = `${displayDate} · ${translateWeekday(WEEKDAY_NAMES[dt.getDay()], lang)}`
     }
     return {
       ...group,
@@ -283,7 +348,11 @@ export function buildSavingsHeatmap(details = [], options = {}) {
 
       if (d === 0 && cellDate.getMonth() !== lastMonthLabeled) {
         if (w === 0 || cellDate.getDate() <= 7) {
-          monthHeader = `${cellDate.getMonth() + 1}月`
+          const curLang = normalizeLocaleCode(getLocalePrefs().locale)
+          const mNum = cellDate.getMonth() + 1
+          monthHeader = curLang === 'zh-CN' || curLang === 'ja-JP'
+            ? `${mNum}月`
+            : new Intl.DateTimeFormat(curLang, { month: 'short' }).format(cellDate)
           lastMonthLabeled = cellDate.getMonth()
         }
       }
