@@ -3,10 +3,10 @@
     <ParticleBackground />
     <el-card class="notfound-card stagger-1" shadow="never">
       <img src="@/assets/404.svg" alt="404" class="notfound-illustration" />
-      <h2 class="notfound-title">404 · 页面迷路了</h2>
-      <p class="notfound-desc">抱歉，您访问的页面地址不存在或已被移动。</p>
+      <h2 class="notfound-title">{{ t('notFound.title') }}</h2>
+      <p class="notfound-desc">{{ t('notFound.desc') }}</p>
       <el-button type="primary" size="large" @click="handleReturn" class="notfound-btn">
-        {{ isLoggedIn ? '返回工作台首页' : '返回登录页面' }}
+        {{ isLoggedIn ? t('notFound.backHome') : t('notFound.backLogin') }}
       </el-button>
     </el-card>
   </div>
@@ -14,12 +14,14 @@
 
 <script setup>
 import { computed, onMounted } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import ParticleBackground from "@/components/ParticleBackground.vue";
 import { useDark } from "@vueuse/core";
 import { useThemePalette } from "@/utils/theme.js";
 import { getStoredLoginUser } from "@/utils/auth.js";
 
+const { t } = useI18n();
 const router = useRouter();
 const isDark = useDark();
 const { presets, activeThemeKey, applyThemePalette, activeFontSize, applyGlobalFontSize } = useThemePalette();

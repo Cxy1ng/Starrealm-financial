@@ -24,12 +24,12 @@
           class="sider-logo"
           role="button"
           tabindex="0"
-          :title="isMobileViewport ? '关闭导航抽屉' : (effectiveCollapsed ? '展开侧边导航' : '收起侧边导航')"
+          :title="isMobileViewport ? t('nav.closeDrawer') : (effectiveCollapsed ? t('nav.expandSider') : t('nav.collapseSider'))"
           @click="toggleSiderCollapse"
           @keydown.enter.prevent="toggleSiderCollapse"
       >
         <div class="logo-badge">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="logo-img xingjie-logo-svg" aria-label="星界 Logo">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="logo-img xingjie-logo-svg" aria-label="Star Realm Logo">
             <path fill="currentColor" d="M 83 6 L 94 6 L 94 25.5 L 100 22 L 106 25.5 L 106 6 L 117 6 L 117 30 L 166 58 L 166 86 L 138 86 L 138 72 L 100 50 L 68.4 68.3 L 88 79.1 L 83.6 87.1 L 89.2 90.2 L 86 96 L 80.4 92.9 L 75.9 100.9 L 34 77.7 L 34 67.8 L 76.2 91.2 L 79.9 84.5 L 34 59.1 L 34 58 L 83 30 Z" />
             <path fill="currentColor" d="M 117 194 L 106 194 L 106 174.5 L 100 178 L 94 174.5 L 94 194 L 83 194 L 83 170 L 34 142 L 34 114 L 62 114 L 62 128 L 100 150 L 131.6 131.7 L 112 120.9 L 116.4 112.9 L 110.8 109.8 L 114 104 L 119.6 107.1 L 124.1 99.1 L 166 122.3 L 166 132.2 L 123.8 108.8 L 120.1 115.5 L 166 140.9 L 166 142 L 117 170 Z" />
             <g transform="translate(100, 100) rotate(29)">
@@ -38,8 +38,8 @@
           </svg>
         </div>
         <div class="logo-text-group" :class="{ 'is-collapsed': effectiveCollapsed }">
-          <span class="logo-text">星界</span>
-          <span class="logo-sub">Star Realm</span>
+          <span class="logo-text">{{ t('common.brandName') }}</span>
+          <span class="logo-sub">{{ t('common.brandSub') }}</span>
         </div>
       </div>
 
@@ -55,73 +55,73 @@
         >
           <el-menu-item index="/main/home">
             <el-icon><House /></el-icon>
-            <template #title>工作台总览</template>
+            <template #title>{{ t('nav.dashboardOverview') }}</template>
           </el-menu-item>
 
           <el-menu-item index="/main/site-analytics" v-if="data.user.perm >= 10">
             <el-icon><TrendCharts /></el-icon>
-            <template #title>数据看板</template>
+            <template #title>{{ t('nav.siteAnalytics') }}</template>
           </el-menu-item>
 
           <el-sub-menu index="1">
             <template #title>
               <el-icon><DataAnalysis /></el-icon>
-              <span>{{ data.user.perm >= 10 ? '数据审核' : '账务与分析' }}</span>
+              <span>{{ data.user.perm >= 10 ? t('nav.dataAudit') : t('nav.financeAnalysis') }}</span>
             </template>
             <el-menu-item index="/main/bill">
-              {{ data.user.perm >= 10 ? '账单审核' : '收支账单' }}
+              {{ data.user.perm >= 10 ? t('nav.billAudit') : t('nav.billManage') }}
             </el-menu-item>
             <el-menu-item index="/main/charts" v-if="data.user.role === 'USER'">
-              数据看板
+              {{ t('nav.userCharts') }}
             </el-menu-item>
             <el-menu-item index="/main/AIAnalysis" v-if="false">
-              AI 智能分析
+              {{ t('nav.aiAnalysis') }}
             </el-menu-item>
             <el-menu-item index="/main/plan">
-              {{ data.user.perm >= 10 ? '存钱计划审核' : '存钱计划' }}
+              {{ data.user.perm >= 10 ? t('nav.planAudit') : t('nav.savingPlan') }}
             </el-menu-item>
             <el-menu-item index="/main/blog">
-              {{ data.user.perm >= 10 ? '理财博客审核' : '理财博客' }}
+              {{ data.user.perm >= 10 ? t('nav.blogAudit') : t('nav.financeBlog') }}
             </el-menu-item>
           </el-sub-menu>
 
           <el-menu-item index="/main/black-room">
             <el-icon><Lock /></el-icon>
-            <template #title>小黑屋</template>
+            <template #title>{{ t('nav.blackRoom') }}</template>
           </el-menu-item>
 
           <el-menu-item index="/main/exile-logs">
             <el-icon><Tickets /></el-icon>
-            <template #title>陶片放逐</template>
+            <template #title>{{ t('nav.exileLogs') }}</template>
           </el-menu-item>
 
           <el-sub-menu index="3" v-if="data.user.perm >= 10">
             <template #title>
               <el-icon><User /></el-icon>
-              <span>用户与权限</span>
+              <span>{{ t('nav.userAndPerm') }}</span>
             </template>
-            <el-menu-item index="/main/user">普通用户管理</el-menu-item>
-            <el-menu-item index="/main/admin" v-if="data.user.perm === 15">管理员管理</el-menu-item>
+            <el-menu-item index="/main/user">{{ t('nav.userManage') }}</el-menu-item>
+            <el-menu-item index="/main/admin" v-if="data.user.perm === 15">{{ t('nav.adminManage') }}</el-menu-item>
           </el-sub-menu>
 
           <el-sub-menu index="4" v-if="data.user.perm >= 10">
             <template #title>
               <el-icon><MessageBox /></el-icon>
-              <span>平台配置</span>
+              <span>{{ t('nav.platformConfig') }}</span>
             </template>
-            <el-menu-item index="/main/siteConfig">网站公共配置</el-menu-item>
-            <el-menu-item index="/main/notice">系统公告</el-menu-item>
-            <el-menu-item index="/main/detail">账户资产总览</el-menu-item>
-            <el-menu-item index="/main/category">收支分类字典</el-menu-item>
+            <el-menu-item index="/main/siteConfig">{{ t('nav.sitePublicConfig') }}</el-menu-item>
+            <el-menu-item index="/main/notice">{{ t('nav.systemNotice') }}</el-menu-item>
+            <el-menu-item index="/main/detail">{{ t('nav.accountAssets') }}</el-menu-item>
+            <el-menu-item index="/main/category">{{ t('nav.categoryDict') }}</el-menu-item>
           </el-sub-menu>
 
           <el-sub-menu index="5">
             <template #title>
               <el-icon><Setting /></el-icon>
-              <span>个人中心 &amp; 安全设置</span>
+              <span>{{ t('nav.personalAndSecurity') }}</span>
             </template>
-            <el-menu-item index="/main/stats">个人中心</el-menu-item>
-            <el-menu-item index="/main/sessions">登录设备与会话</el-menu-item>
+            <el-menu-item index="/main/stats">{{ t('nav.personalCenter') }}</el-menu-item>
+            <el-menu-item index="/main/sessions">{{ t('nav.loginDevices') }}</el-menu-item>
           </el-sub-menu>
         </el-menu>
       </el-scrollbar>
@@ -155,7 +155,7 @@
                     :src="data.user.avatar || avatarFallback"
                     class="user-avatar-inner"
                 >
-                  <img v-if="data.user.avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+                  <img v-if="data.user.avatar" :src="IMAGE_FALLBACK_SRC" :alt="t('auth.avatarLoadFail')" class="sr-img-fallback" />
                 </el-avatar>
               </div>
               <div class="sider-user-meta" :class="{ 'is-collapsed': effectiveCollapsed }">
@@ -176,7 +176,7 @@
                     :src="data.user.avatar || avatarFallback"
                     class="user-avatar-inner"
                 >
-                  <img v-if="data.user.avatar" :src="IMAGE_FALLBACK_SRC" alt="头像加载失败" class="sr-img-fallback" />
+                  <img v-if="data.user.avatar" :src="IMAGE_FALLBACK_SRC" :alt="t('auth.avatarLoadFail')" class="sr-img-fallback" />
                 </el-avatar>
               </div>
               <div class="user-menu-identity">
@@ -189,11 +189,11 @@
             <div class="user-menu-actions">
               <button type="button" class="user-menu-item" @click="goPersonalCenter">
                 <el-icon><Setting /></el-icon>
-                <span>个人中心 &amp; 安全设置</span>
+                <span>{{ t('nav.personalAndSecurity') }}</span>
               </button>
               <button type="button" class="user-menu-item is-danger" @click="handleLogoutFromMenu">
                 <el-icon><SwitchButton /></el-icon>
-                <span>退出登录</span>
+                <span>{{ t('nav.logout') }}</span>
               </button>
             </div>
           </div>
@@ -210,8 +210,8 @@
               v-if="isMobileViewport"
               type="button"
               class="header-icon-btn mobile-menu-btn"
-              title="打开导航菜单"
-              aria-label="打开导航菜单"
+              :title="t('nav.openMenuAria')"
+              :aria-label="t('nav.openMenuAria')"
               @click="openMobileNavDrawer"
           >
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -244,11 +244,11 @@
           <!-- 汇率 & AI 助手侧边抽屉入口（大屏展示文字，中小屏仅保留图标） -->
           <el-button
               class="exchange-pill-btn"
-              title="汇率与 AI 助手"
+              :title="t('nav.exchangeAssistant')"
               @click="toggleRightAside"
           >
             <el-icon :size="16"><Coin /></el-icon>
-            <span class="exchange-btn-label">汇率 &amp; AI 助手</span>
+            <span class="exchange-btn-label">{{ t('nav.exchangeAssistant') }}</span>
           </el-button>
 
           <!-- 个人消息通知铃铛弹出窗 -->
@@ -261,7 +261,7 @@
               @show="fetchNotificationSummary"
           >
             <template #reference>
-              <button type="button" class="header-icon-btn notif-bell-btn" title="个人消息通知">
+              <button type="button" class="header-icon-btn notif-bell-btn" :title="t('nav.notificationsTitle')">
                 <el-icon :size="18"><Bell /></el-icon>
                 <span v-if="unreadNotifCount > 0" class="notif-badge num-font">
                   {{ unreadNotifCount > 99 ? '99+' : unreadNotifCount }}
@@ -271,14 +271,14 @@
 
             <div class="notif-panel">
               <div class="notif-panel-head">
-                <span class="notif-panel-title">消息通知<span v-if="unreadNotifCount > 0" class="notif-unread-label">（{{ unreadNotifCount }} 条未读）</span></span>
+                <span class="notif-panel-title">{{ t('nav.unreadNotifsTitle') }}<span v-if="unreadNotifCount > 0" class="notif-unread-label"> ({{ t('nav.unreadLabel', { count: unreadNotifCount }) }})</span></span>
                 <button
                     v-if="unreadNotifCount > 0"
                     type="button"
                     class="notif-mark-all-btn"
                     @click="handleMarkAllNotifsRead"
                 >
-                  全部已读
+                  {{ t('nav.markAllRead') }}
                 </button>
               </div>
 
@@ -294,20 +294,23 @@
                     <span v-if="item.isRead !== 1" class="notif-item-dot"></span>
                     <span class="notif-item-title">{{ item.title }}</span>
                   </div>
-                  <div v-if="item.reason" class="notif-item-reason">理由：{{ item.reason }}</div>
+                  <div v-if="item.reason" class="notif-item-reason">{{ t('nav.reasonPrefix') }}{{ item.reason }}</div>
                   <div v-else-if="item.content" class="notif-item-content">{{ item.content }}</div>
                   <div class="notif-item-time num-font">{{ formatNotifTime(item.createTime) }}</div>
                 </div>
               </div>
-              <div v-else class="notif-panel-empty">暂无最近消息</div>
+              <div v-else class="notif-panel-empty">{{ t('nav.noNewNotifs') }}</div>
 
               <div class="notif-panel-foot">
                 <button type="button" class="notif-view-all-btn" @click="goAllNotifications">
-                  查看全部通知历史
+                  {{ t('nav.viewAllNotifs') }}
                 </button>
               </div>
             </div>
           </el-popover>
+
+          <!-- 语言切换国旗弹窗（紧邻主题调色盘） -->
+          <LanguageSwitcher variant="header" :show-region-shortcut="true" />
 
           <!-- 主题调色盘弹出选择器（极客蓝 / 青翠绿 / 紫罗兰 / 蛋黄琥珀） -->
           <el-popover
@@ -317,7 +320,7 @@
               popper-class="palette-popover"
           >
             <template #reference>
-              <button type="button" class="header-icon-btn palette-trigger" title="切换主题配色">
+              <button type="button" class="header-icon-btn palette-trigger" :title="t('nav.themeBtnTitle')">
                 <!-- Ant Design BgColors 风格矢量调色盘图标 -->
                 <svg viewBox="0 0 1024 1024" width="18" height="18" fill="currentColor">
                   <path d="M512 64C264.6 64 64 250.6 64 480.8c0 126.3 61.1 241.6 164.6 318.2 35.8 26.5 85.4 7.8 97.4-34.8 8.3-29.4 35.2-49.8 65.8-49.8h54.4c151 0 273.6-114.2 273.6-255 0-38.4 31.1-69.5 69.5-69.5h81.1c52.8 0 89.6-52.2 71.9-101.9C885.8 140.4 712.9 64 512 64zm-224 384a48 48 0 1 1 0-96 48 48 0 0 1 0 96zm128-128a48 48 0 1 1 0-96 48 48 0 0 1 0 96zm192 0a48 48 0 1 1 0-96 48 48 0 0 1 0 96zm128 128a48 48 0 1 1 0-96 48 48 0 0 1 0 96z" />
@@ -328,8 +331,8 @@
 
             <div class="palette-panel">
               <div class="palette-head">
-                <span class="palette-title">主题光效设置</span>
-                <span class="palette-sub">随心配</span>
+                <span class="palette-title">{{ t('nav.themePanelTitle') }}</span>
+                <span class="palette-sub">{{ t('nav.themePanelSub') }}</span>
               </div>
               <div class="palette-list">
                 <div
@@ -341,8 +344,8 @@
                 >
                   <span class="swatch-circle" :style="{ background: `linear-gradient(135deg, ${item.primary}, ${item.secondary})` }"></span>
                   <div class="swatch-meta">
-                    <span class="swatch-name">{{ item.name }}</span>
-                    <span class="swatch-desc">{{ item.desc }}</span>
+                    <span class="swatch-name">{{ t(`theme.presets.${item.key}.name`) }}</span>
+                    <span class="swatch-desc">{{ t(`theme.presets.${item.key}.desc`) }}</span>
                   </div>
                   <el-icon v-if="activeThemeKey === item.key" class="swatch-check"><Check /></el-icon>
                 </div>
@@ -354,7 +357,7 @@
           <button
               type="button"
               class="header-icon-btn spotlight-theme-btn"
-              :title="isDark ? '切换浅色模式' : '切换暗夜模式'"
+              :title="isDark ? t('nav.switchLight') : t('nav.switchDark')"
               @click="handleSpotlightThemeToggle($event)"
           >
             <Transition name="icon-spin" mode="out-in">
@@ -383,7 +386,7 @@
 
         <el-drawer
             v-model="showExchangeDrawer"
-            title="汇率换算与 AI 助手"
+            :title="t('nav.exchangeAssistant')"
             direction="rtl"
             :size="isMobileViewport ? '100%' : '430px'"
             class="assistant-drawer"
@@ -397,6 +400,7 @@
 
 <script setup>
 import { ref, computed, reactive, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import {
   ArrowUp,
@@ -420,12 +424,16 @@ import dayjs from "dayjs";
 import Exchange from "@/views/Exchange.vue";
 import ParticleBackground from "@/components/ParticleBackground.vue";
 import PageSkeleton from "@/components/PageSkeleton.vue";
+import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
 import avatarFallback from "@/assets/avatar.jpg";
 import { IMAGE_FALLBACK_SRC } from "@/utils/imageFallback.js";
 import { routeSkeletonState } from "@/utils/skeletonBuffer.js";
 import request from "@/utils/request.js";
 import { useThemePalette } from "@/utils/theme.js";
 import { getStoredLoginUser } from "@/utils/auth.js";
+import { currentLocaleRef, hydrateLocalePrefsAfterLogin, localePrefsRef } from "@/i18n/index.js";
+import { formatLocalizedDate } from "@/utils/localePrefs.js";
+import { translateWeekday } from "@/i18n/enums.js";
 import {
   breadcrumbState,
   buildBreadcrumbs,
@@ -434,6 +442,8 @@ import {
   resolveCachedEntityTitle
 } from "@/utils/breadcrumb.js";
 import { useAuthTransition } from "@/composables/useAuthTransition.js";
+
+const { t } = useI18n();
 
 const NARROW_SIDER_BREAKPOINT = 1100;
 const MOBILE_DRAWER_BREAKPOINT = 900;
@@ -513,15 +523,16 @@ const breadcrumbItems = computed(() => {
     metaTitle: route.meta?.title || "",
     isAdmin: Number(data.user?.perm || 0) >= 10,
     dynamicTitle,
-    previewReturnPath: matched ? breadcrumbState.previewReturnPath : ""
+    previewReturnPath: matched ? breadcrumbState.previewReturnPath : "",
+    locale: currentLocaleRef.value
   });
 });
 
 watch(
-  breadcrumbItems,
-  (items) => {
+  [breadcrumbItems, currentLocaleRef],
+  ([items]) => {
     if (typeof document !== "undefined") {
-      document.title = buildDocumentTitle(items, route.meta?.title || "星界");
+      document.title = buildDocumentTitle(items, route.meta?.title || t("routes.appName"), currentLocaleRef.value);
     }
   },
   { immediate: true }
@@ -529,9 +540,9 @@ watch(
 
 const userRoleLabel = computed(() => {
   const perm = data.user?.perm || 0;
-  if (perm === 15) return "超级管理员";
-  if (perm >= 10) return "管理员";
-  return "普通账户";
+  if (perm === 15) return t("nav.superAdminRole");
+  if (perm >= 10) return t("nav.adminRole");
+  return t("nav.userRole");
 });
 
 const avatarRingClass = computed(() => {
@@ -725,10 +736,12 @@ const formatClockNow = () => {
   const hh = pad2(d.getHours());
   const mm = pad2(d.getMinutes());
   const ss = pad2(d.getSeconds());
+  const datePart = formatLocalizedDate(d, localePrefsRef.value);
+  const weekPart = translateWeekday(weekShort[d.getDay()], currentLocaleRef.value);
   return {
     full: `${hh}:${mm}:${ss}`,
     short: `${hh}:${mm}`,
-    date: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} · ${weekShort[d.getDay()]}`
+    date: `${datePart} · ${weekPart}`
   };
 };
 
@@ -745,11 +758,18 @@ const updateClock = () => {
   clockDateSub.value = next.date;
 };
 
+watch(localePrefsRef, () => {
+  updateClock();
+}, { deep: true });
+
 applyThemePalette(activeThemeKey.value, isDark.value);
 
 onMounted(() => {
   applyThemePalette(activeThemeKey.value, isDark.value);
   updateClock();
+  if (data.user?.token) {
+    hydrateLocalePrefsAfterLogin(request);
+  }
   clockTimer = setInterval(updateClock, 1000);
   fetchNotificationSummary();
   notifTimer = setInterval(fetchNotificationSummary, 30000);

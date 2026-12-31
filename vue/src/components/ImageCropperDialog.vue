@@ -1,7 +1,7 @@
 <template>
   <el-dialog
       :model-value="modelValue"
-      :title="title"
+      :title="displayTitle"
       width="min(calc(560px * var(--app-font-scale, 1)), 92vw)"
       :close-on-click-modal="false"
       append-to-body
@@ -27,7 +27,7 @@
         />
         <div v-if="!imageLoaded" class="cropper-empty-mask" @click="triggerFileSelect">
           <el-icon :size="28"><Picture /></el-icon>
-          <span>点击或拖入选择本地图片（推荐比例 {{ ratioText }}）</span>
+          <span>{{ t('cropper.emptyHint', { ratio: ratioText }) }}</span>
         </div>
       </div>
 
@@ -41,7 +41,7 @@
         >
           <el-button plain>
             <el-icon style="margin-right: 4px"><Upload /></el-icon>
-            {{ imageLoaded ? '更换图片' : '选择图片' }}
+            {{ imageLoaded ? t('cropper.changeImage') : t('cropper.chooseImage') }}
           </el-button>
         </el-upload>
 
@@ -63,20 +63,20 @@
       </div>
 
       <div class="cropper-tip">
-        拖拽画面调整取景位置，滚轮或滑块微调缩放；输出尺寸 {{ outputWidth }} × {{ outputHeight }} px
+        {{ t('cropper.dragTip', { w: outputWidth, h: outputHeight }) }}
       </div>
     </div>
 
     <template #footer>
       <div class="cropper-footer">
-        <el-button @click="$emit('update:modelValue', false)">取消</el-button>
+        <el-button @click="$emit('update:modelValue', false)">{{ t('common.cancel') }}</el-button>
         <el-button
             type="primary"
             :loading="uploading"
             :disabled="!imageLoaded"
             @click="confirmCropAndUpload"
         >
-          确认裁剪并上传
+          {{ t('cropper.confirmUpload') }}
         </el-button>
       </div>
     </template>
@@ -85,14 +85,17 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Picture, Upload } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request.js'
 import { clampCropPan } from '@/utils/blogMedia.js'
 
+const { t } = useI18n()
+
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  title: { type: String, default: '裁剪并上传图片' },
+  title: { type: String, default: '' },
   ratioText: { type: String, default: '4:3' },
   aspectRatio: { type: Number, default: 4 / 3 },
   outputWidth: { type: Number, default: 800 },
@@ -100,6 +103,8 @@ const props = defineProps({
   initialSrc: { type: String, default: '' },
   fileNamePrefix: { type: String, default: 'blog-image' },
 })
+
+const displayTitle = computed(() => props.title || t('cropper.defaultTitle'))
 
 const emit = defineEmits(['update:modelValue', 'uploaded'])
 
@@ -272,7 +277,7 @@ const onFileSelected = (uploadFile) => {
   const file = uploadFile?.raw
   if (!file) return
   if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
-    ElMessage.error('请选择 JPG、PNG、GIF 或 WEBP 图片')
+    ElMessage.error(t('cropper.invalidType'))
     return
   }
   const reader = new FileReader()
@@ -310,7 +315,7 @@ const confirmCropAndUpload = () => {
     async (blob) => {
       if (!blob) {
         uploading.value = false
-        ElMessage.error('图片导出失败，请重试')
+        ElMessage.error(t('cropper.uploadFailed'))
         return
       }
       try {
@@ -320,14 +325,14 @@ const confirmCropAndUpload = () => {
           headers: { 'Content-Type': 'multipart/form-data' },
         })
         if (res.code === 200 && res.data) {
-          ElMessage.success('图片裁剪并上传成功')
+          ElMessage.success(t('cropper.uploadSuccess'))
           emit('uploaded', res.data)
           emit('update:modelValue', false)
         } else {
-          ElMessage.error(res.msg || '图片上传失败')
+          ElMessage.error(res.msg || t('cropper.uploadFailed'))
         }
       } catch {
-        ElMessage.error('上传图片失败，请检查网络或图片跨域设置')
+        ElMessage.error(t('cropper.uploadFailed'))
       } finally {
         uploading.value = false
       }

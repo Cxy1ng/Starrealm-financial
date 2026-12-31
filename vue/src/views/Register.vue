@@ -6,11 +6,11 @@
       <div class="brand-showcase stagger-1">
         <div class="brand-pill">
           <span class="pulse-dot"></span>
-          <span>Start Your Star Realm Journey</span>
+          <span>{{ t('auth.registerBadge') }}</span>
         </div>
-        <h1 class="brand-headline">开启星界记账</h1>
+        <h1 class="brand-headline">{{ t('auth.registerBrandTitle') }}</h1>
         <p class="brand-desc">
-          只需 30 秒创建您的专属星界账户，即刻体验多维可视化收支报表、目标存钱计划与 DeepSeek 私人理财顾问。
+          {{ t('auth.registerBrandDesc') }}
         </p>
       </div>
 
@@ -20,7 +20,7 @@
         <button
             type="button"
             class="page-curl-theme-btn"
-            :title="isDark ? '切换至浅色模式' : '切换至暗夜模式'"
+            :title="isDark ? t('auth.switchLight') : t('auth.switchDark')"
             @click="handleSpotlightThemeToggle($event)"
         >
           <span class="curl-peek-sky">
@@ -32,7 +32,7 @@
 
         <div class="card-top">
           <div class="brand-logo-badge">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="card-logo xingjie-logo-svg" aria-label="星界 Logo">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="card-logo xingjie-logo-svg" aria-label="Star Realm Logo">
               <path fill="currentColor" d="M 83 6 L 94 6 L 94 25.5 L 100 22 L 106 25.5 L 106 6 L 117 6 L 117 30 L 166 58 L 166 86 L 138 86 L 138 72 L 100 50 L 68.4 68.3 L 88 79.1 L 83.6 87.1 L 89.2 90.2 L 86 96 L 80.4 92.9 L 75.9 100.9 L 34 77.7 L 34 67.8 L 76.2 91.2 L 79.9 84.5 L 34 59.1 L 34 58 L 83 30 Z" />
               <path fill="currentColor" d="M 117 194 L 106 194 L 106 174.5 L 100 178 L 94 174.5 L 94 194 L 83 194 L 83 170 L 34 142 L 34 114 L 62 114 L 62 128 L 100 150 L 131.6 131.7 L 112 120.9 L 116.4 112.9 L 110.8 109.8 L 114 104 L 119.6 107.1 L 124.1 99.1 L 166 122.3 L 166 132.2 L 123.8 108.8 L 120.1 115.5 L 166 140.9 L 166 142 L 117 170 Z" />
               <g transform="translate(100, 100) rotate(29)">
@@ -41,78 +41,81 @@
             </svg>
           </div>
           <div class="card-title-group">
-            <div class="card-title">创建新账户</div>
-            <div class="card-subtitle">加入星界，科学规划个人财务</div>
+            <div class="card-title">{{ t('auth.registerCardTitle') }}</div>
+            <div class="card-subtitle">{{ t('auth.registerCardSub') }}</div>
           </div>
 
-          <!-- 标题栏右侧 T 恤图标主题配色切换按钮 -->
-          <el-popover
-              placement="bottom-end"
-              :width="242"
-              trigger="click"
-              popper-class="palette-popover"
-          >
-            <template #reference>
-              <button type="button" class="tshirt-theme-btn" title="切换主题配色">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>
-                </svg>
-                <span class="tshirt-color-dot"></span>
-              </button>
-            </template>
+          <div class="auth-top-actions">
+            <LanguageSwitcher variant="auth" />
+            <!-- 标题栏右侧 T 恤图标主题配色切换按钮 -->
+            <el-popover
+                placement="bottom-end"
+                :width="242"
+                trigger="click"
+                popper-class="palette-popover"
+            >
+              <template #reference>
+                <button type="button" class="tshirt-theme-btn" :title="t('auth.switchPaletteTitle')">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>
+                  </svg>
+                  <span class="tshirt-color-dot"></span>
+                </button>
+              </template>
 
-            <div class="auth-palette-panel">
-              <div class="auth-palette-head">
-                <span class="auth-palette-title">主题光效设置</span>
-                <span class="auth-palette-sub">随心配</span>
-              </div>
-              <div class="auth-palette-list">
-                <div
-                    v-for="item in presets"
-                    :key="item.key"
-                    class="auth-palette-option"
-                    :class="{ active: activeThemeKey === item.key }"
-                    @click="selectAccentTheme(item.key, $event)"
-                >
-                  <span class="auth-swatch-circle" :style="{ background: `linear-gradient(135deg, ${item.primary}, ${item.secondary})` }"></span>
-                  <div class="auth-swatch-meta">
-                    <span class="auth-swatch-name">{{ item.name }}</span>
-                    <span class="auth-swatch-desc">{{ item.desc }}</span>
+              <div class="auth-palette-panel">
+                <div class="auth-palette-head">
+                  <span class="auth-palette-title">{{ t('nav.themePanelTitle') }}</span>
+                  <span class="auth-palette-sub">{{ t('nav.themePanelSub') }}</span>
+                </div>
+                <div class="auth-palette-list">
+                  <div
+                      v-for="item in presets"
+                      :key="item.key"
+                      class="auth-palette-option"
+                      :class="{ active: activeThemeKey === item.key }"
+                      @click="selectAccentTheme(item.key, $event)"
+                  >
+                    <span class="auth-swatch-circle" :style="{ background: `linear-gradient(135deg, ${item.primary}, ${item.secondary})` }"></span>
+                    <div class="auth-swatch-meta">
+                      <span class="auth-swatch-name">{{ t(`theme.presets.${item.key}.name`) }}</span>
+                      <span class="auth-swatch-desc">{{ t(`theme.presets.${item.key}.desc`) }}</span>
+                    </div>
+                    <el-icon v-if="activeThemeKey === item.key" class="auth-swatch-check"><Check /></el-icon>
                   </div>
-                  <el-icon v-if="activeThemeKey === item.key" class="auth-swatch-check"><Check /></el-icon>
                 </div>
               </div>
-            </div>
-          </el-popover>
+            </el-popover>
+          </div>
         </div>
 
-        <el-form ref="formRef" :rules="data.rules" :model="data.form" size="large" @keyup.enter="register">
+        <el-form ref="formRef" :rules="rules" :model="data.form" size="large" @keyup.enter="register">
           <el-form-item prop="username">
-            <el-input v-model="data.form.username" placeholder="请输入用户名" :prefix-icon="User" clearable />
+            <el-input v-model="data.form.username" :placeholder="t('auth.usernamePlaceholder')" :prefix-icon="User" clearable />
           </el-form-item>
           <el-form-item prop="pwd">
-            <el-input type="password" v-model="data.form.pwd" placeholder="请设置登录密码" :prefix-icon="Lock" show-password />
+            <el-input type="password" v-model="data.form.pwd" :placeholder="t('auth.newPwdPlaceholder')" :prefix-icon="Lock" show-password />
           </el-form-item>
           <el-form-item prop="confirmPwd">
-            <el-input type="password" v-model="data.form.confirmPwd" placeholder="请再次输入确认密码" :prefix-icon="Check" show-password />
+            <el-input type="password" v-model="data.form.confirmPwd" :placeholder="t('auth.confirmPwdPlaceholder')" :prefix-icon="Check" show-password />
           </el-form-item>
 
           <div class="legal-consent-row">
             <el-checkbox v-model="agreedTerms" size="small">
-              <span class="consent-text">我已阅读并同意</span>
+              <span class="consent-text">{{ t('auth.consentPrefix') }}</span>
             </el-checkbox>
-            <button type="button" class="legal-inline-link" @click="openLegalDoc('agreement')">《星界用户服务协议》</button>
-            <span class="consent-sep">与</span>
-            <button type="button" class="legal-inline-link" @click="openLegalDoc('privacy')">《隐私保护政策》</button>
+            <button type="button" class="legal-inline-link" @click="openLegalDoc('agreement')">{{ t('auth.agreementLink') }}</button>
+            <span class="consent-sep">{{ t('auth.consentAnd') }}</span>
+            <button type="button" class="legal-inline-link" @click="openLegalDoc('privacy')">{{ t('auth.privacyLink') }}</button>
           </div>
 
           <el-button @click="register" :loading="loading" size="large" type="primary" class="submit-btn">
-            立即注册
+            {{ t('auth.registerBtn') }}
           </el-button>
 
           <div class="auth-footer">
-            已有账户？
-            <router-link to="/login" class="auth-link">返回登录 →</router-link>
+            {{ t('auth.hasAccount') }}
+            <router-link to="/login" class="auth-link">{{ t('auth.goLogin') }}</router-link>
           </div>
         </el-form>
         </div>
@@ -121,7 +124,7 @@
 
     <!-- 注册界面右下角低调精致的耳机 Icon / 联系我们气泡入口 -->
     <div class="auth-corner-support">
-      <ContactSupportPopover variant="corner" placement="top-end" button-text="联系我们" />
+      <ContactSupportPopover variant="corner" placement="top-end" :button-text="t('support.buttonText')" />
     </div>
 
     <LegalAgreementDialog
@@ -133,7 +136,8 @@
 </template>
 
 <script setup>
-import { reactive, ref, onMounted } from "vue";
+import { computed, reactive, ref, watch, onMounted } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { User, Lock, Check, Sunny, Moon } from "@element-plus/icons-vue";
@@ -142,14 +146,23 @@ import { request } from "@/utils/request.js";
 import AuthMediaBackground from "@/components/AuthMediaBackground.vue";
 import LegalAgreementDialog from "@/components/LegalAgreementDialog.vue";
 import ContactSupportPopover from "@/components/ContactSupportPopover.vue";
+import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
+import { currentLocaleRef } from "@/i18n/index.js";
 import { useThemePalette } from "@/utils/theme.js";
 import { runAuthPageTurnTransition } from "@/utils/themeTransition.js";
 import { hasAgreedLegalTerms, setAgreedLegalTerms } from "@/utils/cookie.js";
 import { validatePasswordRule, validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
 
+const { t } = useI18n();
 const router = useRouter();
 const loading = ref(false);
 const formRef = ref();
+
+watch(currentLocaleRef, () => {
+  if (typeof document !== "undefined") {
+    document.title = `${t("routes.appName")} - ${t("routes.register")}`;
+  }
+});
 const authCardRef = ref(null);
 const isDark = useDark();
 const { presets, activeThemeKey, applyThemePalette, activeFontSize, applyGlobalFontSize } = useThemePalette();
@@ -192,33 +205,34 @@ const selectAccentTheme = (themeKey) => {
 
 const validatePass = (rule, value, callback) => {
   if (!value) {
-    callback(new Error('请确认密码'));
+    callback(new Error(t('auth.confirmPwdRequired')));
   } else if (value !== data.form.pwd) {
-    callback(new Error("两次密码不一致"));
+    callback(new Error(t('auth.confirmPwdMismatch')));
   } else {
     callback();
   }
 };
 
 const data = reactive({
-  form: { perm: 1 },
-  rules: {
-    username: [
-      { required: true, message: '请输入有效的用户名', trigger: 'blur' }
-    ],
-    pwd: [
-      { required: true, message: '请输入密码', trigger: 'blur' },
-      { validator: validatePasswordRule, trigger: 'blur' }
-    ],
-    confirmPwd: [
-      { validator: validatePass, trigger: 'blur' }
-    ]
-  }
+  form: { perm: 1 }
 });
+
+const rules = computed(() => ({
+  username: [
+    { required: true, message: t('auth.usernameValidRequired'), trigger: 'blur' }
+  ],
+  pwd: [
+    { required: true, message: t('auth.pwdRequired'), trigger: 'blur' },
+    { validator: validatePasswordRule, trigger: 'blur' }
+  ],
+  confirmPwd: [
+    { validator: validatePass, trigger: 'blur' }
+  ]
+}));
 
 const register = () => {
   if (!agreedTerms.value) {
-    ElMessage.warning('注册前请先阅读并勾选同意《星界用户服务协议》与《隐私保护政策》');
+    ElMessage.warning(t('auth.agreementRequiredRegister'));
     return;
   }
   setAgreedLegalTerms();
@@ -228,7 +242,7 @@ const register = () => {
       request.post('/register', data.form).then(res => {
         loading.value = false;
         if (res.code === 200) {
-          ElMessage.success('注册成功，请登录！');
+          ElMessage.success(t('auth.registerSuccess'));
           router.push('/login');
         } else {
           ElMessage.error(res.msg);
@@ -474,6 +488,13 @@ html.dark .xingjie-logo-svg {
   font-size: 12.5px;
   color: var(--el-text-color-secondary, #64748b);
   margin-top: 2px;
+}
+
+.auth-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .tshirt-theme-btn {

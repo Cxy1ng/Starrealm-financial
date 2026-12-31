@@ -11,7 +11,7 @@
           v-if="variant === 'corner'"
           type="button"
           class="contact-corner-btn"
-          title="联系我们 · 客户支持与申诉中心"
+          :title="t('support.buttonTitle')"
       >
         <span class="headset-icon-ring">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -19,7 +19,7 @@
             <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
           </svg>
         </span>
-        <span class="corner-btn-label">{{ buttonText || '联系我们' }}</span>
+        <span class="corner-btn-label">{{ buttonText || t('support.buttonText') }}</span>
       </button>
 
       <!-- 模式 2：内嵌于封禁通知气泡右侧的胶囊按钮 -->
@@ -32,7 +32,7 @@
           <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
           <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
         </svg>
-        <span>{{ buttonText || '联系我们' }}</span>
+        <span>{{ buttonText || t('support.buttonText') }}</span>
       </button>
     </template>
 
@@ -46,28 +46,28 @@
           </svg>
         </div>
         <div class="support-head-meta">
-          <div class="support-title">星界 · 客户支持与安全申诉</div>
-          <div class="support-sub">Star Realm Support &amp; Appeal Desk</div>
+          <div class="support-title">{{ t('support.title') }}</div>
+          <div class="support-sub">{{ t('support.sub') }}</div>
         </div>
       </div>
 
       <div class="support-items">
-        <div class="support-row" @click="copyField('starrealm@contact-us.com', '官方邮箱')">
+        <div class="support-row" @click="copyField('starrealm@contact-us.com', t('support.emailTitle'))">
           <div class="row-icon">
             <el-icon><Message /></el-icon>
           </div>
           <div class="row-content">
-            <span class="row-label">官方联系与申诉邮箱</span>
+            <span class="row-label">{{ t('support.emailLabel') }}</span>
             <span class="row-value num-font highlight">starrealm@contact-us.com</span>
           </div>
         </div>
 
-        <div class="support-row" @click="copyField('+86 (021) 5089-7720', '客服与传真电话')">
+        <div class="support-row" @click="copyField('+86 (021) 5089-7720', t('support.phoneTitle'))">
           <div class="row-icon">
             <el-icon><Phone /></el-icon>
           </div>
           <div class="row-content">
-            <span class="row-label">客服直线 / 传真电话</span>
+            <span class="row-label">{{ t('support.phoneLabel') }}</span>
             <span class="row-value num-font">+86 (021) 5089-6657 / FAX-6657</span>
           </div>
         </div>
@@ -77,22 +77,25 @@
             <el-icon><Clock /></el-icon>
           </div>
           <div class="row-content">
-            <span class="row-label">人工受理工作时间（周一至周五）</span>
-            <span class="row-value num-font">09:00 - 12:00 ， 14:00 - 18:00</span>
+            <span class="row-label">{{ t('support.hoursLabel') }}</span>
+            <span class="row-value num-font">{{ t('support.hoursValue') }}</span>
           </div>
         </div>
       </div>
 
       <div class="support-foot-note">
-        如对 AI 对话权限限制或账号安全策略有疑问，请发送您的用户名与说明至上述邮箱，我们将在工作时间内优先核实处理。
+        {{ t('support.footNote') }}
       </div>
     </div>
   </el-popover>
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Message, Phone, Clock } from '@element-plus/icons-vue'
+
+const { t } = useI18n()
 
 defineProps({
   variant: {
@@ -105,16 +108,16 @@ defineProps({
   },
   buttonText: {
     type: String,
-    default: '联系我们'
+    default: ''
   }
 })
 
 const copyField = async (val, label) => {
   try {
     await navigator.clipboard.writeText(val)
-    ElMessage.success(`${label}已复制：${val}`)
+    ElMessage.success(t('support.copied', { label, value: val }))
   } catch {
-    ElMessage.info(`${label}：${val}`)
+    ElMessage.info(t('support.copyFallback', { label, value: val }))
   }
 }
 </script>

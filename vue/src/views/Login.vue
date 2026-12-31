@@ -6,16 +6,16 @@
       <div class="brand-showcase stagger-1">
         <div class="brand-pill">
           <span class="pulse-dot"></span>
-          <span>AI-Driven Personal Finance Platform</span>
+          <span>{{ t('auth.loginBadge') }}</span>
         </div>
-        <h1 class="brand-headline">星界</h1>
+        <h1 class="brand-headline">{{ t('common.brandName') }}</h1>
         <p class="brand-desc">
-          融合 DeepSeek 智能账单诊断、可视化收支看板与目标储蓄规划，让每一笔收支清晰可控。
+          {{ t('auth.loginBrandDesc') }}
         </p>
         <div class="feature-badges">
-          <div class="feature-item"><el-icon><Cpu /></el-icon><span>DeepSeek 智能财务顾问</span></div>
-          <div class="feature-item"><el-icon><PieChart /></el-icon><span>实时动态收支图表</span></div>
-          <div class="feature-item"><el-icon><Lock /></el-icon><span>AES-128 密钥安全加密</span></div>
+          <div class="feature-item"><el-icon><Cpu /></el-icon><span>{{ t('auth.feature1Title') }}</span></div>
+          <div class="feature-item"><el-icon><PieChart /></el-icon><span>{{ t('auth.feature2Title') }}</span></div>
+          <div class="feature-item"><el-icon><Lock /></el-icon><span>{{ t('auth.feature3Title') }}</span></div>
         </div>
       </div>
 
@@ -25,7 +25,7 @@
         <button
             type="button"
             class="page-curl-theme-btn"
-            :title="isDark ? '切换至浅色模式' : '切换至暗夜模式'"
+            :title="isDark ? t('auth.switchLight') : t('auth.switchDark')"
             @click="handleSpotlightThemeToggle($event)"
         >
           <span class="curl-peek-sky">
@@ -37,7 +37,7 @@
 
         <div class="card-top">
           <div class="brand-logo-badge">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="card-logo xingjie-logo-svg" aria-label="星界 Logo">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="card-logo xingjie-logo-svg" aria-label="Star Realm Logo">
               <path fill="currentColor" d="M 83 6 L 94 6 L 94 25.5 L 100 22 L 106 25.5 L 106 6 L 117 6 L 117 30 L 166 58 L 166 86 L 138 86 L 138 72 L 100 50 L 68.4 68.3 L 88 79.1 L 83.6 87.1 L 89.2 90.2 L 86 96 L 80.4 92.9 L 75.9 100.9 L 34 77.7 L 34 67.8 L 76.2 91.2 L 79.9 84.5 L 34 59.1 L 34 58 L 83 30 Z" />
               <path fill="currentColor" d="M 117 194 L 106 194 L 106 174.5 L 100 178 L 94 174.5 L 94 194 L 83 194 L 83 170 L 34 142 L 34 114 L 62 114 L 62 128 L 100 150 L 131.6 131.7 L 112 120.9 L 116.4 112.9 L 110.8 109.8 L 114 104 L 119.6 107.1 L 124.1 99.1 L 166 122.3 L 166 132.2 L 123.8 108.8 L 120.1 115.5 L 166 140.9 L 166 142 L 117 170 Z" />
               <g transform="translate(100, 100) rotate(29)">
@@ -46,57 +46,60 @@
             </svg>
           </div>
           <div class="card-title-group">
-            <div class="card-title">欢迎回来</div>
-            <div class="card-subtitle">请登录您的星界账户</div>
+            <div class="card-title">{{ t('auth.loginCardTitle') }}</div>
+            <div class="card-subtitle">{{ t('auth.loginCardSub') }}</div>
           </div>
 
-          <!-- 标题栏右侧 T 恤图标主题配色切换按钮 -->
-          <el-popover
-              placement="bottom-end"
-              :width="242"
-              trigger="click"
-              popper-class="palette-popover"
-          >
-            <template #reference>
-              <button type="button" class="tshirt-theme-btn" title="切换主题配色">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>
-                </svg>
-                <span class="tshirt-color-dot"></span>
-              </button>
-            </template>
+          <div class="auth-top-actions">
+            <LanguageSwitcher variant="auth" />
+            <!-- 标题栏右侧 T 恤图标主题配色切换按钮 -->
+            <el-popover
+                placement="bottom-end"
+                :width="242"
+                trigger="click"
+                popper-class="palette-popover"
+            >
+              <template #reference>
+                <button type="button" class="tshirt-theme-btn" :title="t('auth.switchPaletteTitle')">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>
+                  </svg>
+                  <span class="tshirt-color-dot"></span>
+                </button>
+              </template>
 
-            <div class="auth-palette-panel">
-              <div class="auth-palette-head">
-                <span class="auth-palette-title">主题光效设置</span>
-                <span class="auth-palette-sub">随心配</span>
-              </div>
-              <div class="auth-palette-list">
-                <div
-                    v-for="item in presets"
-                    :key="item.key"
-                    class="auth-palette-option"
-                    :class="{ active: activeThemeKey === item.key }"
-                    @click="selectAccentTheme(item.key, $event)"
-                >
-                  <span class="auth-swatch-circle" :style="{ background: `linear-gradient(135deg, ${item.primary}, ${item.secondary})` }"></span>
-                  <div class="auth-swatch-meta">
-                    <span class="auth-swatch-name">{{ item.name }}</span>
-                    <span class="auth-swatch-desc">{{ item.desc }}</span>
+              <div class="auth-palette-panel">
+                <div class="auth-palette-head">
+                  <span class="auth-palette-title">{{ t('nav.themePanelTitle') }}</span>
+                  <span class="auth-palette-sub">{{ t('nav.themePanelSub') }}</span>
+                </div>
+                <div class="auth-palette-list">
+                  <div
+                      v-for="item in presets"
+                      :key="item.key"
+                      class="auth-palette-option"
+                      :class="{ active: activeThemeKey === item.key }"
+                      @click="selectAccentTheme(item.key, $event)"
+                  >
+                    <span class="auth-swatch-circle" :style="{ background: `linear-gradient(135deg, ${item.primary}, ${item.secondary})` }"></span>
+                    <div class="auth-swatch-meta">
+                      <span class="auth-swatch-name">{{ t(`theme.presets.${item.key}.name`) }}</span>
+                      <span class="auth-swatch-desc">{{ t(`theme.presets.${item.key}.desc`) }}</span>
+                    </div>
+                    <el-icon v-if="activeThemeKey === item.key" class="auth-swatch-check"><Check /></el-icon>
                   </div>
-                  <el-icon v-if="activeThemeKey === item.key" class="auth-swatch-check"><Check /></el-icon>
                 </div>
               </div>
-            </div>
-          </el-popover>
+            </el-popover>
+          </div>
         </div>
 
-        <el-form ref="formRef" :rules="data.rules" :model="data.form" size="large" @keyup.enter="login">
+        <el-form ref="formRef" :rules="rules" :model="data.form" size="large" @keyup.enter="login">
           <el-form-item prop="username">
-            <el-input v-model="data.form.username" placeholder="请输入用户名" :prefix-icon="User" clearable />
+            <el-input v-model="data.form.username" :placeholder="t('auth.usernamePlaceholder')" :prefix-icon="User" clearable />
           </el-form-item>
           <el-form-item prop="pwd">
-            <el-input type="password" v-model="data.form.pwd" placeholder="请输入登录密码" :prefix-icon="Lock" show-password />
+            <el-input type="password" v-model="data.form.pwd" :placeholder="t('auth.pwdPlaceholder')" :prefix-icon="Lock" show-password />
           </el-form-item>
           <el-form-item prop="perm" class="role-form-item">
             <div class="role-segmented">
@@ -105,40 +108,40 @@
                   :class="{ active: String(data.form.perm) === '1' }"
                   @click="data.form.perm = '1'"
               >
-                普通用户
+                {{ t('auth.roleUser') }}
               </div>
               <div
                   class="role-option"
                   :class="{ active: String(data.form.perm) === '10' }"
                   @click="data.form.perm = '10'"
               >
-                系统管理员
+                {{ t('auth.roleAdmin') }}
               </div>
             </div>
           </el-form-item>
 
           <div class="remember-cookie-row">
             <el-checkbox v-model="rememberMe" size="small">
-              <span class="consent-text">7 天内自动登录</span>
+              <span class="consent-text">{{ t('auth.rememberMe') }}</span>
             </el-checkbox>
           </div>
 
           <div class="legal-consent-row">
             <el-checkbox v-model="agreedTerms" size="small">
-              <span class="consent-text">我已阅读并同意</span>
+              <span class="consent-text">{{ t('auth.consentPrefix') }}</span>
             </el-checkbox>
-            <button type="button" class="legal-inline-link" @click="openLegalDoc('agreement')">《星界用户服务协议》</button>
-            <span class="consent-sep">与</span>
-            <button type="button" class="legal-inline-link" @click="openLegalDoc('privacy')">《隐私保护政策》</button>
+            <button type="button" class="legal-inline-link" @click="openLegalDoc('agreement')">{{ t('auth.agreementLink') }}</button>
+            <span class="consent-sep">{{ t('auth.consentAnd') }}</span>
+            <button type="button" class="legal-inline-link" @click="openLegalDoc('privacy')">{{ t('auth.privacyLink') }}</button>
           </div>
 
           <el-button @click="login" :loading="loading" size="large" type="primary" class="submit-btn">
-            立即登录
+            {{ t('auth.loginBtn') }}
           </el-button>
 
           <div class="auth-footer">
-            还没有账户？
-            <router-link to="/register" class="auth-link">免费注册新账号 →</router-link>
+            {{ t('auth.noAccount') }}
+            <router-link to="/register" class="auth-link">{{ t('auth.goRegister') }}</router-link>
           </div>
         </el-form>
         </div>
@@ -147,7 +150,7 @@
 
     <!-- 登录界面右下角低调精致的耳机 Icon / 联系我们气泡入口 -->
     <div class="auth-corner-support">
-      <ContactSupportPopover variant="corner" placement="top-end" button-text="联系我们" />
+      <ContactSupportPopover variant="corner" placement="top-end" :button-text="t('support.buttonText')" />
     </div>
 
     <LegalAgreementDialog
@@ -159,7 +162,8 @@
 </template>
 
 <script setup>
-import { reactive, ref, onMounted } from "vue";
+import { computed, reactive, ref, watch, onMounted } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { ElMessage, ElNotification } from "element-plus";
 import { Cpu, PieChart, User, Lock, Check, Sunny, Moon } from "@element-plus/icons-vue";
@@ -168,6 +172,8 @@ import { request } from "@/utils/request.js";
 import AuthMediaBackground from "@/components/AuthMediaBackground.vue";
 import LegalAgreementDialog from "@/components/LegalAgreementDialog.vue";
 import ContactSupportPopover from "@/components/ContactSupportPopover.vue";
+import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
+import { currentLocaleRef, hydrateLocalePrefsAfterLogin } from "@/i18n/index.js";
 import { useThemePalette } from "@/utils/theme.js";
 import { runAuthPageTurnTransition } from "@/utils/themeTransition.js";
 import {
@@ -178,9 +184,16 @@ import {
 import { saveLoginUser } from "@/utils/auth.js";
 import { playRouteTransition } from "@/composables/useSplashTransition.js";
 
+const { t } = useI18n();
 const router = useRouter();
 const loading = ref(false);
 const formRef = ref();
+
+watch(currentLocaleRef, () => {
+  if (typeof document !== "undefined") {
+    document.title = `${t("routes.appName")} - ${t("routes.login")}`;
+  }
+});
 const authCardRef = ref(null);
 const isDark = useDark();
 const { presets, activeThemeKey, applyThemePalette, activeFontSize, applyGlobalFontSize } = useThemePalette();
@@ -229,20 +242,21 @@ const data = reactive({
     username: remembered.username || '',
     pwd: '',
     perm: '1'
-  },
-  rules: {
-    username: [
-      { required: true, message: '请输入用户名', trigger: 'blur' }
-    ],
-    pwd: [
-      { required: true, message: '请输入密码', trigger: 'blur' }
-    ]
   }
 });
 
+const rules = computed(() => ({
+  username: [
+    { required: true, message: t('auth.usernameRequired'), trigger: 'blur' }
+  ],
+  pwd: [
+    { required: true, message: t('auth.pwdRequired'), trigger: 'blur' }
+  ]
+}));
+
 const login = () => {
   if (!agreedTerms.value) {
-    ElMessage.warning('请先阅读并勾选同意《星界用户服务协议》与《隐私保护政策》');
+    ElMessage.warning(t('auth.agreementRequiredLogin'));
     return;
   }
   setAgreedLegalTerms();
@@ -260,15 +274,16 @@ const login = () => {
             'login',
             async () => {
               saveLoginUser(res.data, rememberMe.value, data.form.perm);
+              await hydrateLocalePrefsAfterLogin(request);
               await router.push('/main/home');
             },
             {
               onAfterReveal: () => {
-                ElMessage.success('登录成功，欢迎回来！');
+                ElMessage.success(t('auth.loginSuccess'));
                 if (deregisterCancelled) {
                   ElNotification({
-                    title: '已自动取消账号注销',
-                    message: '检测到您在 7 天注销冷静期内重新登录，系统已为您自动取消注销并恢复正常状态。',
+                    title: t('auth.deregisterCancelledTitle'),
+                    message: t('auth.deregisterCancelledDescLong'),
                     type: 'success',
                     duration: 6500
                   });
@@ -533,6 +548,13 @@ html.dark .xingjie-logo-svg {
 .card-title-group {
   flex: 1;
   min-width: 0;
+}
+
+.auth-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .card-title {

@@ -102,7 +102,7 @@
         </div>
 
         <div class="sr-p5-brand-title" :class="{ 'is-instant': splashState.reducedMotion }">
-          星界
+          {{ t('common.brandName') }}
         </div>
         <div class="sr-p5-brand-sub" :class="{ 'is-instant': splashState.reducedMotion }">
           STAR REALM
@@ -121,7 +121,7 @@
           @click.stop="triggerSkip"
           @keydown.enter.stop="triggerSkip"
         >
-          点击屏幕或按 Esc 跳过
+          {{ t('splash.skipHint') }}
         </div>
       </div>
 
@@ -144,6 +144,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDark } from '@vueuse/core'
 import { useThemePalette } from '@/utils/theme.js'
 import {
@@ -169,6 +170,7 @@ const SOLAR_LEFT_WING =
 const SOLAR_RIGHT_WING =
   'M 14.2 -3.3 L 20.6 -3.3 L 20.6 -12.5 L 78 -12.5 L 78 -3.8 L 25.1 -3.8 L 25.1 3.8 L 78 3.8 L 78 12.5 L 20.6 12.5 L 20.6 3.3 L 14.2 3.3 Z'
 
+const { t } = useI18n()
 const isDark = useDark()
 const { currentPreset } = useThemePalette()
 const { splashState, skipCurrentSplash, removePrebootSplash } = useSplashTransition()

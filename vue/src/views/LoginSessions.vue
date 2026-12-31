@@ -8,17 +8,17 @@
           </div>
           <div>
             <div class="sessions-title-row">
-              <h3 class="panel-title">登录设备与有效会话</h3>
+              <h3 class="panel-title">{{ t('sessions.title') }}</h3>
               <el-tag type="success" effect="light" round class="sessions-count-tag">
-                有效会话 {{ activeSessionCount }} 个
+                {{ t('sessions.countTag', { count: activeSessionCount }) }}
               </el-tag>
             </div>
-            <span class="panel-sub">展示当前有效会话及近 30 天内已退出、过期或被撤销的登录记录</span>
+            <span class="panel-sub">{{ t('sessions.sub') }}</span>
           </div>
         </div>
         <div class="sessions-head-actions">
           <el-button plain size="small" :loading="loadingSessions" @click="loadLoginSessions">
-            <el-icon v-if="!loadingSessions" style="margin-right: 4px"><Refresh /></el-icon>刷新
+            <el-icon v-if="!loadingSessions" style="margin-right: 4px"><Refresh /></el-icon>{{ t('sessions.refreshBtn') }}
           </el-button>
           <el-button
               type="danger"
@@ -28,7 +28,7 @@
               :loading="revokingOthers"
               @click="revokeAllOtherSessions"
           >
-            下线其他全部设备
+            {{ t('sessions.revokeAllBtn') }}
           </el-button>
         </div>
       </div>
@@ -37,36 +37,36 @@
         <div v-if="isRefreshing && !showSkeleton" class="sr-refresh-indicator"></div>
         <PageSkeleton v-if="showSkeleton" variant="table" :rows="5" :columns="6" />
         <template v-else-if="isMobileSession">
-          <el-empty v-if="!loginSessions.length" description="近 30 天内暂无登录设备记录" :image-size="64" />
+          <el-empty v-if="!loginSessions.length" :description="t('sessions.emptyText')" :image-size="64" />
           <div v-else class="mobile-session-list">
             <div v-for="row in loginSessions" :key="row.id" class="mobile-session-card">
               <div class="mobile-session-top">
                 <div class="session-device-cell">
-                  <span class="session-device-name">{{ row.deviceName || '未知设备' }}</span>
-                  <el-tag v-if="row.current" size="small" type="primary" effect="plain">本机</el-tag>
+                  <span class="session-device-name">{{ row.deviceName || t('sessions.unknownDevice') }}</span>
+                  <el-tag v-if="row.current" size="small" type="primary" effect="plain">{{ t('sessions.currentTag') }}</el-tag>
                   <el-tag size="small" type="info" effect="plain">
-                    {{ row.rememberMe === 1 ? '7天免登录' : '普通会话' }}
+                    {{ row.rememberMe === 1 ? t('sessions.remember7d') : t('sessions.normalSession') }}
                   </el-tag>
                 </div>
                 <el-tag
-                  :type="getSessionStatusMeta(row).tagType"
-                  :effect="getSessionStatusMeta(row).effect"
+                  :type="getSessionStatusMeta(row, currentLocaleRef).tagType"
+                  :effect="getSessionStatusMeta(row, currentLocaleRef).effect"
                   size="small"
                 >
-                  {{ getSessionStatusMeta(row).label }}
+                  {{ getSessionStatusMeta(row, currentLocaleRef).label }}
                 </el-tag>
               </div>
               <div class="mobile-session-meta num-font">
-                <span>IP：{{ row.clientIp || '-' }}</span>
-                <span>登录：{{ formatSessionTime(row.loginTime) }}</span>
-                <span>活跃：{{ formatSessionTime(row.lastActiveTime) }}</span>
+                <span>{{ t('sessions.ipPrefix') }}{{ row.clientIp || '-' }}</span>
+                <span>{{ t('sessions.loginPrefix') }}{{ formatSessionTime(row.loginTime, localePrefsRef) }}</span>
+                <span>{{ t('sessions.activePrefix') }}{{ formatSessionTime(row.lastActiveTime, localePrefsRef) }}</span>
               </div>
               <div class="mobile-session-foot">
                 <span v-if="row.status === 'REVOKED' && row.revokeReason" class="mobile-session-reason">
-                  原因：{{ row.revokeReason }}
+                  {{ t('sessions.reasonPrefix') }}{{ row.revokeReason }}
                 </span>
                 <span v-else class="session-muted-note num-font">
-                  {{ row.current ? '当前正在使用' : formatSessionTime(row.revokeTime) }}
+                  {{ row.current ? t('sessions.currentUsing') : formatSessionTime(row.revokeTime, localePrefsRef) }}
                 </span>
                 <el-button
                   v-if="row.status === 'ACTIVE' && !row.current"
@@ -76,7 +76,7 @@
                   :loading="revokingSessionId === row.id"
                   @click="revokeSingleSession(row)"
                 >
-                  撤销信任
+                  {{ t('sessions.revokeTrustBtn') }}
                 </el-button>
               </div>
             </div>
@@ -88,35 +88,35 @@
             :table-layout="'auto'"
             style="width: 100%"
             border
-            empty-text="近 30 天内暂无登录设备记录"
+            :empty-text="t('sessions.emptyText')"
         >
-        <el-table-column label="设备与浏览器" min-width="200">
+        <el-table-column :label="t('sessions.colDevice')" min-width="200">
           <template #default="{ row }">
             <div class="session-device-cell">
-              <span class="session-device-name">{{ row.deviceName || '未知设备' }}</span>
-              <el-tag v-if="row.current" size="small" type="primary" effect="plain">本机</el-tag>
+              <span class="session-device-name">{{ row.deviceName || t('sessions.unknownDevice') }}</span>
+              <el-tag v-if="row.current" size="small" type="primary" effect="plain">{{ t('sessions.currentTag') }}</el-tag>
               <el-tag size="small" type="info" effect="plain">
-                {{ row.rememberMe === 1 ? '7天免登录' : '普通会话' }}
+                {{ row.rememberMe === 1 ? t('sessions.remember7d') : t('sessions.normalSession') }}
               </el-tag>
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="登录 IP" prop="clientIp" min-width="130">
+        <el-table-column :label="t('sessions.colIp')" prop="clientIp" min-width="130">
           <template #default="{ row }">
             <span class="num-font">{{ row.clientIp || '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="登录时间" min-width="165">
+        <el-table-column :label="t('sessions.colLoginTime')" min-width="175">
           <template #default="{ row }">
-            <span class="num-font">{{ formatSessionTime(row.loginTime) }}</span>
+            <span class="num-font">{{ formatSessionTime(row.loginTime, localePrefsRef) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="最近活跃" min-width="165">
+        <el-table-column :label="t('sessions.colLastActive')" min-width="175">
           <template #default="{ row }">
-            <span class="num-font">{{ formatSessionTime(row.lastActiveTime) }}</span>
+            <span class="num-font">{{ formatSessionTime(row.lastActiveTime, localePrefsRef) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="115" align="center">
+        <el-table-column :label="t('sessions.colStatus')" width="115" align="center">
           <template #default="{ row }">
             <el-tooltip
                 v-if="row.status === 'REVOKED' && row.revokeReason"
@@ -124,24 +124,24 @@
                 placement="top"
             >
               <el-tag
-                  :type="getSessionStatusMeta(row).tagType"
-                  :effect="getSessionStatusMeta(row).effect"
+                  :type="getSessionStatusMeta(row, currentLocaleRef).tagType"
+                  :effect="getSessionStatusMeta(row, currentLocaleRef).effect"
                   size="small"
               >
-                {{ getSessionStatusMeta(row).label }}
+                {{ getSessionStatusMeta(row, currentLocaleRef).label }}
               </el-tag>
             </el-tooltip>
             <el-tag
                 v-else
-                :type="getSessionStatusMeta(row).tagType"
-                :effect="getSessionStatusMeta(row).effect"
+                :type="getSessionStatusMeta(row, currentLocaleRef).tagType"
+                :effect="getSessionStatusMeta(row, currentLocaleRef).effect"
                 size="small"
             >
-              {{ getSessionStatusMeta(row).label }}
+              {{ getSessionStatusMeta(row, currentLocaleRef).label }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="130" align="center" fixed="right">
+        <el-table-column :label="t('sessions.colAction')" width="130" align="center" fixed="right">
           <template #default="{ row }">
             <el-button
                 v-if="row.status === 'ACTIVE' && !row.current"
@@ -151,10 +151,10 @@
                 :loading="revokingSessionId === row.id"
                 @click="revokeSingleSession(row)"
             >
-              撤销信任
+              {{ t('sessions.revokeTrustBtn') }}
             </el-button>
-            <span v-else-if="row.current" class="session-muted-note">当前设备</span>
-            <span v-else class="session-muted-note num-font">{{ formatSessionTime(row.revokeTime) }}</span>
+            <span v-else-if="row.current" class="session-muted-note">{{ t('sessions.currentDeviceNote') }}</span>
+            <span v-else class="session-muted-note num-font">{{ formatSessionTime(row.revokeTime, localePrefsRef) }}</span>
           </template>
         </el-table-column>
       </el-table>
@@ -165,12 +165,16 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Monitor, Refresh } from "@element-plus/icons-vue";
 import request from "@/utils/request.js";
 import { formatSessionTime, getSessionStatusMeta } from "@/utils/sessionFormat.js";
+import { currentLocaleRef, localePrefsRef } from "@/i18n/index.js";
 import PageSkeleton from "@/components/PageSkeleton.vue";
 import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
+
+const { t } = useI18n();
 
 const loginSessions = ref([]);
 const loadingSessions = ref(false);
@@ -217,9 +221,16 @@ const revokeSingleSession = async (row) => {
   if (!row?.id || row.current) return;
   try {
     await ElMessageBox.confirm(
-      `确定撤销设备「${row.deviceName || "未知设备"} (${row.clientIp || "-"})」的登录信任吗？撤销后该设备上的现有登录状态将立即失效。`,
-      "撤销设备信任",
-      { confirmButtonText: "确认撤销", cancelButtonText: "取消", type: "warning" }
+      t("sessions.confirmRevokeMsg", {
+        device: row.deviceName || t("sessions.unknownDevice"),
+        ip: row.clientIp || "-"
+      }),
+      t("sessions.confirmRevokeTitle"),
+      {
+        confirmButtonText: t("sessions.revokeConfirmBtn"),
+        cancelButtonText: t("common.cancel"),
+        type: "warning"
+      }
     );
   } catch {
     return;
@@ -228,10 +239,10 @@ const revokeSingleSession = async (row) => {
   try {
     const res = await request.delete(`/auth/sessions/${row.id}`);
     if (res.code === 200) {
-      ElMessage.success("已撤销该设备登录信任");
+      ElMessage.success(t("sessions.revokeSuccess"));
       await loadLoginSessions();
     } else {
-      ElMessage.error(res.msg || "撤销失败");
+      ElMessage.error(res.msg || t("sessions.revokeFailed"));
     }
   } finally {
     revokingSessionId.value = null;
@@ -242,9 +253,13 @@ const revokeAllOtherSessions = async () => {
   if (otherActiveSessionCount.value <= 0) return;
   try {
     await ElMessageBox.confirm(
-      `确定下线除本机外的其他 ${otherActiveSessionCount.value} 个有效会话吗？所有其他设备将需要重新登录。`,
-      "下线其他全部设备",
-      { confirmButtonText: "确认下线", cancelButtonText: "取消", type: "warning" }
+      t("sessions.confirmRevokeAllMsg", { count: otherActiveSessionCount.value }),
+      t("sessions.confirmRevokeAllTitle"),
+      {
+        confirmButtonText: t("sessions.revokeAllConfirmBtn"),
+        cancelButtonText: t("common.cancel"),
+        type: "warning"
+      }
     );
   } catch {
     return;
@@ -254,10 +269,10 @@ const revokeAllOtherSessions = async () => {
     const res = await request.delete("/auth/sessions/others");
     if (res.code === 200) {
       const cnt = res.data?.revokedCount ?? 0;
-      ElMessage.success(cnt > 0 ? `已下线其他 ${cnt} 个会话` : "暂无其他有效会话");
+      ElMessage.success(cnt > 0 ? t("sessions.revokeAllSuccess", { count: cnt }) : t("sessions.revokeAllNone"));
       await loadLoginSessions();
     } else {
-      ElMessage.error(res.msg || "操作失败");
+      ElMessage.error(res.msg || t("sessions.revokeAllFailed"));
     }
   } finally {
     revokingOthers.value = false;

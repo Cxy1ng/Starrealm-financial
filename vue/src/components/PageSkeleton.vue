@@ -1,5 +1,5 @@
 <template>
-  <div class="sr-skeleton-root" :class="`is-${variant}`" aria-busy="true" aria-label="页面内容加载中">
+  <div class="sr-skeleton-root" :class="`is-${variant}`" aria-busy="true" :aria-label="$t('common.pageLoading')">
     <!-- 1. 普通用户首页看板骨架（紧凑概览 + 存钱计划小卡片 + 现代公告橱窗） -->
     <template v-if="variant === 'dashboard'">
       <div class="sr-sk-panel sr-sk-hero-banner is-with-metrics">

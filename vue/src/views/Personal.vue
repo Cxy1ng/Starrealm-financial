@@ -14,7 +14,7 @@
               :show-file-list="false"
               :on-success="handleQuickAvatarSuccess"
           >
-            <div class="avatar-ring-wrap" :class="{ 'ring-super-admin': data.user.perm === 15, 'ring-admin': data.user.perm >= 10 && data.user.perm < 15, 'ring-user': !data.user.perm || data.user.perm < 10 }" title="点击直接更换头像">
+            <div class="avatar-ring-wrap" :class="{ 'ring-super-admin': data.user.perm === 15, 'ring-admin': data.user.perm >= 10 && data.user.perm < 15, 'ring-user': !data.user.perm || data.user.perm < 10 }" :title="t('personal.avatarUploadTip')">
               <el-avatar
                   :size="92"
                   :src="data.form.avatar || data.user.avatar || defaultAvatar"
@@ -23,13 +23,13 @@
                 <img
                     v-if="data.form.avatar || data.user.avatar"
                     :src="IMAGE_FALLBACK_SRC"
-                    alt="头像加载失败"
+                    :alt="t('auth.avatarLoadFail')"
                     class="sr-img-fallback"
                 />
               </el-avatar>
               <div class="avatar-hover-mask">
                 <el-icon :size="20"><Camera /></el-icon>
-                <span>更换</span>
+                <span>{{ t('personal.avatarChangeShort') }}</span>
               </div>
             </div>
           </el-upload>
@@ -41,23 +41,23 @@
             <span class="role-pill" :class="{ 'pill-super-admin': data.user.perm === 15, 'pill-admin': data.user.perm >= 10 && data.user.perm < 15, 'pill-user': !data.user.perm || data.user.perm < 10 }">{{ roleLabel }}</span>
             <span class="security-pill" :class="{ 'is-ready': hasStoredKey }">
               <span class="dot"></span>
-              {{ hasStoredKey ? 'API已启用' : 'API未配置' }}
+              {{ hasStoredKey ? t('personal.apiEnabledBadge') : t('personal.apiNotConfiguredBadge') }}
             </span>
           </div>
           <p class="bio-line" v-if="data.user.role === 'USER'">
-            {{ data.form.descriptiontext || '保持热爱，理性记账，让每一笔收支都有迹可循。' }}
+            {{ data.form.descriptiontext || t('personal.defaultUserBio') }}
           </p>
           <p class="bio-line" v-else>
-            系统管理与平台审计权限已激活，您可管理全站公共资源与数据审核。
+            {{ t('personal.adminBioLine') }}
           </p>
         </div>
 
         <div class="hero-cta-column">
           <el-button type="primary" class="hero-btn" @click="openEditDialog">
-            <el-icon style="margin-right: 6px"><EditPen /></el-icon>编辑资料
+            <el-icon style="margin-right: 6px"><EditPen /></el-icon>{{ t('personal.editProfileBtn') }}
           </el-button>
           <el-button class="hero-btn secondary-btn" @click="openPwdDialog">
-            <el-icon style="margin-right: 6px"><Lock /></el-icon>修改密码
+            <el-icon style="margin-right: 6px"><Lock /></el-icon>{{ t('personal.changePwdBtn') }}
           </el-button>
         </div>
       </div>
@@ -75,12 +75,12 @@
                 <el-icon :size="18"><Postcard /></el-icon>
               </div>
               <div>
-                <h3 class="panel-title">基本资料</h3>
-                <span class="panel-sub">您的个人身份信息与联系方式档案</span>
+                <h3 class="panel-title">{{ t('personal.basicInfoTitle') }}</h3>
+                <span class="panel-sub">{{ t('personal.basicInfoSub') }}</span>
               </div>
             </div>
             <el-button type="primary" link @click="openEditDialog">
-              <el-icon style="margin-right: 4px"><EditPen /></el-icon>修改
+              <el-icon style="margin-right: 4px"><EditPen /></el-icon>{{ t('personal.modifyBtn') }}
             </el-button>
           </div>
 
@@ -88,7 +88,7 @@
             <div class="info-tile">
               <div class="tile-icon"><el-icon><User /></el-icon></div>
               <div class="tile-body">
-                <span class="tile-label">用户名</span>
+                <span class="tile-label">{{ t('personal.fields.username') }}</span>
                 <span class="tile-value num-font">{{ data.form.username || data.user.username || '-' }}</span>
               </div>
             </div>
@@ -96,7 +96,7 @@
             <div class="info-tile">
               <div class="tile-icon"><el-icon><Avatar /></el-icon></div>
               <div class="tile-body">
-                <span class="tile-label">昵称</span>
+                <span class="tile-label">{{ t('personal.fields.nickname') }}</span>
                 <span class="tile-value">{{ data.form.nickname || '-' }}</span>
               </div>
             </div>
@@ -104,7 +104,7 @@
             <div class="info-tile">
               <div class="tile-icon"><el-icon><Iphone /></el-icon></div>
               <div class="tile-body">
-                <span class="tile-label">绑定手机</span>
+                <span class="tile-label">{{ t('personal.fields.phone') }}</span>
                 <span class="tile-value num-font">{{ maskPhone(data.form.phone) }}</span>
               </div>
             </div>
@@ -112,7 +112,7 @@
             <div class="info-tile">
               <div class="tile-icon"><el-icon><Message /></el-icon></div>
               <div class="tile-body">
-                <span class="tile-label">电子邮箱</span>
+                <span class="tile-label">{{ t('personal.fields.email') }}</span>
                 <span class="tile-value num-font email-tile-value">{{ maskEmail(data.form.email) }}</span>
               </div>
             </div>
@@ -123,16 +123,16 @@
                   <el-icon><Female v-if="data.form.sex === '女'" /><Male v-else /></el-icon>
                 </div>
                 <div class="tile-body">
-                  <span class="tile-label">性别</span>
-                  <span class="tile-value">{{ data.form.sex || '未设置' }}</span>
+                  <span class="tile-label">{{ t('personal.fields.gender') }}</span>
+                  <span class="tile-value">{{ data.form.sex ? translateGender(data.form.sex, currentLocaleRef) : t('personal.notSet') }}</span>
                 </div>
               </div>
 
               <div class="info-tile">
                 <div class="tile-icon"><el-icon><Calendar /></el-icon></div>
                 <div class="tile-body">
-                  <span class="tile-label">出生日期</span>
-                  <span class="tile-value num-font">{{ data.form.birth || '未设置' }}</span>
+                  <span class="tile-label">{{ t('personal.fields.birthday') }}</span>
+                  <span class="tile-value num-font">{{ data.form.birth ? formatLocalizedDate(data.form.birth, localePrefsRef) : t('personal.notSet') }}</span>
                 </div>
               </div>
 
@@ -140,8 +140,8 @@
               <div v-if="zodiacInfo" class="info-tile zodiac-tile">
                 <div class="tile-icon zodiac-icon">{{ zodiacInfo.symbol }}</div>
                 <div class="tile-body">
-                  <span class="tile-label">星座</span>
-                  <span class="tile-value">{{ zodiacInfo.name }} · {{ zodiacInfo.element }} ({{ zodiacInfo.range }})</span>
+                  <span class="tile-label">{{ t('personal.fields.zodiac') }}</span>
+                  <span class="tile-value">{{ translateZodiac(zodiacInfo.name, currentLocaleRef) }} · {{ t(`theme.zodiacElements.${zodiacInfo.elementKey}`) }} ({{ zodiacInfo.range }})</span>
                 </div>
               </div>
             </template>
@@ -150,19 +150,19 @@
           <div v-if="data.user.role === 'USER'" class="bio-showcase-box">
             <div class="bio-box-label">
               <el-icon style="margin-right: 5px; vertical-align: -2px;"><Document /></el-icon>
-              个人简介
+              {{ t('personal.fields.bio') }}
             </div>
             <div class="bio-box-content">
-              {{ data.form.descriptiontext || '暂未填写个人简介，点击右上角「修改」记录您的理财目标吧。' }}
+              {{ data.form.descriptiontext || t('personal.bioEmpty') }}
             </div>
           </div>
           <div v-else class="bio-showcase-box">
             <div class="bio-box-label">
               <el-icon style="margin-right: 5px; vertical-align: -2px;"><Document /></el-icon>
-              管理员权限说明
+              {{ t('personal.adminPermLabel') }}
             </div>
             <div class="bio-box-content">
-              当前账号具备系统管理与全站数据审计权限，可统一调度公共配置、媒体资源及违规处置。
+              {{ t('personal.adminPermDesc') }}
             </div>
           </div>
         </div>
@@ -181,8 +181,8 @@
                   <el-icon :size="18"><Key /></el-icon>
                 </div>
                 <div class="vault-title-text">
-                  <h3 class="panel-title">API与模型配置</h3>
-                  <span class="panel-sub">支持自定义端点与思考强度</span>
+                  <h3 class="panel-title">{{ t('personal.apiTitle') }}</h3>
+                  <span class="panel-sub">{{ t('personal.apiSub') }}</span>
                 </div>
               </div>
 
@@ -190,12 +190,12 @@
                 <el-popconfirm
                     v-if="hasStoredKey"
                     :width="248"
-                    confirm-button-text="确认清除"
-                    cancel-button-text="取消"
+                    :confirm-button-text="t('personal.clearConfirmBtn')"
+                    :cancel-button-text="t('common.cancel')"
                     confirm-button-type="danger"
                     :icon="WarningFilled"
                     icon-color="#f59e0b"
-                    title="确定要清除当前账户已保存的 API 密钥吗？"
+                    :title="t('personal.clearConfirmTitle')"
                     @confirm="clearStoredApiKey"
                 >
                   <template #reference>
@@ -204,12 +204,12 @@
                         plain
                         size="small"
                         class="vault-head-btn vault-clear-btn"
-                        title="清除已存密钥"
-                        aria-label="清除已存密钥"
+                        :title="t('personal.clearStoredTip')"
+                        :aria-label="t('personal.clearStoredTip')"
                         :loading="savingKey || savingAiConfig"
                     >
                       <el-icon v-if="!(savingKey || savingAiConfig)"><Delete /></el-icon>
-                      <span class="vault-btn-label">清除已存</span>
+                      <span class="vault-btn-label">{{ t('personal.clearStoredBtn') }}</span>
                     </el-button>
                   </template>
                 </el-popconfirm>
@@ -218,13 +218,13 @@
                     type="primary"
                     size="small"
                     class="vault-head-btn vault-save-btn"
-                    title="保存配置"
-                    aria-label="保存配置"
+                    :title="t('personal.saveConfigBtn')"
+                    :aria-label="t('personal.saveConfigBtn')"
                     :loading="savingAiConfig"
                     @click="saveAiConfiguration"
                 >
                   <el-icon v-if="!savingAiConfig"><Check /></el-icon>
-                  <span class="vault-btn-label">保存配置</span>
+                  <span class="vault-btn-label">{{ t('personal.saveConfigBtn') }}</span>
                 </el-button>
               </div>
             </div>
@@ -235,10 +235,10 @@
               </div>
               <div class="vault-status-text">
                 <div class="vault-main-line">
-                  {{ hasStoredKey ? '已配置个人 API Key' : '未配置个人 API Key' }}
+                  {{ hasStoredKey ? t('personal.keyConfiguredTitle') : t('personal.keyUnconfiguredTitle') }}
                 </div>
                 <div class="vault-sub-line">
-                  {{ hasStoredKey ? '可更新密钥，或调整下方端点、模型与思考强度后保存。' : '配置密钥后即可使用智能账单分析与侧边栏 AI 助手。' }}
+                  {{ hasStoredKey ? t('personal.keyConfiguredDesc') : t('personal.keyUnconfiguredDesc') }}
                 </div>
               </div>
             </div>
@@ -248,17 +248,17 @@
               <div class="guide-box-content">
                 <el-icon class="guide-lead-icon"><Promotion /></el-icon>
                 <div class="guide-text">
-                  <span>未获取 API Key？可前往</span>
+                  <span>{{ t('personal.guidePrefix') }}</span>
                   <a
                     href="https://platform.deepseek.com/"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="deepseek-portal-link"
                   >
-                    DeepSeek 开放平台官网
+                    {{ t('personal.guideLinkText') }}
                     <el-icon :size="12" style="margin-left: 2px;"><TopRight /></el-icon>
                   </a>
-                  <span>注册并创建密钥，或在下方填写自定义兼容端点。</span>
+                  <span>{{ t('personal.guideSuffix') }}</span>
                 </div>
               </div>
             </div>
@@ -266,20 +266,20 @@
             <div class="vault-input-area ai-config-stack">
               <div class="ai-field-block">
                 <div class="ai-field-label">
-                  <span>API 端点 (Base URL，可选)</span>
-                  <span class="ai-field-hint">默认：{{ aiPrefs.defaultBaseUrl }}</span>
+                  <span>{{ t('personal.endpointLabel') }}</span>
+                  <span class="ai-field-hint">{{ t('personal.endpointHint', { url: aiPrefs.defaultBaseUrl }) }}</span>
                 </div>
                 <el-input
                     v-model="aiPrefs.baseUrl"
                     clearable
-                    placeholder="覆盖端点 URL（留空使用默认）"
+                    :placeholder="t('personal.endpointPlaceholder')"
                 />
               </div>
 
               <div class="ai-field-block">
                 <div class="ai-field-label">
-                  <span>API 密钥</span>
-                  <span class="ai-field-hint">加密存储</span>
+                  <span>{{ t('personal.keyLabel') }}</span>
+                  <span class="ai-field-hint">{{ t('personal.keyHintEncrypted') }}</span>
                 </div>
                 <el-input
                     v-model="newApiKeyInput"
@@ -287,14 +287,14 @@
                     show-password
                     clearable
                     autocomplete="new-password"
-                    :placeholder="hasStoredKey ? '覆盖 API Key（留空保持不变）' : '请输入 API Key (sk-...)'"
+                    :placeholder="hasStoredKey ? t('personal.keyPlaceholder') : t('personal.keyInputEmptyPlaceholder')"
                 />
               </div>
 
               <div class="ai-field-block">
                 <div class="ai-field-label">
-                  <span>当前激活模型</span>
-                  <span class="ai-field-hint">支持从端点拉取或手动输入</span>
+                  <span>{{ t('personal.modelLabel') }}</span>
+                  <span class="ai-field-hint">{{ t('personal.modelHint') }}</span>
                 </div>
                 <div class="ai-fetch-row">
                   <el-select
@@ -302,7 +302,7 @@
                       filterable
                       allow-create
                       default-first-option
-                      placeholder="选择或输入模型 ID"
+                      :placeholder="t('personal.modelPlaceholder')"
                       class="ai-model-select"
                   >
                     <template #prefix>
@@ -330,7 +330,7 @@
                       @click="fetchAvailableModels"
                   >
                     <el-icon v-if="!fetchingModels" style="margin-right: 4px"><AiRefreshIcon /></el-icon>
-                    获取模型
+                    {{ t('personal.fetchModelsBtn') }}
                   </el-button>
                 </div>
                 <div v-if="modelsFetchError" class="ai-fetch-error">{{ modelsFetchError }}</div>
@@ -338,20 +338,20 @@
 
               <div class="ai-field-block">
                 <div class="ai-field-label">
-                  <span>思考强度</span>
-                  <span class="ai-field-hint">可在对话输入框临时切换</span>
+                  <span>{{ t('personal.effortLabel') }}</span>
+                  <span class="ai-field-hint">{{ t('personal.effortHint') }}</span>
                 </div>
-                <div class="ai-effort-pills" role="radiogroup" aria-label="思考强度">
+                <div class="ai-effort-pills" role="radiogroup" :aria-label="t('personal.effortLabel')">
                   <button
                       v-for="opt in REASONING_EFFORT_OPTIONS"
                       :key="opt.value"
                       type="button"
                       class="ai-effort-pill"
                       :class="{ 'is-active': aiPrefs.reasoningEffort === opt.value }"
-                      :title="opt.desc"
+                      :title="t(`personal.effortOptions.${opt.value}.desc`)"
                       @click="aiPrefs.reasoningEffort = opt.value"
                   >
-                    <span>{{ opt.label }}</span>
+                    <span>{{ t(`personal.effortOptions.${opt.value}.label`) }}</span>
                   </button>
                 </div>
               </div>
@@ -366,8 +366,8 @@
                   <el-icon :size="18"><ZoomIn /></el-icon>
                 </div>
                 <div>
-                  <h3 class="panel-title">字体大小</h3>
-                  <span class="panel-sub">实时调整，即刻生效</span>
+                  <h3 class="panel-title">{{ t('personal.fontSizeTitle') }}</h3>
+                  <span class="panel-sub">{{ t('personal.fontSizeSub') }}</span>
                 </div>
               </div>
               <el-select
@@ -379,19 +379,112 @@
                 <el-option
                     v-for="opt in fontSizePresets"
                     :key="opt.key"
-                    :label="opt.label"
+                    :label="t(`theme.fontSizes.${opt.key}`)"
                     :value="opt.key"
                     :style="{ fontSize: opt.size, height: 'auto', lineHeight: '2.1', padding: '4px 16px' }"
                 >
                   <span :style="{ fontSize: opt.size, fontWeight: currentFontSize === opt.key ? 700 : 500 }">
-                    {{ opt.label }}
+                    {{ t(`theme.fontSizes.${opt.key}`) }}
                   </span>
                 </el-option>
               </el-select>
             </div>
           </div>
 
-          <!-- 卡片 3：密码安全 -->
+          <!-- 卡片 3：语言与地区（Scheme B · 3 列自适应网格 + 底部实时预览条） -->
+          <div id="region-settings" class="bento-panel security-card region-settings-card">
+            <div class="panel-head region-panel-head">
+              <div class="panel-title-group">
+                <div class="panel-icon-box region-icon-box">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M2 12h20" />
+                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="panel-title">{{ t('personal.regionTitle') }}</h3>
+                  <span class="panel-sub">{{ t('personal.regionSub') }}</span>
+                </div>
+              </div>
+              <span v-if="regionSyncStatusText" class="region-sync-pill" :class="{ 'is-local': !regionSyncedToCloud }">
+                <span class="sync-dot"></span>
+                {{ regionSyncStatusText }}
+              </span>
+            </div>
+
+            <div class="region-controls-grid">
+              <div class="region-field-item">
+                <label class="region-field-label">{{ t('personal.languageLabel') }}</label>
+                <el-select
+                    :model-value="localePrefsRef.locale"
+                    class="region-select"
+                    :loading="savingRegionPrefs"
+                    @change="handleRegionLocaleChange"
+                >
+                  <template #prefix>
+                    <FlagIcon :locale="localePrefsRef.locale" :width="18" :height="13" />
+                  </template>
+                  <el-option
+                      v-for="opt in LOCALE_OPTIONS"
+                      :key="opt.key"
+                      :label="opt.nativeLabel"
+                      :value="opt.key"
+                  >
+                    <div class="region-lang-option">
+                      <FlagIcon :locale="opt.key" :width="18" :height="13" />
+                      <span>{{ opt.nativeLabel }}</span>
+                    </div>
+                  </el-option>
+                </el-select>
+              </div>
+
+              <div class="region-field-item">
+                <label class="region-field-label">{{ t('personal.dateFormatLabel') }}</label>
+                <el-select
+                    :model-value="localePrefsRef.dateFormat"
+                    class="region-select"
+                    :disabled="savingRegionPrefs"
+                    @change="handleRegionDateFormatChange"
+                >
+                  <el-option
+                      v-for="fmtKey in SUPPORTED_DATE_FORMATS"
+                      :key="fmtKey"
+                      :label="t(`personal.dateFormatOptions.${fmtKey}`)"
+                      :value="fmtKey"
+                  />
+                </el-select>
+              </div>
+
+              <div class="region-field-item">
+                <label class="region-field-label">{{ t('personal.currencyLabel') }}</label>
+                <el-select
+                    :model-value="localePrefsRef.currency"
+                    class="region-select"
+                    :disabled="savingRegionPrefs"
+                    @change="handleRegionCurrencyChange"
+                >
+                  <el-option
+                      v-for="currKey in SUPPORTED_CURRENCIES"
+                      :key="currKey"
+                      :label="t(`personal.currencyOptions.${currKey}`)"
+                      :value="currKey"
+                  />
+                </el-select>
+              </div>
+            </div>
+
+            <div class="region-preview-bar">
+              <span class="region-preview-label">{{ t('personal.previewLabel') }}</span>
+              <div class="region-preview-values num-font">
+                <span class="preview-chip">{{ t('personal.sampleSentence') }}</span>
+                <span class="preview-chip is-money">{{ regionPreviewCurrency }}</span>
+                <span class="preview-chip">{{ regionPreviewDate }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 卡片 4：密码安全 -->
           <div class="bento-panel security-card">
             <div class="security-row">
               <div class="panel-title-group">
@@ -399,17 +492,17 @@
                   <el-icon :size="18"><Lock /></el-icon>
                 </div>
                 <div>
-                  <h3 class="panel-title">密码安全</h3>
-                  <span class="panel-sub">定期更新高强度密码可有效提升您的账户安全</span>
+                  <h3 class="panel-title">{{ t('personal.pwdTitle') }}</h3>
+                  <span class="panel-sub">{{ t('personal.pwdSub') }}</span>
                 </div>
               </div>
               <el-button type="primary" plain @click="openPwdDialog">
-                修改密码
+                {{ t('personal.changePwdBtn') }}
               </el-button>
             </div>
           </div>
 
-          <!-- 卡片 4：登录设备与有效会话独立入口 -->
+          <!-- 卡片 5：登录设备与有效会话独立入口 -->
           <div class="bento-panel security-card">
             <div class="security-row">
               <div class="panel-title-group">
@@ -417,17 +510,17 @@
                   <el-icon :size="18"><Monitor /></el-icon>
                 </div>
                 <div>
-                  <h3 class="panel-title">登录设备与有效会话</h3>
-                  <span class="panel-sub">当前有效会话 {{ activeSessionCount }} 个 · 查看设备记录或撤销信任</span>
+                  <h3 class="panel-title">{{ t('personal.devicesTitle') }}</h3>
+                  <span class="panel-sub">{{ t('personal.devicesSub', { count: activeSessionCount }) }}</span>
                 </div>
               </div>
               <el-button type="primary" plain @click="goToSessionsPage">
-                查看记录
+                {{ t('personal.manageDevicesBtn') }}
               </el-button>
             </div>
           </div>
 
-          <!-- 卡片 5：账户注销危险区域（仅普通用户可申请，进入 7 天注销冷静期） -->
+          <!-- 卡片 6：账户注销危险区域（仅普通用户可申请，进入 7 天注销冷静期） -->
           <div class="bento-panel security-card danger-zone-card" v-if="data.user.role === 'USER'">
             <div class="security-row">
               <div class="panel-title-group">
@@ -435,8 +528,8 @@
                   <el-icon :size="18"><DeleteFilled /></el-icon>
                 </div>
                 <div>
-                  <h3 class="panel-title danger-title">账户注销</h3>
-                  <span class="panel-sub">提交后进入 7 天注销冷静期；期间重新登录可自动取消注销，逾期后永久清除全部数据与文件</span>
+                  <h3 class="panel-title danger-title">{{ t('personal.deregisterTitle') }}</h3>
+                  <span class="panel-sub">{{ t('personal.deregisterSub') }}</span>
                 </div>
               </div>
               <el-button
@@ -446,7 +539,7 @@
                   @click="handleDeleteAccountClick"
               >
                 <el-icon style="margin-right: 4px"><Warning /></el-icon>
-                {{ deleteClickCount === 0 ? '注销账户' : '再次点击确认注销' }}
+                {{ deleteClickCount === 0 ? t('personal.requestDeregisterBtn') : t('personal.requestDeregisterConfirmBtn') }}
               </el-button>
             </div>
           </div>
@@ -458,19 +551,19 @@
     <!-- ================= 弹窗 1：编辑个人基本资料 ================= -->
     <el-dialog
         v-model="data.formVisible"
-        title="编辑个人档案资料"
-        width="min(calc(520px * var(--app-font-scale, 1)), 92vw)"
+        :title="t('personal.editDialogTitle')"
+        width="min(calc(540px * var(--app-font-scale, 1)), 92vw)"
         :close-on-click-modal="false"
         append-to-body
         destroy-on-close
     >
       <el-form
           ref="formRef"
-          :rules="data.rules"
+          :rules="rules"
           :model="editForm"
           style="padding: 8px 16px 0 12px;"
           label-position="right"
-          label-width="96px"
+          label-width="118px"
       >
         <el-upload
             class="avatar-uploader"
@@ -482,50 +575,50 @@
           <img
               v-if="editForm.avatar"
               :src="editForm.avatar"
-              alt="个人头像预览"
+              :alt="t('personal.editDialogAvatarAlt')"
               class="avatar"
               @error="handleImageError"
           />
           <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
         </el-upload>
-        <el-form-item label="用户名" prop="username">
+        <el-form-item :label="t('personal.fields.username')" prop="username">
           <el-input v-model="editForm.username" disabled />
         </el-form-item>
-        <el-form-item label="显示昵称" prop="nickname">
-          <el-input v-model="editForm.nickname" placeholder="请输入您的昵称" clearable />
+        <el-form-item :label="t('personal.editDialogDisplayNickname')" prop="nickname">
+          <el-input v-model="editForm.nickname" :placeholder="t('personal.editDialogNicknamePh')" clearable />
         </el-form-item>
-        <el-form-item label="手机号码" prop="phone">
-          <el-input v-model="editForm.phone" placeholder="请输入手机号" clearable />
+        <el-form-item :label="t('personal.fields.phone')" prop="phone">
+          <el-input v-model="editForm.phone" :placeholder="t('personal.editDialogPhonePh')" clearable />
         </el-form-item>
-        <el-form-item label="电子邮箱" prop="email">
-          <el-input v-model="editForm.email" placeholder="请输入邮箱地址" clearable />
+        <el-form-item :label="t('personal.fields.email')" prop="email">
+          <el-input v-model="editForm.email" :placeholder="t('personal.editDialogEmailPh')" clearable />
         </el-form-item>
         <template v-if="data.user.role === 'USER'">
-          <el-form-item label="性别" prop="sex">
+          <el-form-item :label="t('personal.fields.gender')" prop="sex">
             <el-radio-group v-model="editForm.sex">
               <el-radio value="男">
-                <el-icon style="padding-right: 4px"><Male /></el-icon>男
+                <el-icon style="padding-right: 4px"><Male /></el-icon>{{ t('personal.editDialogMale') }}
               </el-radio>
               <el-radio value="女">
-                <el-icon style="padding-right: 4px"><Female /></el-icon>女
+                <el-icon style="padding-right: 4px"><Female /></el-icon>{{ t('personal.editDialogFemale') }}
               </el-radio>
             </el-radio-group>
           </el-form-item>
-          <el-form-item label="出生日期" prop="birth">
+          <el-form-item :label="t('personal.fields.birthday')" prop="birth">
             <el-date-picker
                 style="width: 100%"
                 v-model="editForm.birth"
                 type="date"
-                placeholder="请选择出生日期"
+                :placeholder="t('personal.editDialogBirthPh')"
                 format="YYYY/MM/DD"
                 value-format="YYYY-MM-DD"
                 clearable
             />
           </el-form-item>
-          <el-form-item label="个人简介" prop="descriptiontext">
+          <el-form-item :label="t('personal.fields.bio')" prop="descriptiontext">
             <el-input
                 v-model="editForm.descriptiontext"
-                placeholder="写一句理财格言或个人简介吧"
+                :placeholder="t('personal.editDialogBioPh')"
                 type="textarea"
                 :autosize="{ minRows: 2, maxRows: 4 }"
                 maxlength="200"
@@ -535,15 +628,15 @@
         </template>
       </el-form>
       <template #footer>
-        <el-button @click="data.formVisible = false">取消</el-button>
-        <el-button type="primary" @click="updateUserProfile">保存资料</el-button>
+        <el-button @click="data.formVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" @click="updateUserProfile">{{ t('personal.editDialogSaveBtn') }}</el-button>
       </template>
     </el-dialog>
 
     <!-- ================= 弹窗 2：修改登录密码（整合在个人中心内部，无需独立子页面） ================= -->
     <el-dialog
         v-model="pwdDialogVisible"
-        title="修改账户登录密码"
+        :title="t('personal.pwdDialogTitle')"
         width="min(calc(460px * var(--app-font-scale, 1)), 92vw)"
         :close-on-click-modal="false"
         append-to-body
@@ -551,7 +644,7 @@
     >
       <div class="pwd-dialog-tip">
         <el-icon><Lock /></el-icon>
-        <span>修改密码成功后，当前登录会话将失效并跳转至重新登录。</span>
+        <span>{{ t('personal.pwdDialogTip') }}</span>
       </div>
       <el-form
           ref="pwdFormRef"
@@ -560,39 +653,39 @@
           label-position="top"
           style="padding: 4px 8px 0 8px"
       >
-        <el-form-item label="当前旧密码" prop="pwd">
+        <el-form-item :label="t('personal.oldPwdLabel')" prop="pwd">
           <el-input
               v-model="pwdForm.pwd"
               type="password"
               show-password
-              placeholder="请输入当前使用的旧密码"
+              :placeholder="t('personal.oldPwdPh')"
               autocomplete="current-password"
           />
         </el-form-item>
-        <el-form-item label="设置新密码" prop="newPwd">
+        <el-form-item :label="t('personal.newPwdLabel')" prop="newPwd">
           <el-input
               v-model="pwdForm.newPwd"
               type="password"
               show-password
-              placeholder="请输入新密码"
+              :placeholder="t('personal.newPwdPh')"
               autocomplete="new-password"
           />
         </el-form-item>
-        <el-form-item label="确认新密码" prop="confirmPwd">
+        <el-form-item :label="t('personal.confirmPwdLabel')" prop="confirmPwd">
           <el-input
               v-model="pwdForm.confirmPwd"
               type="password"
               show-password
-              placeholder="请再次输入新密码"
+              :placeholder="t('personal.confirmPwdPh')"
               autocomplete="new-password"
               @keydown.enter.prevent="submitPwdChange"
           />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="pwdDialogVisible = false">取消</el-button>
+        <el-button @click="pwdDialogVisible = false">{{ t('common.cancel') }}</el-button>
         <el-button type="primary" :loading="submittingPwd" @click="submitPwdChange">
-          确认修改密码
+          {{ t('personal.pwdDialogSubmitBtn') }}
         </el-button>
       </template>
     </el-dialog>
@@ -600,7 +693,7 @@
     <!-- ================= 弹窗 3：注销账户安全验证弹窗 ================= -->
     <el-dialog
         v-model="deleteAccountDialogVisible"
-        title="安全确认 · 注销账户"
+        :title="t('personal.deregisterDialogTitle')"
         width="min(calc(440px * var(--app-font-scale, 1)), 92vw)"
         align-center
         append-to-body
@@ -608,18 +701,18 @@
     >
       <div style="margin-bottom: 14px;">
         <el-alert
-            title="提交注销后账号立即进入 7 天冷静期（当前登录凭证失效）；7 天内重新登录将自动取消注销并恢复正常使用，满 7 天未登录将被定时任务永久清除。"
+            :title="t('personal.deregisterDialogAlert')"
             type="warning"
             :closable="false"
             show-icon
         />
       </div>
       <el-form label-position="top">
-        <el-form-item label="请输入当前登录密码进行验证">
+        <el-form-item :label="t('personal.deregisterPwdLabel')">
           <el-input
               v-model="deleteAccountPwd"
               type="password"
-              placeholder="请输入当前密码以确认注销"
+              :placeholder="t('personal.deregisterPwdPh')"
               show-password
               autocomplete="current-password"
               @keydown.enter.prevent="submitDeleteAccount"
@@ -628,14 +721,14 @@
       </el-form>
       <template #footer>
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
-          <el-button @click="deleteAccountDialogVisible = false">取消</el-button>
+          <el-button @click="deleteAccountDialogVisible = false">{{ t('common.cancel') }}</el-button>
           <el-button
               type="danger"
               :loading="submittingDeleteAccount"
               :disabled="!deleteAccountPwd.trim()"
               @click="submitDeleteAccount"
           >
-            确认申请注销
+            {{ t('personal.deregisterSubmitBtn') }}
           </el-button>
         </div>
       </template>
@@ -671,7 +764,8 @@ import {
   ZoomIn
 } from "@element-plus/icons-vue";
 import { Refresh as AiRefreshIcon } from "@element-plus/icons-vue";
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import request from "@/utils/request.js";
 import { buildApiUrl } from "@/utils/apiBase.js";
@@ -684,6 +778,17 @@ import { useThemePalette } from "@/utils/theme.js";
 
 import { validatePasswordRule, validatePhoneRule, validateEmailRule } from "@/utils/validator.js";
 import { getStoredLoginUser, updateStoredLoginUser } from "@/utils/auth.js";
+import { currentLocaleRef, localePrefsRef, setAppLocale } from "@/i18n/index.js";
+import { translateGender, translateZodiac } from "@/i18n/enums.js";
+import {
+  LOCALE_OPTIONS,
+  SUPPORTED_CURRENCIES,
+  SUPPORTED_DATE_FORMATS,
+  formatCurrencyAmount,
+  formatLocalizedDate,
+  saveLocalePrefsToServer
+} from "@/utils/localePrefs.js";
+import FlagIcon from "@/components/FlagIcon.vue";
 import PageSkeleton from "@/components/PageSkeleton.vue";
 import PersonalActivityCard from "@/components/PersonalActivityCard.vue";
 import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
@@ -701,6 +806,7 @@ import {
 } from "@/utils/aiModel.js";
 import { useAuthTransition } from "@/composables/useAuthTransition.js";
 
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const emit = defineEmits(["updateUser"]);
@@ -708,21 +814,64 @@ const { fontSizePresets, activeFontSize: currentFontSize, applyGlobalFontSize } 
 const { logoutWithSplash } = useAuthTransition();
 const { showSkeleton, wrapLoad } = useSkeletonBuffer();
 
+const savingRegionPrefs = ref(false);
+const regionSyncStatusText = ref("");
+const regionSyncedToCloud = ref(true);
+
+const regionPreviewCurrency = computed(() =>
+  formatCurrencyAmount(localePrefsRef.value.currency === "JPY" ? 12345 : 12345.67, localePrefsRef.value)
+);
+const regionPreviewDate = computed(() => formatLocalizedDate(new Date(), localePrefsRef.value));
+
+const handleRegionLocaleChange = async (val) => {
+  savingRegionPrefs.value = true;
+  try {
+    await setAppLocale(val, { requestClient: request });
+    regionSyncedToCloud.value = true;
+    regionSyncStatusText.value = t("personal.regionSynced");
+  } catch {
+    regionSyncedToCloud.value = false;
+    regionSyncStatusText.value = t("personal.regionLocalOnly");
+  } finally {
+    savingRegionPrefs.value = false;
+  }
+};
+
+const persistRegionPatch = async (patch) => {
+  savingRegionPrefs.value = true;
+  try {
+    const res = await saveLocalePrefsToServer(request, patch);
+    regionSyncedToCloud.value = Boolean(res?.synced);
+    regionSyncStatusText.value = res?.synced ? t("personal.regionSynced") : t("personal.regionLocalOnly");
+  } finally {
+    savingRegionPrefs.value = false;
+  }
+};
+
+const handleRegionDateFormatChange = (val) => {
+  persistRegionPatch({ dateFormat: val });
+};
+
+const handleRegionCurrencyChange = (val) => {
+  persistRegionPatch({ currency: val });
+};
+
 const handleFontSizeChange = (val) => {
   applyGlobalFontSize(val);
-  ElMessage.success(`网站字号已切换为 ${val}`);
+  ElMessage.success(t("personal.fontSizeChanged", { label: t(`theme.fontSizes.${val}`) }));
 };
 
 const data = reactive({
   user: getStoredLoginUser(),
   form: {},
-  formVisible: false,
-  rules: {
-    username: [{ required: true, message: "请输入有效的用户名", trigger: "blur" }],
-    phone: [{ validator: validatePhoneRule, trigger: "blur" }],
-    email: [{ validator: validateEmailRule, trigger: "blur" }]
-  }
+  formVisible: false
 });
+
+const rules = computed(() => ({
+  username: [{ required: true, message: t("personal.editDialogUsernameRequired"), trigger: "blur" }],
+  phone: [{ validator: validatePhoneRule, trigger: "blur" }],
+  email: [{ validator: validateEmailRule, trigger: "blur" }]
+}));
 
 const editForm = reactive({});
 const formRef = ref();
@@ -780,14 +929,14 @@ const modelOptions = computed(() => {
 });
 
 const roleLabel = computed(() => {
-  if (data.user.perm === 15) return "超级管理员";
-  if (data.user.perm >= 10) return "系统管理员";
-  return "普通账户";
+  if (data.user.perm === 15) return t("nav.superAdminRole");
+  if (data.user.perm >= 10) return t("nav.adminRole");
+  return t("nav.userRole");
 });
 
 // 手机号与邮箱隐私脱敏展示
 const maskPhone = (phone) => {
-  if (!phone) return "未绑定手机号";
+  if (!phone) return t("personal.phoneNotBound");
   const str = String(phone).trim();
   if (str.length >= 7) {
     return str.slice(0, 3) + "****" + str.slice(-4);
@@ -796,7 +945,7 @@ const maskPhone = (phone) => {
 };
 
 const maskEmail = (email) => {
-  if (!email) return "未绑定邮箱";
+  if (!email) return t("personal.emailNotBound");
   const str = String(email).trim();
   const atIdx = str.indexOf("@");
   if (atIdx <= 0) return str;
@@ -820,18 +969,18 @@ const zodiacInfo = computed(() => {
   const md = m * 100 + d;
 
   const list = [
-    { name: "摩羯座", symbol: "♑", range: "12.22-01.19", element: "土象星座", test: (v) => v >= 1222 || v <= 119 },
-    { name: "水瓶座", symbol: "♒", range: "01.20-02.18", element: "风象星座", test: (v) => v >= 120 && v <= 218 },
-    { name: "双鱼座", symbol: "♓", range: "02.19-03.20", element: "水象星座", test: (v) => v >= 219 && v <= 320 },
-    { name: "白羊座", symbol: "♈", range: "03.21-04.19", element: "火象星座", test: (v) => v >= 321 && v <= 419 },
-    { name: "金牛座", symbol: "♉", range: "04.20-05.20", element: "土象星座", test: (v) => v >= 420 && v <= 520 },
-    { name: "双子座", symbol: "♊", range: "05.21-06.21", element: "风象星座", test: (v) => v >= 521 && v <= 621 },
-    { name: "巨蟹座", symbol: "♋", range: "06.22-07.22", element: "水象星座", test: (v) => v >= 622 && v <= 722 },
-    { name: "狮子座", symbol: "♌", range: "07.23-08.22", element: "火象星座", test: (v) => v >= 723 && v <= 822 },
-    { name: "处女座", symbol: "♍", range: "08.23-09.22", element: "土象星座", test: (v) => v >= 823 && v <= 922 },
-    { name: "天秤座", symbol: "♎", range: "09.23-10.23", element: "风象星座", test: (v) => v >= 923 && v <= 1023 },
-    { name: "天蝎座", symbol: "♏", range: "10.24-11.22", element: "水象星座", test: (v) => v >= 1024 && v <= 1122 },
-    { name: "射手座", symbol: "♐", range: "11.23-12.21", element: "火象星座", test: (v) => v >= 1123 && v <= 1221 }
+    { name: "摩羯座", symbol: "♑", range: "12.22-01.19", elementKey: "earth", test: (v) => v >= 1222 || v <= 119 },
+    { name: "水瓶座", symbol: "♒", range: "01.20-02.18", elementKey: "air", test: (v) => v >= 120 && v <= 218 },
+    { name: "双鱼座", symbol: "♓", range: "02.19-03.20", elementKey: "water", test: (v) => v >= 219 && v <= 320 },
+    { name: "白羊座", symbol: "♈", range: "03.21-04.19", elementKey: "fire", test: (v) => v >= 321 && v <= 419 },
+    { name: "金牛座", symbol: "♉", range: "04.20-05.20", elementKey: "earth", test: (v) => v >= 420 && v <= 520 },
+    { name: "双子座", symbol: "♊", range: "05.21-06.21", elementKey: "air", test: (v) => v >= 521 && v <= 621 },
+    { name: "巨蟹座", symbol: "♋", range: "06.22-07.22", elementKey: "water", test: (v) => v >= 622 && v <= 722 },
+    { name: "狮子座", symbol: "♌", range: "07.23-08.22", elementKey: "fire", test: (v) => v >= 723 && v <= 822 },
+    { name: "处女座", symbol: "♍", range: "08.23-09.22", elementKey: "earth", test: (v) => v >= 823 && v <= 922 },
+    { name: "天秤座", symbol: "♎", range: "09.23-10.23", elementKey: "air", test: (v) => v >= 923 && v <= 1023 },
+    { name: "天蝎座", symbol: "♏", range: "10.24-11.22", elementKey: "water", test: (v) => v >= 1024 && v <= 1122 },
+    { name: "射手座", symbol: "♐", range: "11.23-12.21", elementKey: "fire", test: (v) => v >= 1123 && v <= 1221 }
   ];
   return list.find((item) => item.test(md)) || null;
 });
@@ -889,7 +1038,7 @@ const handleQuickAvatarSuccess = (res) => {
     if (r.code === 200) {
       data.form.avatar = res.data;
       syncLocalStorageUser({ avatar: res.data });
-      ElMessage.success("头像已更新");
+      ElMessage.success(t("personal.avatarUpdated"));
     }
   });
 };
@@ -908,12 +1057,12 @@ const updateUserProfile = () => {
     const payload = { ...editForm, apiKey: null };
     request.put(api, payload).then((res) => {
       if (res.code === 200) {
-        ElMessage.success("个人资料已保存");
+        ElMessage.success(t("personal.saveProfileSuccess"));
         loadProfile();
         syncLocalStorageUser(editForm);
         data.formVisible = false;
       } else {
-        ElMessage.error(res.msg || "保存失败");
+        ElMessage.error(res.msg || t("personal.saveProfileFailed"));
       }
     });
   });
@@ -961,7 +1110,7 @@ const loadAiPreferences = async () => {
 const fetchAvailableModels = async () => {
   const tempKey = newApiKeyInput.value.trim();
   if (!tempKey && !hasStoredKey.value) {
-    ElMessage.warning("请先输入或保存 API Key 后再获取模型");
+    ElMessage.warning(t("personal.fetchModelsNeedKey"));
     return;
   }
   fetchingModels.value = true;
@@ -975,20 +1124,20 @@ const fetchAvailableModels = async () => {
       const models = Array.isArray(res.data.models) ? res.data.models : [];
       fetchedModels.value = models;
       if (!models.length) {
-        modelsFetchError.value = "端点返回列表为空，可在上方输入框手动输入模型 ID";
+        modelsFetchError.value = t("personal.fetchModelsEmpty");
         ElMessage.warning(modelsFetchError.value);
       } else {
         if (!aiPrefs.modelId) {
           aiPrefs.modelId = models[0].id;
         }
-        ElMessage.success(`已获取 ${models.length} 个模型`);
+        ElMessage.success(t("personal.fetchModelsOk", { count: models.length }));
       }
     } else {
-      modelsFetchError.value = res.msg || "获取模型失败";
+      modelsFetchError.value = res.msg || t("personal.fetchModelsFailed");
       ElMessage.error(modelsFetchError.value);
     }
   } catch (e) {
-    modelsFetchError.value = "获取模型失败，请检查端点地址与网络连接";
+    modelsFetchError.value = t("personal.fetchModelsNetError");
     ElMessage.error(modelsFetchError.value);
   } finally {
     fetchingModels.value = false;
@@ -1012,7 +1161,7 @@ const saveAiConfiguration = async () => {
         apiKey: trimmedKey
       });
       if (keyRes.code !== 200) {
-        ElMessage.error(keyRes.msg || "密钥保存失败");
+        ElMessage.error(keyRes.msg || t("personal.saveKeyFailed"));
         return;
       }
       hasStoredKey.value = true;
@@ -1039,9 +1188,9 @@ const saveAiConfiguration = async () => {
         brandKey: prefRes.data.brandKey,
         reasoningEffort: aiPrefs.reasoningEffort
       });
-      ElMessage.success(trimmedKey ? "API 密钥与模型配置已保存" : "模型配置已保存");
+      ElMessage.success(trimmedKey ? t("personal.saveKeyAndConfigSuccess") : t("personal.saveApiSuccess"));
     } else {
-      ElMessage.error(prefRes.msg || "模型配置保存失败");
+      ElMessage.error(prefRes.msg || t("personal.saveConfigFailed"));
     }
   } finally {
     savingAiConfig.value = false;
@@ -1064,9 +1213,9 @@ const clearStoredApiKey = async () => {
       hasStoredKey.value = false;
       newApiKeyInput.value = "";
       syncLocalStorageUser();
-      ElMessage.success("已清除存储的 API 密钥");
+      ElMessage.success(t("personal.clearApiSuccess"));
     } else {
-      ElMessage.error(res.msg || "操作失败");
+      ElMessage.error(res.msg || t("personal.clearKeyFailed"));
     }
   } finally {
     savingKey.value = false;
@@ -1083,7 +1232,7 @@ const submittingDeleteAccount = ref(false);
 const handleDeleteAccountClick = () => {
   if (deleteClickCount.value === 0) {
     deleteClickCount.value = 1;
-    ElMessage.warning('危险操作：请再次点击按钮以确认打开注销验证');
+    ElMessage.warning(t('personal.deregisterDoubleClickWarn'));
     clearTimeout(deleteClickTimer);
     deleteClickTimer = setTimeout(() => {
       deleteClickCount.value = 0;
@@ -1098,7 +1247,7 @@ const handleDeleteAccountClick = () => {
 
 const submitDeleteAccount = async () => {
   if (!deleteAccountPwd.value.trim()) {
-    ElMessage.warning('请输入密码以完成身份验证');
+    ElMessage.warning(t('personal.deregisterMissingPwdWarn'));
     return;
   }
   submittingDeleteAccount.value = true;
@@ -1111,17 +1260,17 @@ const submitDeleteAccount = async () => {
       deleteAccountDialogVisible.value = false;
       logoutWithSplash({
         notifyBackend: false,
-        hint: '账户已进入 7 天注销冷静期，正在退回安全登录…',
+        hint: t('personal.deregisterCoolingHint'),
         onAfterReveal: () => {
-          ElMessage.success('已开启 7 天注销冷静期，期间重新登录可随时取消注销');
+          ElMessage.success(t('personal.deregisterCoolingSuccess'));
         }
       });
     } else {
-      ElMessage.error(res.msg || '注销失败，请核对密码是否正确');
+      ElMessage.error(res.msg || t('personal.deregisterFailed'));
     }
   } catch (err) {
     submittingDeleteAccount.value = false;
-    ElMessage.error(err?.response?.data?.msg || '网络异常，注销失败');
+    ElMessage.error(err?.response?.data?.msg || t('personal.deregisterNetError'));
   }
 };
 
@@ -1157,22 +1306,22 @@ const pwdForm = reactive({
 
 const validateConfirmPwd = (rule, value, callback) => {
   if (!value) {
-    callback(new Error("请再次确认新密码"));
+    callback(new Error(t("personal.pwdConfirmRequired")));
   } else if (value !== pwdForm.newPwd) {
-    callback(new Error("两次输入的新密码不一致"));
+    callback(new Error(t("personal.pwdConfirmMismatch")));
   } else {
     callback();
   }
 };
 
-const pwdRules = {
-  pwd: [{ required: true, message: "请输入当前旧密码", trigger: "blur" }],
+const pwdRules = computed(() => ({
+  pwd: [{ required: true, message: t("personal.pwdOldRequired"), trigger: "blur" }],
   newPwd: [
-    { required: true, message: "请输入新密码", trigger: "blur" },
+    { required: true, message: t("personal.pwdNewRequired"), trigger: "blur" },
     { validator: validatePasswordRule, trigger: "blur" }
   ],
   confirmPwd: [{ validator: validateConfirmPwd, trigger: "blur" }]
-};
+}));
 
 const openPwdDialog = () => {
   pwdForm.pwd = "";
@@ -1199,13 +1348,13 @@ const submitPwdChange = () => {
         if (res.code === 200) {
           pwdDialogVisible.value = false;
           logoutWithSplash({
-            hint: "密码已更新，正在安全退出会话…",
+            hint: t("personal.pwdUpdatingHint"),
             onAfterReveal: () => {
-              ElMessage.success("密码修改成功，请重新登录");
+              ElMessage.success(t("personal.updatePwdSuccess"));
             }
           });
         } else {
-          ElMessage.error(res.msg || "密码修改失败");
+          ElMessage.error(res.msg || t("personal.pwdUpdateFailed"));
         }
       })
       .finally(() => {
@@ -1225,9 +1374,21 @@ watch(
   { immediate: true }
 );
 
+const scrollToRegionIfNeeded = () => {
+  if (route.hash === "#region-settings") {
+    nextTick(() => {
+      document.getElementById("region-settings")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }
+};
+
+watch(() => route.hash, scrollToRegionIfNeeded);
+
 onMounted(() => {
   applyGlobalFontSize(currentFontSize.value);
-  wrapLoad(() => Promise.all([loadProfile(), loadAiPreferences(), loadLoginSessions()]));
+  wrapLoad(() => Promise.all([loadProfile(), loadAiPreferences(), loadLoginSessions()])).then(() => {
+    scrollToRegionIfNeeded();
+  });
 });
 </script>
 
@@ -2007,5 +2168,142 @@ html.dark .bio-showcase-box {
 .sessions-icon-box {
   background: rgba(14, 165, 233, 0.12) !important;
   color: #0284c7 !important;
+}
+
+/* ==================== 方案 B：语言与地区设置卡片 ==================== */
+.region-settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.region-panel-head {
+  margin-bottom: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--table-border-color, #d3e1f4);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+html.dark .region-panel-head {
+  border-bottom-color: var(--table-border-color, #1e2c46);
+}
+
+.region-icon-box {
+  background: rgba(59, 130, 246, 0.12) !important;
+  color: var(--el-color-primary, #1677ff) !important;
+}
+
+.region-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: calc(11.5px * var(--app-font-scale, 1));
+  font-weight: 600;
+  color: #059669;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  white-space: nowrap;
+}
+
+html.dark .region-sync-pill {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.14);
+}
+
+.region-sync-pill .sync-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.region-sync-pill.is-local {
+  color: #d97706;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.28);
+}
+
+.region-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 780px) {
+  .region-controls-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.region-field-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.region-field-label {
+  font-size: calc(12px * var(--app-font-scale, 1));
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+
+.region-select {
+  width: 100%;
+}
+
+.region-lang-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.region-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--table-row-alt-bg, #eef4fc);
+  border: 1px dashed rgba(var(--theme-rgb), 0.3);
+}
+
+html.dark .region-preview-bar {
+  background: var(--table-row-alt-bg, #101829);
+  border-color: rgba(var(--theme-rgb), 0.32);
+}
+
+.region-preview-label {
+  font-size: calc(11.5px * var(--app-font-scale, 1));
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+
+.region-preview-values {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
+  color: var(--el-text-color-primary);
+}
+
+.preview-chip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(var(--theme-rgb), 0.08);
+}
+
+.preview-chip.is-money {
+  color: var(--el-color-primary);
+  font-weight: 700;
 }
 </style>
