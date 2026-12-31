@@ -13,8 +13,8 @@
           <el-icon><Bell /></el-icon>
         </span>
         <div class="board-title-meta">
-          <h3 class="board-title">{{ title }}</h3>
-          <span class="board-count-chip num-font" v-if="notices.length">{{ notices.length }} 条动态</span>
+          <h3 class="board-title">{{ displayTitle }}</h3>
+          <span class="board-count-chip num-font" v-if="notices.length">{{ t('noticeBoard.countChip', { count: notices.length }) }}</span>
         </div>
       </div>
 
@@ -24,8 +24,8 @@
               circle
               size="small"
               class="nav-circle-btn"
-              aria-label="上一条公告"
-              title="上一条"
+              :aria-label="t('noticeBoard.prevAria')"
+              :title="t('noticeBoard.prevTitle')"
               @click="goStep(-1, 'down')"
           >
             <el-icon><ArrowUp /></el-icon>
@@ -35,8 +35,8 @@
               circle
               size="small"
               class="nav-circle-btn"
-              aria-label="下一条公告"
-              title="下一条"
+              :aria-label="t('noticeBoard.nextAria')"
+              :title="t('noticeBoard.nextTitle')"
               @click="goStep(1, 'up')"
           >
             <el-icon><ArrowDown /></el-icon>
@@ -49,7 +49,7 @@
             class="all-notices-btn"
             @click="openAllDialog"
         >
-          全部公告
+          {{ t('noticeBoard.allBtn') }}
         </el-button>
       </div>
     </div>
@@ -61,7 +61,7 @@
             class="spotlight-viewport"
             role="button"
             tabindex="0"
-            :aria-label="`查看公告：${activeNotice.title}`"
+            :aria-label="t('noticeBoard.viewNoticeAria', { title: activeNotice.title })"
             @click="openDetail(activeIndex)"
             @keydown.enter.prevent="openDetail(activeIndex)"
         >
@@ -69,13 +69,13 @@
             <div :key="`${activeNotice.id}-${activeIndex}`" class="spotlight-slide">
               <div class="slide-meta-row">
                 <div class="slide-badges">
-                  <span v-if="activeIndex === 0" class="latest-badge">最新</span>
+                  <span v-if="activeIndex === 0" class="latest-badge">{{ t('noticeBoard.latestBadge') }}</span>
                   <span class="seq-badge num-font">#{{ String(activeIndex + 1).padStart(2, '0') }}</span>
                 </div>
                 <div class="slide-time-author num-font">
                   <span v-if="activeNotice.user">{{ activeNotice.user }}</span>
                   <span v-if="activeNotice.user && activeNotice.time" class="meta-dot">·</span>
-                  <span v-if="activeNotice.time">{{ activeNotice.time }}</span>
+                  <span v-if="activeNotice.time">{{ formatNoticeTime(activeNotice.time) }}</span>
                 </div>
               </div>
 
@@ -83,7 +83,7 @@
               <p class="slide-content">{{ activeNotice.content }}</p>
 
               <div class="slide-foot">
-                <span class="read-more-link">查看完整公告 →</span>
+                <span class="read-more-link">{{ t('noticeBoard.readMore') }}</span>
               </div>
             </div>
           </Transition>
@@ -108,7 +108,7 @@
           v-if="notices.length > 1"
           ref="queueListRef"
           class="stage-queue-list"
-          aria-label="公告快捷列表"
+          :aria-label="t('noticeBoard.quickListAria')"
       >
         <button
             v-for="(item, idx) in notices"
@@ -121,9 +121,9 @@
           <span class="queue-idx num-font">{{ String(idx + 1).padStart(2, '0') }}</span>
           <div class="queue-text">
             <div class="queue-item-title">{{ item.title }}</div>
-            <div class="queue-item-time num-font">{{ item.time }}</div>
+            <div class="queue-item-time num-font">{{ formatNoticeTime(item.time) }}</div>
           </div>
-          <span v-if="idx === 0" class="queue-new-dot" title="最新公告"></span>
+          <span v-if="idx === 0" class="queue-new-dot" :title="t('noticeBoard.latestTitle')"></span>
         </button>
       </div>
     </div>
@@ -135,19 +135,19 @@
           type="button"
           class="dot-pill"
           :class="{ 'is-active': idx === activeIndex }"
-          :aria-label="`切换到第 ${idx + 1} 条公告`"
+          :aria-label="t('noticeBoard.dotAria', { index: idx + 1 })"
           @click="jumpToIndex(idx)"
       ></button>
     </div>
 
     <div v-if="!notices.length" class="board-empty">
-      <el-empty description="暂无平台系统公告" :image-size="64" />
+      <el-empty :description="t('noticeBoard.emptyDesc')" :image-size="64" />
     </div>
 
     <!-- 单条公告全文阅读弹窗 -->
     <el-dialog
         v-model="detailVisible"
-        title="平台公告详情"
+        :title="t('noticeBoard.detailTitle')"
         width="min(calc(580px * var(--app-font-scale, 1)), 92vw)"
         align-center
         append-to-body
@@ -157,8 +157,8 @@
         <div class="detail-head">
           <h3 class="detail-title">{{ detailNotice.title }}</h3>
           <div class="detail-meta num-font">
-            <span>发布者：{{ detailNotice.user || '系统管理员' }}</span>
-            <span v-if="detailNotice.time">发布时间：{{ detailNotice.time }}</span>
+            <span>{{ t('noticeBoard.publisher', { name: detailNotice.user || t('noticeBoard.systemAdmin') }) }}</span>
+            <span v-if="detailNotice.time">{{ t('noticeBoard.publishTime', { time: formatNoticeTime(detailNotice.time) }) }}</span>
           </div>
         </div>
         <div class="detail-body">{{ detailNotice.content }}</div>
@@ -166,11 +166,11 @@
       <template #footer>
         <div class="dialog-footer-bar">
           <div v-if="notices.length > 1" class="detail-switch-btns">
-            <el-button size="small" plain @click="switchDetail(-1)">上一条</el-button>
+            <el-button size="small" plain @click="switchDetail(-1)">{{ t('noticeBoard.prevTitle') }}</el-button>
             <span class="index-badge num-font">{{ detailIndex + 1 }} / {{ notices.length }}</span>
-            <el-button size="small" plain @click="switchDetail(1)">下一条</el-button>
+            <el-button size="small" plain @click="switchDetail(1)">{{ t('noticeBoard.nextTitle') }}</el-button>
           </div>
-          <el-button type="primary" @click="detailVisible = false">关闭</el-button>
+          <el-button type="primary" @click="detailVisible = false">{{ t('common.close') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -178,7 +178,7 @@
     <!-- 全部公告总览弹窗 -->
     <el-dialog
         v-model="allVisible"
-        title="全部平台公告"
+        :title="t('noticeBoard.allTitle')"
         width="min(calc(640px * var(--app-font-scale, 1)), 92vw)"
         align-center
         append-to-body
@@ -194,17 +194,17 @@
         >
           <div class="all-card-head">
             <div class="all-card-title-row">
-              <span v-if="idx === 0" class="latest-badge">最新</span>
+              <span v-if="idx === 0" class="latest-badge">{{ t('noticeBoard.latestBadge') }}</span>
               <span class="all-card-title">{{ item.title }}</span>
             </div>
-            <span class="all-card-time num-font">{{ item.time }}</span>
+            <span class="all-card-time num-font">{{ formatNoticeTime(item.time) }}</span>
           </div>
           <p class="all-card-content">{{ item.content }}</p>
-          <div class="all-card-foot">发布者：{{ item.user || '系统管理员' }}</div>
+          <div class="all-card-foot">{{ t('noticeBoard.publisher', { name: item.user || t('noticeBoard.systemAdmin') }) }}</div>
         </div>
       </div>
       <template #footer>
-        <el-button type="primary" @click="allVisible = false">关闭</el-button>
+        <el-button type="primary" @click="allVisible = false">{{ t('common.close') }}</el-button>
       </template>
     </el-dialog>
   </section>
@@ -212,8 +212,14 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ArrowDown, ArrowUp, Bell } from '@element-plus/icons-vue'
 import { stepNoticeIndex } from '@/utils/homeDashboard.js'
+import { localePrefsRef } from '@/i18n/index.js'
+import { formatLocalizedDate } from '@/utils/localePrefs.js'
+
+const { t } = useI18n()
+const formatNoticeTime = (raw) => (raw ? formatLocalizedDate(raw, { ...localePrefsRef.value, withTime: true }) : '')
 
 const props = defineProps({
   notices: {
@@ -226,9 +232,11 @@ const props = defineProps({
   },
   title: {
     type: String,
-    default: '平台公告',
+    default: '',
   },
 })
+
+const displayTitle = computed(() => props.title || t('noticeBoard.defaultTitle'))
 
 const activeIndex = ref(0)
 const cycleKey = ref(0)

@@ -12,10 +12,10 @@
           class="donut-reset-chip"
           @click="clearLock"
         >
-          查看总览
+          {{ t('dashboard.donutResetView') }}
         </button>
         <span class="donut-count-pill num-font">
-          {{ normalized.items.length > 0 ? `共 ${normalized.items.length} 项` : '暂无数据' }}
+          {{ normalized.items.length > 0 ? t('dashboard.donutCountItems', { count: normalized.items.length }) : t('dashboard.donutEmptyTitle') }}
         </span>
       </div>
     </header>
@@ -63,7 +63,7 @@
             </span>
             <span class="rank-metrics num-font">
               <span class="rank-pct">{{ item.pctText }}</span>
-              <span class="rank-amt">{{ props.valueType === 'count' ? formatChartCount(item.value, props.unitLabel) : formatChartMoney(item.value) }}</span>
+              <span class="rank-amt">{{ props.valueType === 'count' ? formatChartCount(item.value, unitLabelDisplay, currentLocaleRef) : formatChartMoney(item.value, undefined, localePrefsRef) }}</span>
             </span>
           </div>
           <div class="rank-track">
@@ -79,8 +79,8 @@
       </div>
 
       <div v-else class="donut-empty-aside">
-        <span class="empty-aside-title">{{ emptyHint }}</span>
-        <span class="empty-aside-desc">支持鼠标悬停或点击榜单联动聚焦明细</span>
+        <span class="empty-aside-title">{{ emptyHintDisplay }}</span>
+        <span class="empty-aside-desc">{{ t('dashboard.donutEmptyAsideDesc') }}</span>
       </div>
     </div>
   </section>
@@ -88,12 +88,15 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as echarts from 'echarts/core'
 import { PieChart } from 'echarts/charts'
 import { TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { useDark } from '@vueuse/core'
 import { getChartFontScale } from '@/utils/theme.js'
+import { currentLocaleRef, localePrefsRef } from '@/i18n/index.js'
+import { translateCategoryName, translatePaymentChannel } from '@/i18n/enums.js'
 import {
   DEFAULT_EXPENSE_PALETTE,
   buildModernDonutOption,
@@ -105,18 +108,25 @@ import {
 
 echarts.use([PieChart, TooltipComponent, CanvasRenderer])
 
+const { t } = useI18n()
+
 const props = defineProps({
   title: { type: String, required: true },
   subtitle: { type: String, default: '' },
-  summaryLabel: { type: String, default: '累计合计' },
-  emptyHint: { type: String, default: '暂无有效收支记录' },
+  summaryLabel: { type: String, default: '' },
+  emptyHint: { type: String, default: '' },
   items: { type: Array, default: () => [] },
   palette: { type: Array, default: () => DEFAULT_EXPENSE_PALETTE },
   labelKey: { type: String, default: 'category' },
   valueKey: { type: String, default: 'amount' },
   valueType: { type: String, default: 'money' },
-  unitLabel: { type: String, default: '笔' }
+  unitLabel: { type: String, default: '' },
+  itemKind: { type: String, default: 'raw' }
 })
+
+const summaryLabelDisplay = computed(() => props.summaryLabel || t('dashboard.donutSummaryDefault'))
+const emptyHintDisplay = computed(() => props.emptyHint || t('dashboard.donutEmptyTitle'))
+const unitLabelDisplay = computed(() => props.unitLabel || (props.valueType === 'count' ? t('dashboard.billsUnit') : ''))
 
 const isDark = useDark()
 const chartRef = ref(null)
@@ -129,8 +139,27 @@ let resizeObserver = null
 let resizeRaf = null
 let pendingOptionUpdate = false
 
+const translatedItems = computed(() => {
+  const lang = currentLocaleRef.value
+  const source = Array.isArray(props.items) ? props.items : []
+  if (props.itemKind === 'raw') return source
+  return source.map((item) => {
+    const rawName = item?.[props.labelKey] ?? item?.name ?? ''
+    const nextName =
+      props.itemKind === 'category'
+        ? translateCategoryName(rawName, lang)
+        : props.itemKind === 'channel'
+        ? translatePaymentChannel(rawName, lang)
+        : rawName
+    return {
+      ...item,
+      [props.labelKey]: nextName
+    }
+  })
+})
+
 const normalized = computed(() =>
-  normalizeDonutItems(props.items, {
+  normalizeDonutItems(translatedItems.value, {
     palette: props.palette,
     labelKey: props.labelKey,
     valueKey: props.valueKey
@@ -149,11 +178,12 @@ const activeIndex = computed(() => {
 
 const centerReadout = computed(() =>
   resolveDonutCenterReadout(normalized.value, activeIndex.value, {
-    summaryLabel: props.summaryLabel,
-    emptyTitle: '暂无数据',
-    emptyHint: props.emptyHint,
+    summaryLabel: summaryLabelDisplay.value,
+    emptyTitle: t('dashboard.donutEmptyTitle'),
+    emptyHint: emptyHintDisplay.value,
     valueType: props.valueType,
-    unitLabel: props.unitLabel
+    unitLabel: unitLabelDisplay.value,
+    locale: currentLocaleRef.value
   })
 )
 
@@ -202,7 +232,7 @@ const renderChart = () => {
       isDark: isDark.value,
       fontScale: fontScale.value,
       valueType: props.valueType,
-      unitLabel: props.unitLabel
+      unitLabel: unitLabelDisplay.value
     }),
     true
   )
@@ -250,7 +280,7 @@ const handleAccentThemeChange = () => {
 }
 
 watch(
-  () => [props.items, props.palette, isDark.value],
+  () => [props.items, props.palette, isDark.value, localePrefsRef.value],
   () => {
     if (lockedIndex.value !== null && lockedIndex.value >= normalized.value.items.length) {
       lockedIndex.value = null

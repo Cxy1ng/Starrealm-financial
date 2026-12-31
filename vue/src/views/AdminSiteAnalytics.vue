@@ -6,18 +6,18 @@
       <header class="dashboard-toolbar">
         <div class="toolbar-title-area">
           <div class="title-line">
-            <h2 class="page-title">数据看板</h2>
-            <span class="range-tag num-font">{{ overview.rangeMeta?.label || '近 90 天' }}</span>
+            <h2 class="page-title">{{ t('dashboard.title') }}</h2>
+            <span class="range-tag num-font">{{ rangeBadgeLabel }}</span>
           </div>
           <p class="page-subtitle">
-            全站注册活跃、会话状态、模块操作密度及内容合规聚合监控
+            {{ t('dashboard.subtitleAdmin') }}
           </p>
         </div>
 
         <div class="toolbar-controls">
-          <div class="period-seg-group" role="tablist" aria-label="统计周期">
+          <div class="period-seg-group" role="tablist" :aria-label="t('dashboard.periodAria')">
             <button
-              v-for="opt in RANGE_OPTIONS"
+              v-for="opt in rangeOptions"
               :key="opt.key"
               type="button"
               class="period-seg-btn"
@@ -32,60 +32,60 @@
             circle
             :icon="Refresh"
             :loading="loading"
-            title="刷新数据"
-            aria-label="刷新数据"
+            :title="t('dashboard.refreshData')"
+            :aria-label="t('dashboard.refreshData')"
             @click="fetchOverview"
           />
         </div>
       </header>
 
-      <!-- 全站核心聚合指标（严格不穿透个人流水内容） -->
+      <!-- 全站核心指标 -->
       <section class="kpi-grid">
         <article class="kpi-card">
           <div class="kpi-head">
-            <span>注册账户 / 近 7 日活跃</span>
+            <span>{{ t('dashboard.adminUsersActiveTitle') }}</span>
             <span class="kpi-badge is-good num-font">
-              活跃率 {{ Number(overview.summary?.activeRate7d || 0).toFixed(1) }}%
+              {{ t('dashboard.adminActiveRate', { rate: Number(overview.summary?.activeRate7d || 0).toFixed(1) }) }}
             </span>
           </div>
           <div class="kpi-value num-font">
             {{ overview.summary?.userCount || 0 }} / {{ overview.summary?.recentActiveUsers7d || 0 }}
           </div>
           <div class="kpi-sub num-font">
-            普通管理员 {{ overview.summary?.adminCount || 0 }} · 超级管理员 {{ overview.summary?.superAdminCount || 0 }}
+            {{ t('dashboard.adminSubRoles', { admins: overview.summary?.adminCount || 0, superAdmins: overview.summary?.superAdminCount || 0 }) }}
           </div>
         </article>
 
         <article class="kpi-card">
           <div class="kpi-head">
-            <span>当前在线可信会话</span>
-            <span class="kpi-badge is-primary">实时</span>
+            <span>{{ t('dashboard.adminOnlineSessions') }}</span>
+            <span class="kpi-badge is-primary">{{ t('dashboard.realtimeBadge') }}</span>
           </div>
-          <div class="kpi-value num-font">{{ overview.summary?.activeSessionCount || 0 }} 个</div>
+          <div class="kpi-value num-font">{{ t('dashboard.countSessions', { count: overview.summary?.activeSessionCount || 0 }) }}</div>
           <div class="kpi-sub num-font">
-            7 天免登占 {{ Number(overview.summary?.rememberMeRatio || 0).toFixed(1) }}% · 同端替旧 {{ overview.summary?.autoReplacedCount || 0 }} 次
+            {{ t('dashboard.rememberAndReplaced', { ratio: Number(overview.summary?.rememberMeRatio || 0).toFixed(1), replaced: overview.summary?.autoReplacedCount || 0 }) }}
           </div>
         </article>
 
         <article class="kpi-card">
           <div class="kpi-head">
-            <span>周期全站新增流水</span>
-            <span class="kpi-badge is-primary num-font">{{ overview.rangeMeta?.days || 90 }} 天</span>
+            <span>{{ t('dashboard.adminNewRecords') }}</span>
+            <span class="kpi-badge is-primary num-font">{{ t('dashboard.daysBadge', { days: overview.rangeMeta?.days || 90 }) }}</span>
           </div>
-          <div class="kpi-value num-font">{{ formatChartCount(overview.summary?.totalNewBills, '笔') }}</div>
+          <div class="kpi-value num-font">{{ formatChartCount(overview.summary?.totalNewBills, t('dashboard.billsUnit'), currentLocaleRef) }}</div>
           <div class="kpi-sub num-font">
-            存钱明细与博客新增 {{ overview.summary?.totalNewPlanAndBlogs || 0 }} 笔
+            {{ t('dashboard.otherWritesSub', { count: overview.summary?.totalNewPlanAndBlogs || 0 }) }}
           </div>
         </article>
 
         <article class="kpi-card">
           <div class="kpi-head">
-            <span>小黑屋与账号合规治理</span>
-            <span class="kpi-badge is-warn num-font">风控状态</span>
+            <span>{{ t('dashboard.adminGovTitle') }}</span>
+            <span class="kpi-badge is-warn num-font">{{ t('dashboard.currentStateBadge') }}</span>
           </div>
-          <div class="kpi-value num-font">小黑屋 {{ overview.summary?.hiddenTotalCount || 0 }} 例</div>
+          <div class="kpi-value num-font">{{ t('dashboard.hiddenCasesValue', { count: overview.summary?.hiddenTotalCount || 0 }) }}</div>
           <div class="kpi-sub num-font">
-            AI 受限 {{ overview.summary?.aiBannedCount || 0 }} 人 · 账号封禁 {{ overview.summary?.accountBannedCount || 0 }} 人
+            {{ t('dashboard.bannedSub', { ai: overview.summary?.aiBannedCount || 0, acc: overview.summary?.accountBannedCount || 0 }) }}
           </div>
         </article>
       </section>
@@ -95,47 +95,46 @@
         <article class="chart-panel span-7">
           <div class="chart-card-head">
             <div class="chart-title-block">
-              <h3 class="chart-title">全站每日活跃会话与业务写入趋势</h3>
-              <p class="chart-desc">聚合每日活跃登录账户与账单 / 存钱 / 博客新增笔数</p>
+              <h3 class="chart-title">{{ t('dashboard.dailyActiveWritesTitle') }}</h3>
+              <p class="chart-desc">{{ t('dashboard.dailyActiveWritesDesc') }}</p>
             </div>
-            <span class="chart-chip">双轴趋势</span>
           </div>
 
           <EChartCanvas
             :build-option="buildDualTrendOpt"
-            :watch-source="overview.dailyTrend"
+            :watch-source="adminWatchStamp"
             height="340px"
             :is-empty="!overview.dailyTrend?.dates?.length"
-            empty-text="当前周期暂无站内活跃趋势记录"
+            :empty-text="t('dashboard.dailyActiveWritesEmpty')"
           />
         </article>
 
         <article class="chart-panel span-5">
           <div class="chart-card-head">
             <div class="chart-title-block">
-              <h3 class="chart-title">模块 × 星期 站点写操作密度矩阵</h3>
-              <p class="chart-desc">基于全站审计记录统计六大模块在一周内的分布</p>
+              <h3 class="chart-title">{{ t('dashboard.moduleMatrixTitle') }}</h3>
+              <p class="chart-desc">{{ t('dashboard.moduleMatrixDesc') }}</p>
             </div>
-            <span class="chart-chip">Matrix</span>
           </div>
 
           <EChartCanvas
             :build-option="buildMatrixOpt"
-            :watch-source="overview.moduleMatrix"
+            :watch-source="adminWatchStamp"
             height="340px"
             :is-empty="!overview.moduleMatrix?.cells?.length"
-            empty-text="当前周期暂无审计操作矩阵数据"
+            :empty-text="t('dashboard.moduleMatrixEmpty')"
           />
         </article>
 
         <article class="chart-panel span-6">
           <ModernDonutChart
-            title="全站账单采集来源构成"
-            :subtitle="`${overview.rangeMeta?.label || '当前周期'}按支付平台聚合统计`"
-            summary-label="总采集笔数"
+            :title="t('dashboard.adminChannelDonutTitle')"
+            :subtitle="t('dashboard.adminChannelDonutSub')"
+            :summary-label="t('dashboard.adminTotalCountLabel')"
             value-type="count"
-            unit-label="笔"
-            empty-hint="所选周期暂无全站账单数据"
+            :unit-label="t('dashboard.billsUnit')"
+            :empty-hint="t('dashboard.adminChannelEmpty')"
+            item-kind="channel"
             :items="overview.billChannels || []"
             :palette="['#10b981', '#1677ff', '#6366f1', '#f59e0b', '#06b6d4']"
           />
@@ -144,18 +143,17 @@
         <article class="chart-panel span-6">
           <div class="chart-card-head">
             <div class="chart-title-block">
-              <h3 class="chart-title">全站内容审核与冷静期治理闭环</h3>
-              <p class="chart-desc">展示陶片放逐撤回状态与小黑屋整改重发统计</p>
+              <h3 class="chart-title">{{ t('dashboard.govChartTitle') }}</h3>
+              <p class="chart-desc">{{ t('dashboard.govChartDesc') }}</p>
             </div>
-            <span class="chart-chip">治理闭环</span>
           </div>
 
           <EChartCanvas
             :build-option="buildGovOpt"
-            :watch-source="overview.governance"
+            :watch-source="adminWatchStamp"
             height="278px"
             :is-empty="!overview.governance?.items?.length"
-            empty-text="暂无治理与冷静期操作数据"
+            :empty-text="t('dashboard.govChartEmpty')"
           />
         </article>
       </section>
@@ -164,7 +162,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as echarts from 'echarts/core'
 import { BarChart, LineChart, HeatmapChart } from 'echarts/charts'
 import {
@@ -182,6 +181,8 @@ import EChartCanvas from '@/components/charts/EChartCanvas.vue'
 import ModernDonutChart from '@/components/charts/ModernDonutChart.vue'
 import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import { request } from '@/utils/request.js'
+import { currentLocaleRef, localePrefsRef } from '@/i18n/index.js'
+import { translateRangeLabel } from '@/i18n/enums.js'
 import {
   buildAdminDualTrendOption,
   buildAdminGovernanceOption,
@@ -202,12 +203,14 @@ echarts.use([
   CanvasRenderer
 ])
 
-const RANGE_OPTIONS = [
-  { key: '30d', label: '近 30 天' },
-  { key: '90d', label: '近 90 天' },
-  { key: '365d', label: '近 1 年' },
-  { key: 'all', label: '全部' }
-]
+const { t } = useI18n()
+
+const rangeOptions = computed(() => [
+  { key: '30d', label: t('dashboard.range30d') },
+  { key: '90d', label: t('dashboard.range90d') },
+  { key: '365d', label: t('dashboard.range365d') },
+  { key: 'all', label: t('dashboard.rangeAll') }
+])
 
 const { showSkeleton, wrapLoad } = useSkeletonBuffer()
 const activeRange = ref('all')
@@ -220,6 +223,17 @@ const overview = ref({
   moduleMatrix: {},
   billChannels: [],
   governance: {}
+})
+
+const rangeBadgeLabel = computed(() => {
+  const raw = overview.value.rangeMeta?.label
+  return raw ? translateRangeLabel(raw, currentLocaleRef.value) : t('dashboard.defaultRange90d')
+})
+
+const adminWatchStamp = computed(() => {
+  const lp = localePrefsRef.value || {}
+  const ov = overview.value || {}
+  return `${lp.locale || ''}::${lp.currency || ''}::${ov.rangeMeta?.rangeKey || ''}::${(ov.dailyTrend?.dates || []).length}::${(ov.moduleMatrix?.cells || []).length}::${(ov.governance?.items || []).length}::${ov.summary?.totalNewBills || 0}`
 })
 
 const buildDualTrendOpt = (tokens) =>

@@ -6,46 +6,46 @@
           <el-icon :size="18"><TrendCharts /></el-icon>
         </div>
         <div>
-          <h3 class="panel-title">全站使用概况与活跃轨迹</h3>
-          <span class="panel-sub">近 180 天账单记账、存钱入账与博客创作记录</span>
+          <h3 class="panel-title">{{ t('activityCard.title') }}</h3>
+          <span class="panel-sub">{{ t('activityCard.sub') }}</span>
         </div>
       </div>
 
       <span class="activity-days-pill num-font">
-        活跃 {{ activity.activeDays180 || 0 }} 天
+        {{ t('activityCard.activeDaysPill', { days: activity.activeDays180 || 0 }) }}
       </span>
     </div>
 
     <div class="activity-metrics-grid">
       <div class="activity-metric-tile">
-        <span class="tile-label">累计有效账单</span>
-        <span class="tile-value num-font">{{ formatChartCount(activity.billCount, '笔') }}</span>
-        <span class="tile-sub">常用渠道：{{ activity.topPaymentChannel || '暂无' }}</span>
+        <span class="tile-label">{{ t('activityCard.validBills') }}</span>
+        <span class="tile-value num-font">{{ formattedBillCount }}</span>
+        <span class="tile-sub">{{ t('activityCard.topChannel', { channel: topChannelDisplay }) }}</span>
       </div>
 
       <div class="activity-metric-tile">
-        <span class="tile-label">存钱计划与入账</span>
-        <span class="tile-value num-font">{{ activity.planTotalCount || 0 }} 项 · {{ activity.planDetailCount || 0 }} 笔</span>
-        <span class="tile-sub">已达标 {{ activity.planCompletedCount || 0 }} 项 · 累计 {{ formatChartMoney(activity.planTotalSaved) }}</span>
+        <span class="tile-label">{{ t('activityCard.savingPlans') }}</span>
+        <span class="tile-value num-font">{{ t('activityCard.planCountSummary', { plans: activity.planTotalCount || 0, entries: activity.planDetailCount || 0 }) }}</span>
+        <span class="tile-sub">{{ t('activityCard.planSubSummary', { completed: activity.planCompletedCount || 0, amount: formattedTotalSaved }) }}</span>
       </div>
 
       <div class="activity-metric-tile">
-        <span class="tile-label">理财博客创作</span>
-        <span class="tile-value num-font">{{ activity.blogTotalCount || 0 }} 篇</span>
-        <span class="tile-sub">公开 {{ activity.blogPublicCount || 0 }} · 私有 {{ activity.blogPrivateCount || 0 }} · 浏览 {{ activity.blogViewTotal || 0 }}</span>
+        <span class="tile-label">{{ t('activityCard.financeBlogs') }}</span>
+        <span class="tile-value num-font">{{ t('activityCard.blogCountSummary', { count: activity.blogTotalCount || 0 }) }}</span>
+        <span class="tile-sub">{{ t('activityCard.blogSubSummary', { pub: activity.blogPublicCount || 0, priv: activity.blogPrivateCount || 0, views: activity.blogViewTotal || 0 }) }}</span>
       </div>
 
       <div class="activity-metric-tile">
-        <span class="tile-label">会话与误操作撤回</span>
-        <span class="tile-value num-font">{{ activity.activeSessionCount || 0 }} 台在线</span>
-        <span class="tile-sub">自助撤回 {{ activity.userRollbackCount || 0 }} 次</span>
+        <span class="tile-label">{{ t('activityCard.onlineAndUndo') }}</span>
+        <span class="tile-value num-font">{{ t('activityCard.onlineSummary', { count: activity.activeSessionCount || 0 }) }}</span>
+        <span class="tile-sub">{{ t('activityCard.undoSummary', { count: activity.userRollbackCount || 0 }) }}</span>
       </div>
     </div>
 
     <!-- 类 GitHub 贡献点阵热力图（随当前明暗与四套主题色渐变联动） -->
     <div class="gh-heatmap-box">
       <div v-if="!loading && (!activity.calendarDays || activity.calendarDays.length === 0)" class="gh-empty">
-        暂无近 180 天活跃记录
+        {{ t('activityCard.empty180d') }}
       </div>
 
       <template v-else>
@@ -54,11 +54,11 @@
             <div class="gh-weekday-col" aria-hidden="true">
               <span class="gh-wd-spacer"></span>
               <span class="gh-wd-label"></span>
-              <span class="gh-wd-label">一</span>
+              <span class="gh-wd-label">{{ t('activityCard.weekdayMon') }}</span>
               <span class="gh-wd-label"></span>
-              <span class="gh-wd-label">三</span>
+              <span class="gh-wd-label">{{ t('activityCard.weekdayWed') }}</span>
               <span class="gh-wd-label"></span>
-              <span class="gh-wd-label">五</span>
+              <span class="gh-wd-label">{{ t('activityCard.weekdayFri') }}</span>
               <span class="gh-wd-label"></span>
             </div>
 
@@ -78,12 +78,12 @@
                 >
                   <template #content>
                     <div class="gh-tooltip num-font">
-                      <div class="gh-tip-date">{{ day.date }}</div>
-                      <div v-if="day.total === 0" class="gh-tip-sub">当日暂无活跃记录</div>
+                      <div class="gh-tip-date">{{ formatLocalizedDate(day.date, localePrefsRef) }}</div>
+                      <div v-if="day.total === 0" class="gh-tip-sub">{{ t('activityCard.tooltipNoRecord') }}</div>
                       <template v-else>
-                        <div>共活跃 <strong>{{ day.total }}</strong> 次</div>
+                        <div>{{ t('activityCard.tooltipTotalPrefix') }}<strong>{{ day.total }}</strong>{{ t('activityCard.tooltipTotalSuffix') }}</div>
                         <div class="gh-tip-sub">
-                          账单 {{ day.billCount }} 笔 · 存钱 {{ day.planCount }} 笔 · 博客 {{ day.blogCount }} 篇
+                          {{ t('activityCard.tooltipDetail', { bills: day.billCount, plans: day.planCount, blogs: day.blogCount }) }}
                         </div>
                       </template>
                     </div>
@@ -95,7 +95,7 @@
                       `level-${day.level}`,
                       { 'is-out': !day.inRange, 'is-active': day.inRange && day.total > 0 }
                     ]"
-                    :aria-label="day.inRange ? `${day.date} 活跃 ${day.total} 次` : undefined"
+                    :aria-label="day.inRange ? t('activityCard.ariaDay', { date: day.date, count: day.total }) : undefined"
                   />
                 </el-tooltip>
               </div>
@@ -105,16 +105,16 @@
 
         <div class="gh-heatmap-footer">
           <span class="gh-summary-note num-font">
-            近 180 天累计 <strong>{{ heatmapData.totalActivities }}</strong> 次站内记录（{{ heatmapData.activeDays }} 个活跃日）
+            {{ t('activityCard.summaryNoteBefore') }}<strong>{{ heatmapData.totalActivities }}</strong>{{ t('activityCard.summaryNoteMid') }}{{ heatmapData.activeDays }}{{ t('activityCard.summaryNoteAfter') }}
           </span>
-          <div class="gh-legend-strip" aria-label="活跃强度图例">
-            <span class="gh-legend-text">少</span>
+          <div class="gh-legend-strip" :aria-label="t('activityCard.legendAria')">
+            <span class="gh-legend-text">{{ t('activityCard.legendLess') }}</span>
             <span class="gh-cell gh-legend-tile level-0"></span>
             <span class="gh-cell gh-legend-tile level-1"></span>
             <span class="gh-cell gh-legend-tile level-2"></span>
             <span class="gh-cell gh-legend-tile level-3"></span>
             <span class="gh-cell gh-legend-tile level-4"></span>
-            <span class="gh-legend-text">多</span>
+            <span class="gh-legend-text">{{ t('activityCard.legendMore') }}</span>
           </div>
         </div>
       </template>
@@ -124,10 +124,14 @@
 
 <script setup>
 import { computed, ref, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDark } from '@vueuse/core'
 import { TrendCharts } from '@element-plus/icons-vue'
 import { request } from '@/utils/request.js'
 import { useThemePalette } from '@/utils/theme.js'
+import { currentLocaleRef, localePrefsRef } from '@/i18n/index.js'
+import { translatePaymentChannel } from '@/i18n/enums.js'
+import { formatLocalizedDate } from '@/utils/localePrefs.js'
 import {
   buildProfileActivityHeatmap,
   formatChartCount,
@@ -135,13 +139,14 @@ import {
   resolveThemeHeatmapScale
 } from '@/utils/chartFormat.js'
 
+const { t } = useI18n()
 const isDark = useDark()
 const { activeThemeKey } = useThemePalette()
 
 const loading = ref(true)
 const activity = ref({
   billCount: 0,
-  topPaymentChannel: '暂无',
+  topPaymentChannel: '',
   planTotalCount: 0,
   planCompletedCount: 0,
   planDetailCount: 0,
@@ -158,11 +163,26 @@ const activity = ref({
   calendarDays: []
 })
 
+const topChannelDisplay = computed(() => {
+  const raw = activity.value.topPaymentChannel
+  if (!raw || raw === '暂无') return t('common.none')
+  return translatePaymentChannel(raw, currentLocaleRef.value)
+})
+
+const formattedBillCount = computed(() =>
+  formatChartCount(activity.value.billCount, t('activityCard.entriesUnit'), currentLocaleRef.value)
+)
+
+const formattedTotalSaved = computed(() =>
+  formatChartMoney(activity.value.planTotalSaved, undefined, localePrefsRef.value)
+)
+
 const heatmapData = computed(() =>
   buildProfileActivityHeatmap(
     activity.value.calendarDays,
     activity.value.rangeStart,
-    activity.value.rangeEnd
+    activity.value.rangeEnd,
+    currentLocaleRef.value
   )
 )
 

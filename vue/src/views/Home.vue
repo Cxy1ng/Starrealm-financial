@@ -11,21 +11,24 @@
         <div class="hero-left">
           <div class="greeting-chip">
             <span class="live-dot"></span>
-            <span>智能财务工作台 · 实时同步</span>
+            <span>{{ t('home.heroBadge') }}</span>
           </div>
           <h2 class="hero-title">
-            {{ greetingWord }}，{{ data.user.nickname || data.user.username }}
+            {{ greetingWord }}{{ t('home.greetingSep') }}{{ data.user.nickname || data.user.username }}
           </h2>
           <div class="hero-calendar-line">
             {{ todayCalendarText }}
           </div>
           <p class="hero-subtitle">
-            欢迎回到星界。专注储蓄目标进度与日常流水整理，稳步积累每一份财富。
+            {{ t('home.welcomePrefix') }}{{ welcomePoem }}
           </p>
         </div>
         <div class="hero-actions" v-if="data.user.role === 'USER'">
           <el-button type="primary" size="large" @click="router.push({ path: '/main/bill', query: { intent: 'create' } })">
-            <el-icon style="margin-right: 6px"><Plus /></el-icon>记一笔账单
+            <el-icon style="margin-right: 6px"><Plus /></el-icon>{{ t('home.recordBillBtn') }}
+          </el-button>
+          <el-button size="large" class="hero-chart-btn" @click="router.push('/main/charts')">
+            <el-icon style="margin-right: 6px"><TrendCharts /></el-icon>{{ t('home.goDashboardBtn') }}
           </el-button>
         </div>
       </div>
@@ -34,21 +37,21 @@
       <div v-if="data.user.role === 'USER'" class="hero-compact-metrics">
         <button type="button" class="compact-metric-item" @click="router.push('/main/bill')">
           <span class="compact-metric-label">
-            <span class="metric-dot primary"></span>净结余
+            <span class="metric-dot primary"></span>{{ t('home.balance') }}
           </span>
-          <span class="compact-metric-val num-font">¥ {{ formatMoneyNumber(balance) }}</span>
+          <span class="compact-metric-val num-font">{{ formatHomeMoney(balance) }}</span>
         </button>
         <button type="button" class="compact-metric-item" @click="router.push('/main/bill')">
           <span class="compact-metric-label">
-            <span class="metric-dot success"></span>总收入
+            <span class="metric-dot success"></span>{{ t('home.monthIncome') }}
           </span>
-          <span class="compact-metric-val is-income num-font">¥ {{ formatMoneyNumber(income) }}</span>
+          <span class="compact-metric-val is-income num-font">{{ formatHomeMoney(income) }}</span>
         </button>
         <button type="button" class="compact-metric-item" @click="router.push('/main/bill')">
           <span class="compact-metric-label">
-            <span class="metric-dot danger"></span>总支出
+            <span class="metric-dot danger"></span>{{ t('home.monthExpense') }}
           </span>
-          <span class="compact-metric-val is-pay num-font">¥ {{ formatMoneyNumber(pay) }}</span>
+          <span class="compact-metric-val is-pay num-font">{{ formatHomeMoney(pay) }}</span>
         </button>
       </div>
     </el-card>
@@ -60,23 +63,23 @@
           <div class="plans-head-left">
             <span class="section-title">
               <span class="plans-head-icon-box"><el-icon><Coin /></el-icon></span>
-              我的存钱计划
+              {{ t('home.myPlansTitle') }}
             </span>
             <div v-if="planBoard.totalActiveCount" class="plans-summary-pills">
               <span v-if="planBoard.statusCounts.inProgress" class="mini-status-pill is-progress">
-                进行中 {{ planBoard.statusCounts.inProgress }}
+                {{ t('home.planInProgressCount', { count: planBoard.statusCounts.inProgress }) }}
               </span>
               <span v-if="planBoard.statusCounts.done" class="mini-status-pill is-done">
-                已完成 {{ planBoard.statusCounts.done }}
+                {{ t('home.planDoneCount', { count: planBoard.statusCounts.done }) }}
               </span>
               <span v-if="planBoard.statusCounts.notStarted" class="mini-status-pill is-pending">
-                未开始 {{ planBoard.statusCounts.notStarted }}
+                {{ t('home.planNotStartedCount', { count: planBoard.statusCounts.notStarted }) }}
               </span>
             </div>
           </div>
 
           <el-button link type="primary" class="view-all-plans-btn" @click="router.push('/main/plan')">
-            <span>全部计划<template v-if="planBoard.totalActiveCount > planBoard.visiblePlans.length">（{{ planBoard.totalActiveCount }}）</template></span>
+            <span>{{ t('home.viewAllPlans') }}<template v-if="planBoard.totalActiveCount > planBoard.visiblePlans.length">{{ t('home.planCountParen', { count: planBoard.totalActiveCount }) }}</template></span>
             <el-icon style="margin-left: 3px"><ArrowRight /></el-icon>
           </el-button>
         </div>
@@ -102,7 +105,7 @@
                     class="home-plan-cover"
                 >
                   <template #error>
-                    <img :src="fallbackCoverSrc" alt="存钱计划封面" class="home-plan-cover-fallback" />
+                    <img :src="fallbackCoverSrc" :alt="t('home.planCoverAlt')" class="home-plan-cover-fallback" />
                   </template>
                 </el-image>
               </div>
@@ -111,13 +114,13 @@
                 <div class="home-plan-title-row">
                   <span class="home-plan-name" :title="item.name">{{ item.name }}</span>
                   <el-tag :type="planStatusTagType(item.resolvedStatus)" size="small" effect="light" class="home-plan-tag">
-                    {{ item.resolvedStatus }}
+                    {{ translatePlanStatus(item.resolvedStatus, currentLocaleRef) }}
                   </el-tag>
                 </div>
                 <div class="home-plan-money num-font">
-                  <span class="money-saved">¥{{ formatMoneyNumber(item.savedAmount || 0) }}</span>
+                  <span class="money-saved">{{ formatHomeMoney(item.savedAmount || 0) }}</span>
                   <span class="money-sep">/</span>
-                  <span class="money-target">¥{{ formatMoneyNumber(item.money || 0) }}</span>
+                  <span class="money-target">{{ formatHomeMoney(item.money || 0) }}</span>
                 </div>
               </div>
             </div>
@@ -128,15 +131,15 @@
 
             <div class="home-plan-foot">
               <span class="countdown-chip num-font">{{ item.countdownText }}</span>
-              <span class="plan-detail-hint">查看明细 →</span>
+              <span class="plan-detail-hint">{{ t('home.viewPlanDetail') }}</span>
             </div>
           </div>
         </div>
       </div>
 
-      <el-empty v-else description="暂无存钱计划" :image-size="64">
+      <el-empty v-else :description="t('home.emptyPlans')" :image-size="64">
         <el-button type="primary" plain @click="router.push('/main/plan')">
-          前往创建存钱计划
+          {{ t('home.createPlanBtn') }}
         </el-button>
       </el-empty>
     </el-card>
@@ -146,43 +149,43 @@
       <div class="admin-quick-card" @click="router.push('/main/bill')">
         <div class="quick-icon-box primary"><el-icon><Tickets /></el-icon></div>
         <div class="quick-meta">
-          <div class="quick-title">账单审核</div>
-          <div class="quick-desc">查看用户流水、代导入或删除记录</div>
+          <div class="quick-title">{{ t('home.adminQuick.billAuditTitle') }}</div>
+          <div class="quick-desc">{{ t('home.adminQuick.billAuditDesc') }}</div>
         </div>
       </div>
       <div class="admin-quick-card" @click="router.push('/main/plan')">
         <div class="quick-icon-box success"><el-icon><Memo /></el-icon></div>
         <div class="quick-meta">
-          <div class="quick-title">计划与博客审核</div>
-          <div class="quick-desc">核查存钱目标或转入小黑屋</div>
+          <div class="quick-title">{{ t('home.adminQuick.planBlogAuditTitle') }}</div>
+          <div class="quick-desc">{{ t('home.adminQuick.planBlogAuditDesc') }}</div>
         </div>
       </div>
       <div class="admin-quick-card" @click="router.push('/main/black-room')">
         <div class="quick-icon-box warning"><el-icon><Lock /></el-icon></div>
         <div class="quick-meta">
-          <div class="quick-title">小黑屋</div>
-          <div class="quick-desc">管理待整改隐藏计划与理财博客</div>
+          <div class="quick-title">{{ t('home.adminQuick.blackRoomTitle') }}</div>
+          <div class="quick-desc">{{ t('home.adminQuick.blackRoomDesc') }}</div>
         </div>
       </div>
       <div class="admin-quick-card" @click="router.push('/main/exile-logs')">
         <div class="quick-icon-box info"><el-icon><Clock /></el-icon></div>
         <div class="quick-meta">
-          <div class="quick-title">陶片放逐</div>
-          <div class="quick-desc">查阅审计台账{{ data.user.perm === 15 ? '与冷静期回滚' : '' }}</div>
+          <div class="quick-title">{{ t('home.adminQuick.exileLogsTitle') }}</div>
+          <div class="quick-desc">{{ data.user.perm === 15 ? t('home.adminQuick.exileLogsDescSuper') : t('home.adminQuick.exileLogsDesc') }}</div>
         </div>
       </div>
     </div>
 
     <!-- 现代自动滚动平台公告 -->
     <div class="stagger-3">
-      <ModernNoticeBoard :notices="data.noticeData" title="平台公告" />
+      <ModernNoticeBoard :notices="data.noticeData" :title="t('noticeBoard.defaultTitle')" />
     </div>
     </template>
 
     <!-- 初始密码修改弹窗（禁止遮罩点击关闭、禁止ESC关闭） -->
     <el-dialog
         v-model="forcePwdVisible"
-        title="首次登录修改密码"
+        :title="t('home.forcePwd.title')"
         width="min(calc(460px * var(--app-font-scale, 1)), 92vw)"
         :close-on-click-modal="false"
         :close-on-press-escape="false"
@@ -193,7 +196,7 @@
     >
       <div style="margin-bottom: 14px;">
         <el-alert
-            title="检测到当前使用的是初始密码。为保障账户安全，请先设置新密码后再继续使用。"
+            :title="t('home.forcePwd.alertDesc')"
             type="warning"
             :closable="false"
             show-icon
@@ -205,29 +208,29 @@
           :rules="forcePwdRules"
           label-position="top"
       >
-        <el-form-item label="当前密码" prop="pwd">
+        <el-form-item :label="t('home.forcePwd.currentPwd')" prop="pwd">
           <el-input
               v-model="forcePwdForm.pwd"
               type="password"
-              placeholder="请输入当前登录使用的初始密码"
+              :placeholder="t('home.forcePwd.currentPwdPlaceholder')"
               show-password
               autocomplete="off"
           />
         </el-form-item>
-        <el-form-item label="设置新密码" prop="newPwd">
+        <el-form-item :label="t('home.forcePwd.newPwd')" prop="newPwd">
           <el-input
               v-model="forcePwdForm.newPwd"
               type="password"
-              placeholder="8-20位，含大小写字母、数字及特殊符号"
+              :placeholder="t('home.forcePwd.newPwdPlaceholder')"
               show-password
               autocomplete="new-password"
           />
         </el-form-item>
-        <el-form-item label="确认新密码" prop="confirmPwd">
+        <el-form-item :label="t('home.forcePwd.confirmPwd')" prop="confirmPwd">
           <el-input
               v-model="forcePwdForm.confirmPwd"
               type="password"
-              placeholder="请再次输入新密码"
+              :placeholder="t('home.forcePwd.confirmPwdPlaceholder')"
               show-password
               autocomplete="new-password"
           />
@@ -236,10 +239,10 @@
       <template #footer>
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
           <el-button @click="handleForcePwdLogout" style="flex: 1;">
-            退出登录
+            {{ t('home.forcePwd.skipBtn') }}
           </el-button>
           <el-button type="primary" :loading="submittingForcePwd" @click="handleForcePwdSubmit" style="flex: 2;">
-            提交并重新登录
+            {{ t('home.forcePwd.submitBtn') }}
           </el-button>
         </div>
       </template>
@@ -250,9 +253,10 @@
 <script setup>
 import { request } from "@/utils/request.js";
 import { reactive, ref, computed, watch, onMounted } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { Plus, Coin, ArrowRight, Tickets, Memo, Lock, Clock } from "@element-plus/icons-vue";
+import { Plus, Coin, ArrowRight, Tickets, Memo, Lock, Clock, TrendCharts } from "@element-plus/icons-vue";
 import { useTransition } from "@vueuse/core";
 import PageSkeleton from "@/components/PageSkeleton.vue";
 import BossProgressBar from "@/components/BossProgressBar.vue";
@@ -261,62 +265,33 @@ import { useSkeletonBuffer } from "@/composables/useSkeletonBuffer.js";
 import { getStoredLoginUser, updateStoredLoginUser } from "@/utils/auth.js";
 import { useAuthTransition } from "@/composables/useAuthTransition.js";
 import { validatePasswordRule } from "@/utils/validator.js";
-import { formatMoneyNumber } from "@/utils/planMedia.js";
+import { formatCurrencyAmount, formatHomeCalendarLine } from "@/utils/localePrefs.js";
+import { currentLocaleRef, localePrefsRef } from "@/i18n/index.js";
+import { translatePlanStatus } from "@/i18n/enums.js";
 import { getPlanCoverFallbackSrc, resolvePlanCoverSrc } from "@/utils/planMediaAssets.js";
 import { cacheBreadcrumbEntities, setBreadcrumbContext } from "@/utils/breadcrumb.js";
-import { selectActiveHomePlans } from "@/utils/homeDashboard.js";
+import { pickWelcomeFinancePoem, selectActiveHomePlans } from "@/utils/homeDashboard.js";
 
+const { t } = useI18n();
 const router = useRouter();
 const fallbackCoverSrc = getPlanCoverFallbackSrc();
 const { logoutWithSplash } = useAuthTransition();
+const poemSeed = Math.random();
+const welcomePoem = computed(() => pickWelcomeFinancePoem(() => poemSeed, currentLocaleRef.value));
 
-// 时段问候语与公历+星期+农历日期生成
+const formatHomeMoney = (val) => formatCurrencyAmount(val, localePrefsRef.value);
+
+// 时段问候语与实时本地化日期文案
 const greetingWord = computed(() => {
   const h = new Date().getHours();
-  if (h < 6) return "夜深了";
-  if (h < 11) return "早安";
-  if (h < 14) return "午安";
-  if (h < 18) return "下午好";
-  return "晚上好";
+  if (h < 6) return t("home.greetingNight");
+  if (h < 11) return t("home.greetingMorning");
+  if (h < 14) return t("home.greetingNoon");
+  if (h < 18) return t("home.greetingAfternoon");
+  return t("home.greetingEvening");
 });
 
-const todayCalendarText = computed(() => {
-  const now = new Date();
-  const solarStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
-  const weekNames = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
-  const weekStr = weekNames[now.getDay()];
-
-  let lunarStr = "";
-  try {
-    const fmt = new Intl.DateTimeFormat("zh-CN-u-ca-chinese", {
-      year: "numeric",
-      month: "long",
-      day: "numeric"
-    });
-    const parts = fmt.formatToParts(now);
-    const yName = parts.find((p) => p.type === "yearName")?.value || "";
-    const mVal = parts.find((p) => p.type === "month")?.value || "";
-    const dVal = parts.find((p) => p.type === "day")?.value || "";
-    const zodiacMap = {
-      子: "鼠", 丑: "牛", 寅: "虎", 卯: "兔", 辰: "龙", 巳: "蛇",
-      午: "马", 未: "羊", 申: "猴", 酉: "鸡", 戌: "狗", 亥: "猪"
-    };
-    const branch = yName.length >= 2 ? yName[1] : "";
-    const animal = zodiacMap[branch] || "";
-    const dayCn = {
-      "1": "初一", "2": "初二", "3": "初三", "4": "初四", "5": "初五",
-      "6": "初六", "7": "初七", "8": "初八", "9": "初九", "10": "初十",
-      "11": "十一", "12": "十二", "13": "十三", "14": "十四", "15": "十五",
-      "16": "十六", "17": "十七", "18": "十八", "19": "十九", "20": "二十",
-      "21": "廿一", "22": "廿二", "23": "廿三", "24": "廿四", "25": "廿五",
-      "26": "廿六", "27": "廿七", "28": "廿八", "29": "廿九", "30": "三十"
-    }[dVal] || dVal;
-    lunarStr = `农历${yName}${animal ? animal + "年" : ""}${mVal}${dayCn}`;
-  } catch {
-    lunarStr = "";
-  }
-  return `今天是 ${solarStr}，${weekStr}${lunarStr ? "，" + lunarStr : ""}`;
-});
+const todayCalendarText = computed(() => formatHomeCalendarLine(new Date(), localePrefsRef.value));
 
 const data = reactive({
   user: getStoredLoginUser(),
@@ -337,22 +312,22 @@ const forcePwdForm = reactive({
 
 const validateForceConfirmPwd = (rule, value, callback) => {
   if (!value) {
-    callback(new Error("请再次输入新密码确认"));
+    callback(new Error(t("home.forcePwd.confirmMissing")));
   } else if (value !== forcePwdForm.newPwd) {
-    callback(new Error("两次输入的新密码不一致"));
+    callback(new Error(t("home.forcePwd.confirmMismatch")));
   } else {
     callback();
   }
 };
 
-const forcePwdRules = {
-  pwd: [{ required: true, message: "请输入当前密码", trigger: "blur" }],
+const forcePwdRules = computed(() => ({
+  pwd: [{ required: true, message: t("home.forcePwd.pwdRequired"), trigger: "blur" }],
   newPwd: [
-    { required: true, message: "请输入设置的新密码", trigger: "blur" },
+    { required: true, message: t("home.forcePwd.newPwdRequired"), trigger: "blur" },
     { validator: validatePasswordRule, trigger: "blur" }
   ],
   confirmPwd: [{ validator: validateForceConfirmPwd, trigger: "blur" }]
-};
+}));
 
 const handleForcePwdLogout = () => {
   logoutWithSplash();
@@ -388,13 +363,13 @@ const handleForcePwdSubmit = () => {
       if (res.code === 200) {
         forcePwdVisible.value = false;
         logoutWithSplash({
-          hint: "初始密码已重置，正在返回安全登录…",
+          hint: t("home.forcePwd.resettingHint"),
           onAfterReveal: () => {
-            ElMessage.success("初始密码重置成功，请使用新密码重新登录！");
+            ElMessage.success(t("home.forcePwd.success"));
           }
         });
       } else {
-        ElMessage.error(res.msg || "修改失败，请检查原密码是否正确");
+        ElMessage.error(res.msg || t("home.forcePwd.resetFailedFallback"));
       }
     }).catch(() => {
       submittingForcePwd.value = false;
@@ -438,7 +413,7 @@ const loadPlans = () => {
   });
 };
 
-const planBoard = computed(() => selectActiveHomePlans(data.planList, { limit: 6 }));
+const planBoard = computed(() => selectActiveHomePlans(data.planList, { limit: 6, locale: currentLocaleRef.value }));
 
 const planStatusTagType = (status) => {
   if (status === '已完成') return 'success';
@@ -529,21 +504,49 @@ onMounted(async () => {
   letter-spacing: 0.02em;
 }
 
+.hero-left {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
 .hero-subtitle {
   margin: 0;
   color: var(--el-text-color-secondary);
   font-size: 13.5px;
+  line-height: 1.55;
 }
 
 .hero-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-width: calc(144px * var(--app-font-scale, 1));
   max-width: 100%;
 }
 
 .hero-actions :deep(.el-button + .el-button) {
   margin-left: 0;
+}
+
+.hero-chart-btn {
+  border-color: rgba(var(--theme-rgb), 0.32);
+  background: rgba(255, 255, 255, 0.65);
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+
+html.dark .hero-chart-btn {
+  background: rgba(15, 23, 42, 0.55);
+  border-color: rgba(var(--theme-rgb), 0.38);
+  color: var(--el-color-primary);
+}
+
+.hero-chart-btn:hover,
+.hero-chart-btn:focus-visible {
+  border-color: var(--el-color-primary);
+  background: rgba(var(--theme-rgb), 0.12);
+  color: var(--el-color-primary);
 }
 
 /* 精简三栏数字条 */
@@ -907,8 +910,8 @@ html.dark .home-plan-card {
 @media (max-width: 540px) {
   .hero-actions {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+    display: flex;
+    flex-direction: column;
     gap: 10px;
   }
 

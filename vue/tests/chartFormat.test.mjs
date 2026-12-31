@@ -105,7 +105,7 @@ test('resolveDonutCenterReadout 支持金额与笔数两种口径并正确处理
   assert.deepEqual(resolveDonutCenterReadout(normalized, null, { summaryLabel: '累计收入' }), {
     label: '累计收入',
     valueText: '¥4,000.00',
-    subText: '共 2 个维度',
+    subText: '共 2 项',
     accentColor: null,
     isEmpty: false
   })

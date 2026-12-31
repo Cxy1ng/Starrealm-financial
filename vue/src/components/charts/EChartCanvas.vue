@@ -1,7 +1,7 @@
 <template>
   <div ref="wrapRef" class="echart-canvas-shell" :style="{ height: resolvedHeight }">
     <div v-if="isEmpty" class="echart-empty-state">
-      <el-empty :description="emptyText" :image-size="56" />
+      <el-empty :description="resolvedEmptyText" :image-size="56" />
     </div>
     <div v-show="!isEmpty" ref="canvasRef" class="echart-canvas-dom"></div>
   </div>
@@ -9,17 +9,22 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as echarts from 'echarts/core'
 import { useDark } from '@vueuse/core'
 import { resolveChartThemeTokens } from '@/utils/chartFormat.js'
+
+const { t } = useI18n()
 
 const props = defineProps({
   buildOption: { type: Function, required: true },
   watchSource: { type: [Object, Array, String, Number, Boolean], default: null },
   height: { type: [String, Number], default: 320 },
   isEmpty: { type: Boolean, default: false },
-  emptyText: { type: String, default: '当前区间暂无统计数据' }
+  emptyText: { type: String, default: '' }
 })
+
+const resolvedEmptyText = computed(() => props.emptyText || t('common.noData'))
 
 const isDark = useDark()
 const wrapRef = ref(null)

@@ -1,4 +1,18 @@
 import { getChartFontScale, resolveThemePreset } from './theme.js'
+import {
+  formatCurrencyAmount,
+  getCurrencySymbol,
+  getLocalePrefs,
+  normalizeLocaleCode
+} from './localePrefs.js'
+import {
+  translateAuditModule,
+  translateAuditModuleShort,
+  translateCategoryName,
+  translateGovernanceItem,
+  translatePaymentChannel,
+  translateWeekday
+} from '../i18n/enums.js'
 
 export const DEFAULT_INCOME_PALETTE = [
   '#10b981',
@@ -20,49 +34,52 @@ export const DEFAULT_EXPENSE_PALETTE = [
   '#f59e0b'
 ]
 
-const MODULE_LABEL_ZH = {
-  BILL: '收支账单',
-  PLAN: '存钱计划',
-  PLAN_DETAIL: '存钱明细',
-  BLOG: '理财博客',
-  USER: '用户管理',
-  SITE_CONFIG: '站点配置'
-}
-
-const MODULE_SHORT_ZH = {
-  BILL: '账单',
-  PLAN: '计划',
-  PLAN_DETAIL: '明细',
-  BLOG: '博客',
-  USER: '用户',
-  SITE_CONFIG: '配置'
-}
-
 /**
- * 将数值安全格式化为千分位货币文本
+ * 将数值安全格式化为本地化千分位货币文本（遵循主货币单位设置，支持显式空前缀）
  * @param {number | string} amount 金额数值
- * @param {string} [prefix='¥'] 货币前缀
+ * @param {string} [prefix] 显式货币前缀（传入 '' 时仅返回纯数字）
+ * @param {{ locale?: string, currency?: string }} [options]
  * @returns {string}
  */
-export function formatChartMoney(amount, prefix = '¥') {
+export function formatChartMoney(amount, prefix, options = {}) {
   const num = Number(amount)
   const safe = Number.isFinite(num) ? num : 0
-  return `${prefix}${safe.toLocaleString('zh-CN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  })}`
+  const prefs = getLocalePrefs()
+  const locale = normalizeLocaleCode(options.locale || prefs.locale)
+  const currency = options.currency || prefs.currency
+  if (typeof prefix === 'string') {
+    const absText = Math.abs(safe).toLocaleString(locale, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    })
+    return `${safe < 0 ? '-' : ''}${prefix}${absText}`
+  }
+  return formatCurrencyAmount(safe, {
+    locale,
+    currency,
+    ...(typeof options.decimals === 'number' ? { decimals: options.decimals } : {})
+  })
 }
 
 /**
- * 将笔数/计数安全格式化为千分位整数文本
+ * 将笔数/计数安全格式化为千分位整数文本（支持多语言数量单位）
  * @param {number | string} count 数量数值
  * @param {string} [unit='笔'] 单位后缀
+ * @param {string} [localeOverride]
  * @returns {string}
  */
-export function formatChartCount(count, unit = '笔') {
+export function formatChartCount(count, unit = '笔', localeOverride) {
   const num = Math.round(Number(count))
   const safe = Number.isFinite(num) ? num : 0
-  return `${safe.toLocaleString('zh-CN')} ${unit}`.trim()
+  const lang = normalizeLocaleCode(localeOverride || getLocalePrefs().locale)
+  const unitMap = {
+    '笔': { 'zh-CN': '笔', 'en-US': 'entries', 'ja-JP': '件', 'de-DE': 'Buchungen' },
+    '条': { 'zh-CN': '条', 'en-US': 'items', 'ja-JP': '件', 'de-DE': 'Einträge' },
+    '项': { 'zh-CN': '项', 'en-US': 'items', 'ja-JP': '件', 'de-DE': 'Einträge' }
+  }
+  const localizedUnit = unitMap[unit]?.[lang] ?? unit
+  const numText = safe.toLocaleString(lang)
+  return localizedUnit ? `${numText} ${localizedUnit}`.trim() : numText
 }
 
 /**
@@ -247,10 +264,19 @@ function buildMatrixThemeFrame({
   }
 }
 
+const HEATMAP_SHORT_MONTHS = {
+  'zh-CN': ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+  'ja-JP': ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+  'en-US': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  'de-DE': ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
+}
+
 /**
  * 构建个人中心近 180 天「类 GitHub 活跃贡献网格」纯数据结构
  */
-export function buildProfileActivityHeatmap(calendarDays = [], rangeStart = '', rangeEnd = '') {
+export function buildProfileActivityHeatmap(calendarDays = [], rangeStart = '', rangeEnd = '', localeOverride) {
+  const lang = normalizeLocaleCode(localeOverride || getLocalePrefs().locale)
+  const monthNames = HEATMAP_SHORT_MONTHS[lang] || HEATMAP_SHORT_MONTHS['zh-CN']
   const dayLookup = new Map()
   let maxDayTotal = 0
   let activeDays = 0
@@ -324,11 +350,11 @@ export function buildProfileActivityHeatmap(calendarDays = [], rangeStart = '', 
 
       if (inRange && d === 0 && cellDate.getMonth() !== lastMonthLabeled) {
         if (w === 0 || cellDate.getDate() <= 7) {
-          monthHeader = `${cellDate.getMonth() + 1}月`
+          monthHeader = monthNames[cellDate.getMonth()] || `${cellDate.getMonth() + 1}`
           lastMonthLabeled = cellDate.getMonth()
         }
       } else if (inRange && w === 0 && lastMonthLabeled === -1 && cellDate.getDate() <= 14) {
-        monthHeader = `${cellDate.getMonth() + 1}月`
+        monthHeader = monthNames[cellDate.getMonth()] || `${cellDate.getMonth() + 1}`
         lastMonthLabeled = cellDate.getMonth()
       }
 
@@ -413,12 +439,17 @@ export function normalizeDonutItems(rawList, options = {}) {
  * @returns {{ label: string, valueText: string, subText: string, accentColor: string | null, isEmpty: boolean }}
  */
 export function resolveDonutCenterReadout(normalized, activeIndex, options = {}) {
-  const summaryLabel = options.summaryLabel || '总计'
-  const emptyTitle = options.emptyTitle || '暂无数据'
-  const emptyHint = options.emptyHint || '记入账单后自动统计'
+  const lang = normalizeLocaleCode(options.locale || getLocalePrefs().locale)
+  const defaultSummary = { 'zh-CN': '总计', 'en-US': 'Total', 'ja-JP': '合計', 'de-DE': 'Gesamt' }[lang]
+  const defaultEmptyTitle = { 'zh-CN': '暂无数据', 'en-US': 'No Data', 'ja-JP': 'データなし', 'de-DE': 'Keine Daten' }[lang]
+  const defaultEmptyHint = { 'zh-CN': '记入账单后自动统计', 'en-US': 'Auto-tracked from bills', 'ja-JP': '明細登録で自動集計', 'de-DE': 'Automatisch aus Buchungen' }[lang]
+
+  const summaryLabel = options.summaryLabel || defaultSummary
+  const emptyTitle = options.emptyTitle || defaultEmptyTitle
+  const emptyHint = options.emptyHint || defaultEmptyHint
   const valueType = options.valueType === 'count' ? 'count' : 'money'
   const unitLabel = options.unitLabel || '笔'
-  const fmt = (val) => (valueType === 'count' ? formatChartCount(val, unitLabel) : formatChartMoney(val))
+  const fmt = (val) => (valueType === 'count' ? formatChartCount(val, unitLabel, lang) : formatChartMoney(val, undefined, { locale: lang }))
 
   const items = Array.isArray(normalized?.items) ? normalized.items : []
   const total = Number(normalized?.total) || 0
@@ -436,19 +467,32 @@ export function resolveDonutCenterReadout(normalized, activeIndex, options = {})
   const idx = Number.isInteger(activeIndex) ? activeIndex : -1
   if (idx >= 0 && idx < items.length) {
     const focused = items[idx]
+    const ratioText = {
+      'zh-CN': `占比 ${focused.pctText}`,
+      'en-US': `Share ${focused.pctText}`,
+      'ja-JP': `割合 ${focused.pctText}`,
+      'de-DE': `Anteil ${focused.pctText}`
+    }[lang]
     return {
       label: focused.name,
       valueText: fmt(focused.value),
-      subText: `占比 ${focused.pctText}`,
+      subText: ratioText,
       accentColor: focused.color,
       isEmpty: false
     }
   }
 
+  const countText = {
+    'zh-CN': `共 ${items.length} 项`,
+    'en-US': `${items.length} items`,
+    'ja-JP': `全 ${items.length} 件`,
+    'de-DE': `${items.length} Einträge`
+  }[lang]
+
   return {
     label: summaryLabel,
     valueText: fmt(total),
-    subText: `共 ${items.length} 个维度`,
+    subText: countText,
     accentColor: null,
     isEmpty: false
   }
@@ -536,13 +580,15 @@ export function buildBrokenTrendOption({
   breakSuggestion = null,
   tokens
 } = {}) {
+  const lang = normalizeLocaleCode(getLocalePrefs().locale)
+  const sym = getCurrencySymbol()
   const useBreak = Boolean(breakSuggestion?.enabled)
   const yAxisOption = {
     type: 'value',
     axisLabel: {
       color: tokens.subText,
       fontSize: Math.round(11 * tokens.fontScale),
-      formatter: (v) => `¥${v}`
+      formatter: (v) => `${sym}${v}`
     },
     splitLine: { lineStyle: { color: tokens.gridLine } }
   }
@@ -592,9 +638,9 @@ export function buildBrokenTrendOption({
     },
     yAxis: yAxisOption,
     series: [
-      { name: '周期收入', type: 'bar', barMaxWidth: 14, itemStyle: { color: '#10b981', borderRadius: [4, 4, 0, 0] }, data: income },
-      { name: '周期支出', type: 'bar', barMaxWidth: 14, itemStyle: { color: tokens.primary, borderRadius: [4, 4, 0, 0] }, data: expense },
-      { name: '净现金流', type: 'line', smooth: true, symbol: 'circle', symbolSize: 6, itemStyle: { color: '#f59e0b' }, lineStyle: { width: 2.4 }, data: net }
+      { name: { 'zh-CN': '收入', 'en-US': 'Income', 'ja-JP': '収入', 'de-DE': 'Einnahmen' }[lang], type: 'bar', barMaxWidth: 14, itemStyle: { color: '#10b981', borderRadius: [4, 4, 0, 0] }, data: income },
+      { name: { 'zh-CN': '支出', 'en-US': 'Expense', 'ja-JP': '支出', 'de-DE': 'Ausgaben' }[lang], type: 'bar', barMaxWidth: 14, itemStyle: { color: tokens.primary, borderRadius: [4, 4, 0, 0] }, data: expense },
+      { name: { 'zh-CN': '净结余', 'en-US': 'Net', 'ja-JP': '純収支', 'de-DE': 'Saldo' }[lang], type: 'line', smooth: true, symbol: 'circle', symbolSize: 6, itemStyle: { color: '#f59e0b' }, lineStyle: { width: 2.4 }, data: net }
     ]
   }
 }
@@ -603,15 +649,28 @@ export function buildBrokenTrendOption({
  * 构建用户「支付渠道 → 支出分类流向和弦图」配置（ECharts 6 ChordChart）
  */
 export function buildChannelChordOption({ nodes = [], links = [], isNarrow = false, tokens } = {}) {
+  const lang = normalizeLocaleCode(getLocalePrefs().locale)
   const palette = [...DEFAULT_EXPENSE_PALETTE, '#10b981', '#0ea5e9']
-  const coloredNodes = nodes.map((n, idx) => ({
-    name: n.name,
-    itemStyle: {
-      color: n.kind === 'channel'
-        ? ({ '微信支付': '#10b981', '支付宝': '#1677ff', '银行卡流水': '#6366f1', 'PayPal': '#06b6d4' }[n.name] || '#64748b')
-        : palette[(idx + 2) % palette.length]
+  const nodeKindMap = new Map()
+  const coloredNodes = nodes.map((n, idx) => {
+    nodeKindMap.set(n.name, n.kind)
+    return {
+      name: n.name,
+      itemStyle: {
+        color: n.kind === 'channel'
+          ? ({ '微信支付': '#10b981', '支付宝': '#1677ff', '银行卡流水': '#6366f1', 'PayPal': '#06b6d4' }[n.name] || '#64748b')
+          : palette[(idx + 2) % palette.length]
+      }
     }
-  }))
+  })
+
+  const translateChordNode = (rawName) => {
+    const kind = nodeKindMap.get(rawName)
+    const trimmed = String(rawName || '').trim()
+    if (kind === 'channel') return translatePaymentChannel(trimmed, lang)
+    return translateCategoryName(trimmed, lang)
+  }
+  const amountPrefix = { 'zh-CN': '金额：', 'en-US': 'Amount: ', 'ja-JP': '金額：', 'de-DE': 'Betrag: ' }[lang]
 
   return {
     backgroundColor: 'transparent',
@@ -622,8 +681,8 @@ export function buildChannelChordOption({ nodes = [], links = [], isNarrow = fal
       borderColor: tokens.tooltipBorder,
       textStyle: { color: tokens.text, fontSize: Math.round(12 * tokens.fontScale) },
       formatter: (p) => (p.dataType === 'edge'
-        ? `${p.data.source} → ${String(p.data.target).trim()}<br/>流向金额：${formatChartMoney(p.data.value)}`
-        : String(p.name || '').trim())
+        ? `${translatePaymentChannel(String(p.data.source || '').trim(), lang)} → ${translateCategoryName(String(p.data.target || '').trim(), lang)}<br/>${amountPrefix}${formatChartMoney(p.data.value)}`
+        : translateChordNode(p.name))
     },
     series: [
       {
@@ -642,7 +701,7 @@ export function buildChannelChordOption({ nodes = [], links = [], isNarrow = fal
           color: tokens.text,
           distance: isNarrow ? 6 : 9,
           fontSize: isNarrow ? 10 : Math.round(11 * tokens.fontScale),
-          formatter: (p) => String(p.name || '').trim()
+          formatter: (p) => translateChordNode(p.name)
         },
         labelLayout: { hideOverlap: true },
         lineStyle: { color: 'source', opacity: 0.44 },
@@ -672,19 +731,29 @@ export function buildHabitMatrixOption({
   isNarrow = false,
   tokens
 } = {}) {
+  const lang = normalizeLocaleCode(getLocalePrefs().locale)
   const safeMax = Math.max(10, Math.ceil(Number(maxAmount) || 0))
+  const displayWeekdays = weekdays.map((w) => translateWeekday(w, lang))
+  const displayCategories = categories.map((c) => translateCategoryName(c, lang))
   const cellLookup = new Map()
   for (const c of cells) {
-    cellLookup.set(`${c.weekday}::${c.category}`, c)
+    const dw = translateWeekday(c.weekday, lang)
+    const dc = translateCategoryName(c.category, lang)
+    cellLookup.set(`${dw}::${dc}`, c)
   }
 
   const heatmapData = cells.map((c) => {
     const val = Number(c.amount) || 0
     return {
-      value: [c.weekday, c.category, val],
+      value: [translateWeekday(c.weekday, lang), translateCategoryName(c.category, lang), val],
       label: { color: resolveMatrixCellTextColor(val, safeMax, tokens) }
     }
   })
+
+  const tipLabel = { 'zh-CN': '支出：', 'en-US': 'Spend: ', 'ja-JP': '支出：', 'de-DE': 'Ausgabe: ' }[lang]
+  const cornerText = isNarrow
+    ? { 'zh-CN': '分类/周', 'en-US': 'Cat/Day', 'ja-JP': '分類/曜', 'de-DE': 'Kat/Tag' }[lang]
+    : { 'zh-CN': '分类 / 星期', 'en-US': 'Category / Day', 'ja-JP': 'カテゴリ / 曜日', 'de-DE': 'Kategorie / Tag' }[lang]
 
   return {
     backgroundColor: 'transparent',
@@ -697,7 +766,7 @@ export function buildHabitMatrixOption({
         const key = `${p.value[0]}::${p.value[1]}`
         const cell = cellLookup.get(key)
         const cnt = cell ? cell.count : 0
-        return `${p.value[1]} · ${p.value[0]}<br/>消费金额：${formatChartMoney(p.value[2])}（${cnt} 笔）`
+        return `${p.value[1]} · ${p.value[0]}<br/>${tipLabel}${formatChartMoney(p.value[2])} (${formatChartCount(cnt, '笔', lang)})`
       }
     },
     visualMap: {
@@ -718,11 +787,11 @@ export function buildHabitMatrixOption({
     matrix: buildMatrixThemeFrame({
       top: 10,
       bottom: 44,
-      xData: weekdays,
-      yData: categories,
+      xData: displayWeekdays,
+      yData: displayCategories,
       yLevelSize: isNarrow ? 74 : Math.round(92 * tokens.fontScale),
       yLabelSize: isNarrow ? 10 : 11,
-      cornerLabel: isNarrow ? '分类/周' : '分类 / 星期',
+      cornerLabel: cornerText,
       tokens
     }),
     series: [
@@ -760,6 +829,13 @@ export function buildCategoryComparisonOption({
   changeRates = [],
   tokens
 } = {}) {
+  const lang = normalizeLocaleCode(getLocalePrefs().locale)
+  const sym = getCurrencySymbol()
+  const displayCategories = categories.map((c) => translateCategoryName(c, lang))
+  const changeLabel = { 'zh-CN': '环比变化：', 'en-US': 'MoM / Period Δ: ', 'ja-JP': '前期比：', 'de-DE': 'Veränderung: ' }[lang]
+  const curName = { 'zh-CN': '当前周期', 'en-US': 'Current', 'ja-JP': '今期', 'de-DE': 'Aktuell' }[lang]
+  const prevName = { 'zh-CN': '上一周期', 'en-US': 'Previous', 'ja-JP': '前期', 'de-DE': 'Vorperiode' }[lang]
+
   return {
     backgroundColor: 'transparent',
     animationDuration: 360,
@@ -776,8 +852,8 @@ export function buildCategoryComparisonOption({
         const idx = params[0].dataIndex
         const rate = changeRates[idx] ?? 0
         const sign = rate > 0 ? `+${rate}%` : `${rate}%`
-        const lines = params.map((p) => `${p.marker}${p.seriesName}：${formatChartMoney(p.value)}`)
-        lines.push(`环比变化：${sign}`)
+        const lines = params.map((p) => `${p.marker}${p.seriesName}: ${formatChartMoney(p.value)}`)
+        lines.push(`${changeLabel}${sign}`)
         return `<div style="font-weight:600;margin-bottom:4px;">${params[0].axisValue}</div>` + lines.join('<br/>')
       }
     },
@@ -788,18 +864,18 @@ export function buildCategoryComparisonOption({
     grid: { left: 56, right: 16, top: 40, bottom: 30 },
     xAxis: {
       type: 'category',
-      data: categories,
+      data: displayCategories,
       axisLabel: { color: tokens.subText, fontSize: Math.round(11 * tokens.fontScale), interval: 0 },
       axisLine: { lineStyle: { color: tokens.gridLine } }
     },
     yAxis: {
       type: 'value',
-      axisLabel: { color: tokens.subText, fontSize: Math.round(11 * tokens.fontScale), formatter: (v) => `¥${v}` },
+      axisLabel: { color: tokens.subText, fontSize: Math.round(11 * tokens.fontScale), formatter: (v) => `${sym}${v}` },
       splitLine: { lineStyle: { color: tokens.gridLine } }
     },
     series: [
-      { name: '当前周期', type: 'bar', barMaxWidth: 18, itemStyle: { color: tokens.primary, borderRadius: [4, 4, 0, 0] }, data: current },
-      { name: '上一周期', type: 'bar', barMaxWidth: 18, itemStyle: { color: tokens.isDark ? '#475569' : '#94a3b8', borderRadius: [4, 4, 0, 0] }, data: previous }
+      { name: curName, type: 'bar', barMaxWidth: 18, itemStyle: { color: tokens.primary, borderRadius: [4, 4, 0, 0] }, data: current },
+      { name: prevName, type: 'bar', barMaxWidth: 18, itemStyle: { color: tokens.isDark ? '#475569' : '#94a3b8', borderRadius: [4, 4, 0, 0] }, data: previous }
     ]
   }
 }
@@ -808,6 +884,7 @@ export function buildCategoryComparisonOption({
  * 构建个人中心「近 180 天全站活跃贡献日历」配置（ECharts 6 CalendarComponent）
  */
 export function buildCalendarActivityOption({ rangeStart, rangeEnd, days = [], tokens } = {}) {
+  const lang = normalizeLocaleCode(getLocalePrefs().locale)
   const dayLookup = new Map()
   let maxVal = 4
   const calData = days.map((d) => {
@@ -816,6 +893,25 @@ export function buildCalendarActivityOption({ rangeStart, rangeEnd, days = [], t
     dayLookup.set(d.date, d)
     return [d.date, val]
   })
+
+  const emptyDayLabel = {
+    'zh-CN': '当日暂无活跃记录',
+    'en-US': 'No activity on this day',
+    'ja-JP': 'この日の活動はありません',
+    'de-DE': 'Keine Aktivität an diesem Tag'
+  }[lang]
+  const dayNameMap = {
+    'zh-CN': 'ZH',
+    'en-US': 'EN',
+    'ja-JP': ['日', '月', '火', '水', '木', '金', '土'],
+    'de-DE': ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
+  }[lang]
+  const monthNameMap = {
+    'zh-CN': 'ZH',
+    'en-US': 'EN',
+    'ja-JP': ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+    'de-DE': ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
+  }[lang]
 
   return {
     backgroundColor: 'transparent',
@@ -826,7 +922,16 @@ export function buildCalendarActivityOption({ rangeStart, rangeEnd, days = [], t
       textStyle: { color: tokens.text, fontSize: Math.round(12 * tokens.fontScale) },
       formatter: (p) => {
         const d = dayLookup.get(p.value[0])
-        if (!d || d.total === 0) return `${p.value[0]}<br/>当日暂无活跃记录`
+        if (!d || d.total === 0) return `${p.value[0]}<br/>${emptyDayLabel}`
+        if (lang === 'en-US') {
+          return `${d.date} (${d.total} total)<br/>Bills ${d.billCount} · Plans ${d.planCount} · Blogs ${d.blogCount}`
+        }
+        if (lang === 'ja-JP') {
+          return `${d.date}（合計 ${d.total} 回）<br/>収支 ${d.billCount} 件 · 貯蓄 ${d.planCount} 件 · 記事 ${d.blogCount} 件`
+        }
+        if (lang === 'de-DE') {
+          return `${d.date} (${d.total} gesamt)<br/>Buchungen ${d.billCount} · Ziele ${d.planCount} · Blogs ${d.blogCount}`
+        }
         return `${d.date}（共 ${d.total} 次）<br/>账单 ${d.billCount} 笔 · 存钱 ${d.planCount} 笔 · 博客 ${d.blogCount} 篇`
       }
     },
@@ -854,8 +959,8 @@ export function buildCalendarActivityOption({ rangeStart, rangeEnd, days = [], t
       },
       splitLine: { show: false },
       yearLabel: { show: false },
-      monthLabel: { color: tokens.subText, fontSize: Math.round(11 * tokens.fontScale) },
-      dayLabel: { nameMap: 'ZH', color: tokens.subText, fontSize: Math.round(10 * tokens.fontScale) }
+      monthLabel: { nameMap: monthNameMap, color: tokens.subText, fontSize: Math.round(11 * tokens.fontScale) },
+      dayLabel: { nameMap: dayNameMap, color: tokens.subText, fontSize: Math.round(10 * tokens.fontScale) }
     },
     series: [
       {
@@ -877,7 +982,13 @@ export function buildAdminDualTrendOption({
   planAndBlogWrites = [],
   tokens
 } = {}) {
+  const lang = normalizeLocaleCode(getLocalePrefs().locale)
   const defaultZoomStart = dates.length > 35 ? Math.max(0, Math.round((1 - 35 / dates.length) * 100)) : 0
+  const yUsersName = { 'zh-CN': '活跃账户', 'en-US': 'Active Users', 'ja-JP': 'アクティブ', 'de-DE': 'Aktive Konten' }[lang]
+  const yWritesName = { 'zh-CN': '新增笔数', 'en-US': 'New Entries', 'ja-JP': '新規件数', 'de-DE': 'Neue Einträge' }[lang]
+  const sBillName = { 'zh-CN': '新增账单', 'en-US': 'New Bills', 'ja-JP': '新規明細', 'de-DE': 'Neue Buchungen' }[lang]
+  const sOtherName = { 'zh-CN': '计划与博客', 'en-US': 'Plans & Blogs', 'ja-JP': '貯蓄・記事', 'de-DE': 'Ziele & Blogs' }[lang]
+
   return {
     backgroundColor: 'transparent',
     animationDuration: 360,
@@ -909,7 +1020,7 @@ export function buildAdminDualTrendOption({
     yAxis: [
       {
         type: 'value',
-        name: '活跃账户',
+        name: yUsersName,
         nameGap: 14,
         minInterval: 1,
         nameTextStyle: { color: tokens.subText, fontSize: Math.round(11 * tokens.fontScale) },
@@ -918,7 +1029,7 @@ export function buildAdminDualTrendOption({
       },
       {
         type: 'value',
-        name: '新增笔数',
+        name: yWritesName,
         nameGap: 14,
         minInterval: 1,
         nameTextStyle: { color: tokens.subText, fontSize: Math.round(11 * tokens.fontScale) },
@@ -927,9 +1038,9 @@ export function buildAdminDualTrendOption({
       }
     ],
     series: [
-      { name: '活跃会话账户', type: 'line', smooth: true, yAxisIndex: 0, itemStyle: { color: tokens.primary }, areaStyle: { opacity: 0.14 }, data: activeUsers },
-      { name: '账单写入量', type: 'bar', yAxisIndex: 1, barMaxWidth: 14, itemStyle: { color: '#10b981', borderRadius: [4, 4, 0, 0] }, data: billWrites },
-      { name: '计划与博客写入', type: 'bar', yAxisIndex: 1, barMaxWidth: 14, itemStyle: { color: '#8b5cf6', borderRadius: [4, 4, 0, 0] }, data: planAndBlogWrites }
+      { name: yUsersName, type: 'line', smooth: true, yAxisIndex: 0, itemStyle: { color: tokens.primary }, areaStyle: { opacity: 0.14 }, data: activeUsers },
+      { name: sBillName, type: 'bar', yAxisIndex: 1, barMaxWidth: 14, itemStyle: { color: '#10b981', borderRadius: [4, 4, 0, 0] }, data: billWrites },
+      { name: sOtherName, type: 'bar', yAxisIndex: 1, barMaxWidth: 14, itemStyle: { color: '#8b5cf6', borderRadius: [4, 4, 0, 0] }, data: planAndBlogWrites }
     ]
   }
 }
@@ -945,9 +1056,21 @@ export function buildAdminMatrixOption({
   isNarrow = false,
   tokens
 } = {}) {
+  const lang = normalizeLocaleCode(getLocalePrefs().locale)
   const safeMax = Math.max(5, Number(maxCount) || 0)
-  const labelMap = (m) => (isNarrow ? (MODULE_SHORT_ZH[m] || m) : (MODULE_LABEL_ZH[m] || m))
+  const labelMap = (m) => {
+    if (isNarrow) return translateAuditModuleShort(m, lang)
+    // 管理员矩阵桌面端中文沿用侧边栏命名“收支账单”，保持与既有用例一致
+    if (lang === 'zh-CN' && m === 'BILL') return '收支账单'
+    return translateAuditModule(m, lang)
+  }
   const displayModules = modules.map(labelMap)
+  const displayWeekdays = weekdays.map((w) => translateWeekday(w, lang))
+  const opLabel = { 'zh-CN': '操作：', 'en-US': 'Ops: ', 'ja-JP': '操作：', 'de-DE': 'Vorgänge: ' }[lang]
+  const timesSuffix = { 'zh-CN': ' 次', 'en-US': '', 'ja-JP': ' 回', 'de-DE': '' }[lang]
+  const cornerText = isNarrow
+    ? { 'zh-CN': '模块/周', 'en-US': 'Mod/Day', 'ja-JP': '機能/曜', 'de-DE': 'Mod/Tag' }[lang]
+    : { 'zh-CN': '模块 / 星期', 'en-US': 'Module / Day', 'ja-JP': '機能 / 曜日', 'de-DE': 'Modul / Tag' }[lang]
 
   return {
     backgroundColor: 'transparent',
@@ -956,7 +1079,7 @@ export function buildAdminMatrixOption({
       backgroundColor: tokens.tooltipBg,
       borderColor: tokens.tooltipBorder,
       textStyle: { color: tokens.text, fontSize: Math.round(12 * tokens.fontScale) },
-      formatter: (p) => `${p.value[1]} · ${p.value[0]}<br/>操作审计：${p.value[2]} 次`
+      formatter: (p) => `${p.value[1]} · ${p.value[0]}<br/>${opLabel}${p.value[2]}${timesSuffix}`
     },
     visualMap: {
       min: 0,
@@ -976,11 +1099,11 @@ export function buildAdminMatrixOption({
     matrix: buildMatrixThemeFrame({
       top: 12,
       bottom: 46,
-      xData: weekdays,
+      xData: displayWeekdays,
       yData: displayModules,
       yLevelSize: isNarrow ? 54 : Math.round(80 * tokens.fontScale),
       yLabelSize: 10.5,
-      cornerLabel: isNarrow ? '模块/周' : '模块 / 星期',
+      cornerLabel: cornerText,
       tokens
     }),
     series: [
@@ -990,7 +1113,7 @@ export function buildAdminMatrixOption({
         data: cells.map((c) => {
           const val = Number(c.count) || 0
           return {
-            value: [c.weekday, labelMap(c.module), val],
+            value: [translateWeekday(c.weekday, lang), labelMap(c.module), val],
             label: { color: resolveMatrixCellTextColor(val, safeMax, tokens) }
           }
         }),
@@ -1013,6 +1136,7 @@ export function buildAdminMatrixOption({
  * 构建管理侧「全站内容审核与冷静期治理闭环」横向柱状图配置
  */
 export function buildAdminGovernanceOption({ items = [], tokens } = {}) {
+  const lang = normalizeLocaleCode(getLocalePrefs().locale)
   const safeItems = Array.isArray(items) ? items : []
   return {
     backgroundColor: 'transparent',
@@ -1027,10 +1151,10 @@ export function buildAdminGovernanceOption({ items = [], tokens } = {}) {
       textStyle: { color: tokens.text, fontSize: Math.round(12 * tokens.fontScale) },
       formatter: (params) => {
         const p = Array.isArray(params) ? params[0] : params
-        return p ? `${p.name}：${formatChartCount(p.value, '条')}` : ''
+        return p ? `${p.name}：${formatChartCount(p.value, '条', lang)}` : ''
       }
     },
-    grid: { left: 126, right: 34, top: 14, bottom: 26 },
+    grid: { left: lang === 'zh-CN' ? 126 : 138, right: 34, top: 14, bottom: 26 },
     xAxis: {
       type: 'value',
       minInterval: 1,
@@ -1040,7 +1164,7 @@ export function buildAdminGovernanceOption({ items = [], tokens } = {}) {
     yAxis: {
       type: 'category',
       inverse: true,
-      data: safeItems.map((it) => it.label),
+      data: safeItems.map((it) => translateGovernanceItem(it.label, lang)),
       axisLabel: { color: tokens.text, fontSize: Math.round(11.5 * tokens.fontScale) },
       axisLine: { lineStyle: { color: tokens.gridLine } }
     },

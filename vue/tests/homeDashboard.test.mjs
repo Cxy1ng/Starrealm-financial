@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  FINANCE_WELCOME_POEMS,
   formatPlanCountdownLabel,
+  pickWelcomeFinancePoem,
   resolvePlanDisplayStatus,
   selectActiveHomePlans,
   stepNoticeIndex,
@@ -57,4 +59,17 @@ test('stepNoticeIndex 支持正向、反向环形步进及空列表兜底', () =
   assert.equal(stepNoticeIndex(3, 4, 1), 0)
   assert.equal(stepNoticeIndex(0, 4, -1), 3)
   assert.equal(stepNoticeIndex(2, 1, 1), 0)
+})
+
+test('pickWelcomeFinancePoem 随机抽取金融与进步主题古诗且处理越界随机值', () => {
+  assert.ok(FINANCE_WELCOME_POEMS.length >= 20)
+  assert.ok(FINANCE_WELCOME_POEMS.includes('长风破浪会有时，直挂云帆济沧海。'))
+  for (const poem of FINANCE_WELCOME_POEMS) {
+    assert.equal(poem.includes('——'), false)
+    assert.equal(poem.includes('《'), false)
+  }
+  assert.equal(pickWelcomeFinancePoem(() => 0), FINANCE_WELCOME_POEMS[0])
+  assert.equal(pickWelcomeFinancePoem(() => 0.999999), FINANCE_WELCOME_POEMS[FINANCE_WELCOME_POEMS.length - 1])
+  assert.equal(pickWelcomeFinancePoem(() => -0.5), FINANCE_WELCOME_POEMS[0])
+  assert.equal(pickWelcomeFinancePoem(() => Number.NaN), FINANCE_WELCOME_POEMS[0])
 })

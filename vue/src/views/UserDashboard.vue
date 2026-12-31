@@ -6,18 +6,18 @@
       <header class="dashboard-toolbar">
         <div class="toolbar-title-area">
           <div class="title-line">
-            <h2 class="page-title">数据看板</h2>
-            <span class="range-tag num-font">{{ dashboard.rangeMeta?.label || '近 90 天' }}</span>
+            <h2 class="page-title">{{ t('dashboard.title') }}</h2>
+            <span class="range-tag num-font">{{ rangeBadgeLabel }}</span>
           </div>
           <p class="page-subtitle">
-            收支现金流波动、支付渠道去向及消费习惯分布统计
+            {{ t('dashboard.subtitleUser') }}
           </p>
         </div>
 
         <div class="toolbar-controls">
-          <div class="period-seg-group" role="tablist" aria-label="统计周期">
+          <div class="period-seg-group" role="tablist" :aria-label="t('dashboard.periodAria')">
             <button
-              v-for="opt in RANGE_OPTIONS"
+              v-for="opt in rangeOptions"
               :key="opt.key"
               type="button"
               class="period-seg-btn"
@@ -33,9 +33,9 @@
             type="daterange"
             unlink-panels
             value-format="YYYY-MM-DD"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
+            :range-separator="t('dashboard.rangeSep')"
+            :start-placeholder="t('dashboard.startDate')"
+            :end-placeholder="t('dashboard.endDate')"
             :disabled-date="isBillDateDisabled"
             :shortcuts="rangeShortcuts"
             class="custom-range-picker"
@@ -46,8 +46,8 @@
             circle
             :icon="Refresh"
             :loading="loading"
-            title="刷新数据"
-            aria-label="刷新数据"
+            :title="t('dashboard.refreshData')"
+            :aria-label="t('dashboard.refreshData')"
             @click="fetchOverview"
           />
         </div>
@@ -57,47 +57,47 @@
       <section class="kpi-grid">
         <article class="kpi-card">
           <div class="kpi-head">
-            <span>周期净结余率</span>
+            <span>{{ t('dashboard.savingsRate') }}</span>
             <span class="kpi-badge num-font" :class="Number(dashboard.summary?.savingsRate) >= 0 ? 'is-good' : 'is-warn'">
               {{ Number(dashboard.summary?.savingsRate || 0).toFixed(1) }}%
             </span>
           </div>
-          <div class="kpi-value num-font">{{ formatChartMoney(dashboard.summary?.netBalance) }}</div>
+          <div class="kpi-value num-font">{{ formatChartMoney(dashboard.summary?.netBalance, undefined, localePrefsRef) }}</div>
           <div class="kpi-sub num-font">
-            收入 {{ formatChartMoney(dashboard.summary?.totalIncome) }} · 支出 {{ formatChartMoney(dashboard.summary?.totalExpense) }}
+            {{ t('dashboard.incomeSub', { income: formatChartMoney(dashboard.summary?.totalIncome, undefined, localePrefsRef), expense: formatChartMoney(dashboard.summary?.totalExpense, undefined, localePrefsRef) }) }}
           </div>
         </article>
 
         <article class="kpi-card">
           <div class="kpi-head">
-            <span>日均有效支出</span>
-            <span class="kpi-badge is-primary num-font">{{ dashboard.rangeMeta?.days || 90 }} 天</span>
+            <span>{{ t('dashboard.dailyAvgExpense') }}</span>
+            <span class="kpi-badge is-primary num-font">{{ t('dashboard.daysBadge', { days: dashboard.rangeMeta?.days || 90 }) }}</span>
           </div>
-          <div class="kpi-value num-font">{{ formatChartMoney(dashboard.summary?.dailyAvgExpense) }}</div>
+          <div class="kpi-value num-font">{{ formatChartMoney(dashboard.summary?.dailyAvgExpense, undefined, localePrefsRef) }}</div>
           <div class="kpi-sub num-font">
-            单笔中位数 {{ formatChartMoney(dashboard.summary?.medianExpense) }}（共 {{ dashboard.summary?.billCount || 0 }} 笔）
+            {{ t('dashboard.medianExpense', { amount: formatChartMoney(dashboard.summary?.medianExpense, undefined, localePrefsRef), count: dashboard.summary?.billCount || 0 }) }}
           </div>
         </article>
 
         <article class="kpi-card">
           <div class="kpi-head">
-            <span>存钱计划周期净攒</span>
-            <span class="kpi-badge is-good num-font">{{ dashboard.summary?.activePlanCount || 0 }} 项计划</span>
+            <span>{{ t('dashboard.planDeposit') }}</span>
+            <span class="kpi-badge is-good num-font">{{ t('dashboard.planCountBadge', { count: dashboard.summary?.activePlanCount || 0 }) }}</span>
           </div>
-          <div class="kpi-value num-font">{{ formatChartMoney(dashboard.summary?.planSavedAmount) }}</div>
+          <div class="kpi-value num-font">{{ formatChartMoney(dashboard.summary?.planSavedAmount, undefined, localePrefsRef) }}</div>
           <div class="kpi-sub num-font">
-            所有活跃计划平均进度 {{ Number(dashboard.summary?.avgPlanProgressPct || 0).toFixed(1) }}%
+            {{ t('dashboard.avgPlanProgress', { pct: Number(dashboard.summary?.avgPlanProgressPct || 0).toFixed(1) }) }}
           </div>
         </article>
 
         <article class="kpi-card">
           <div class="kpi-head">
-            <span>高频收付款渠道</span>
-            <span class="kpi-badge is-primary">主渠道</span>
+            <span>{{ t('dashboard.topChannel') }}</span>
+            <span class="kpi-badge is-primary">{{ t('dashboard.mainChannelBadge') }}</span>
           </div>
-          <div class="kpi-value">{{ dashboard.summary?.topPaymentChannel || '暂无流水' }}</div>
+          <div class="kpi-value">{{ topChannelDisplay }}</div>
           <div class="kpi-sub num-font">
-            区间有效支出 {{ dashboard.summary?.expenseCount || 0 }} 笔
+            {{ t('dashboard.expenseCountSub', { count: dashboard.summary?.expenseCount || 0 }) }}
           </div>
         </article>
       </section>
@@ -108,17 +108,17 @@
         <article class="chart-panel span-12">
           <div class="chart-card-head">
             <div class="chart-title-block">
-              <h3 class="chart-title">收支趋势与大额异动监控</h3>
+              <h3 class="chart-title">{{ t('dashboard.trendTitle') }}</h3>
               <p class="chart-desc">
                 <template v-if="dashboard.trend?.breakSuggestion?.enabled">
-                  已在 ¥{{ dashboard.trend.breakSuggestion.start }} ~ ¥{{ dashboard.trend.breakSuggestion.end }} 启用 Y 轴自动折断，点击锯齿带可展开还原比例
+                  {{ t('dashboard.trendBreakHint', { symbol: currencySym, start: dashboard.trend.breakSuggestion.start, end: dashboard.trend.breakSuggestion.end }) }}
                 </template>
                 <template v-else>
-                  按{{ granularityLabel }}聚合展示周期内总收入、总支出与净现金流波动
+                  {{ t('dashboard.trendSubtitle', { granularity: granularityLabel }) }}
                 </template>
               </p>
             </div>
-            <span v-if="dashboard.trend?.breakSuggestion?.enabled" class="chart-chip">轴断已启用</span>
+            <span v-if="dashboard.trend?.breakSuggestion?.enabled" class="chart-chip">{{ t('dashboard.axisFoldedChip') }}</span>
           </div>
 
           <EChartCanvas
@@ -126,7 +126,7 @@
             :watch-source="dataStamp"
             height="340px"
             :is-empty="isTrendEmpty"
-            empty-text="所选周期内暂无收支趋势数据"
+            :empty-text="t('dashboard.trendEmpty')"
           />
         </article>
 
@@ -134,10 +134,9 @@
         <article class="chart-panel span-6">
           <div class="chart-card-head">
             <div class="chart-title-block">
-              <h3 class="chart-title">支付渠道 → 支出分类流向</h3>
-              <p class="chart-desc">悬停节点查看渠道到各消费分类的资金对应关系</p>
+              <h3 class="chart-title">{{ t('dashboard.chordTitle') }}</h3>
+              <p class="chart-desc">{{ t('dashboard.chordDesc') }}</p>
             </div>
-            <span class="chart-chip">和弦图</span>
           </div>
 
           <EChartCanvas
@@ -145,19 +144,19 @@
             :watch-source="dataStamp"
             height="340px"
             :is-empty="!dashboard.chord?.links?.length"
-            empty-text="当前周期暂无支出流向数据"
+            :empty-text="t('dashboard.chordEmpty')"
           />
         </article>
 
-        <!-- 右半区 50%：消费习惯矩阵 / 分类环比对比 切换 -->
+        <!-- 右半区 50%：周内消费分布 / 分类对比 切换 -->
         <article class="chart-panel span-6">
           <div class="chart-card-head">
             <div class="chart-title-block">
               <h3 class="chart-title">
-                {{ rightMiddleTab === 'matrix' ? '消费节律（星期 × 分类）' : '支出分类环比对照' }}
+                {{ rightMiddleTab === 'matrix' ? t('dashboard.matrixTitle') : t('dashboard.compareTitle') }}
               </h3>
               <p class="chart-desc">
-                {{ rightMiddleTab === 'matrix' ? '定位一周内各高频消费分类的集中支出分布' : '对比当前周期与上一等长周期的前 6 消费分类涨跌' }}
+                {{ rightMiddleTab === 'matrix' ? t('dashboard.matrixDesc') : t('dashboard.compareDesc') }}
               </p>
             </div>
 
@@ -168,7 +167,7 @@
                 :class="{ 'is-active': rightMiddleTab === 'matrix' }"
                 @click="rightMiddleTab = 'matrix'"
               >
-                习惯矩阵
+                {{ t('dashboard.matrixTab') }}
               </button>
               <button
                 type="button"
@@ -176,7 +175,7 @@
                 :class="{ 'is-active': rightMiddleTab === 'compare' }"
                 @click="rightMiddleTab = 'compare'"
               >
-                分类环比
+                {{ t('dashboard.compareTab') }}
               </button>
             </div>
           </div>
@@ -186,14 +185,14 @@
             :watch-source="rightMiddleWatchKey"
             height="340px"
             :is-empty="isRightMiddleEmpty"
-            empty-text="暂无足够支出分类构成对比数据"
+            :empty-text="t('dashboard.compareEmpty')"
           />
         </article>
 
-        <!-- 底部双环形图：周期支出/收入切换 + 支付渠道分布 -->
+        <!-- 底部双环形图：收支分类切换 + 收付款渠道 -->
         <article class="chart-panel span-6">
           <div class="donut-filter-bar">
-            <span class="donut-bar-label">切换统计口径</span>
+            <span class="donut-bar-label">{{ t('dashboard.statTypeLabel') }}</span>
             <div class="inline-switch-group">
               <button
                 type="button"
@@ -201,7 +200,7 @@
                 :class="{ 'is-active': donutDirection === 'expense' }"
                 @click="donutDirection = 'expense'"
               >
-                支出分类
+                {{ t('dashboard.expenseCatTab') }}
               </button>
               <button
                 type="button"
@@ -209,28 +208,30 @@
                 :class="{ 'is-active': donutDirection === 'income' }"
                 @click="donutDirection = 'income'"
               >
-                收入分类
+                {{ t('dashboard.incomeCatTab') }}
               </button>
             </div>
           </div>
 
           <ModernDonutChart
-            :title="donutDirection === 'expense' ? '周期支出分类结构' : '周期收入分类结构'"
-            :subtitle="`${dashboard.rangeMeta?.label || '当前周期'}按分类汇总`"
-            :summary-label="donutDirection === 'expense' ? '周期支出' : '周期收入'"
-            :empty-hint="donutDirection === 'expense' ? '所选周期暂无支出记录' : '所选周期暂无收入记录'"
+            :title="donutDirection === 'expense' ? t('dashboard.expenseCatTab') : t('dashboard.incomeCatTab')"
+            :subtitle="t('dashboard.donutSubtitle')"
+            :summary-label="donutDirection === 'expense' ? t('dashboard.totalExpense') : t('dashboard.totalIncome')"
+            :empty-hint="donutDirection === 'expense' ? t('dashboard.noExpensePeriod') : t('dashboard.noIncomePeriod')"
             :items="activeDirectionItems"
+            item-kind="category"
             :palette="donutDirection === 'expense' ? DEFAULT_EXPENSE_PALETTE : DEFAULT_INCOME_PALETTE"
           />
         </article>
 
         <article class="chart-panel span-6">
           <ModernDonutChart
-            title="收付款渠道金额分布"
-            :subtitle="`${dashboard.rangeMeta?.label || '当前周期'}含全量收支合并口径`"
-            summary-label="渠道总额"
-            empty-hint="所选周期暂无渠道交易记录"
+            :title="t('dashboard.channelDonutTitle')"
+            :subtitle="t('dashboard.channelDonutSub')"
+            :summary-label="t('dashboard.channelTotal')"
+            :empty-hint="t('dashboard.noFlowPeriod')"
             :items="paymentDistributionItems"
+            item-kind="channel"
             :palette="PAYMENT_DONUT_PALETTE"
           />
         </article>
@@ -241,6 +242,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as echarts from 'echarts/core'
 import { BarChart, LineChart, ChordChart, HeatmapChart } from 'echarts/charts'
 import {
@@ -259,6 +261,9 @@ import EChartCanvas from '@/components/charts/EChartCanvas.vue'
 import ModernDonutChart from '@/components/charts/ModernDonutChart.vue'
 import { useSkeletonBuffer } from '@/composables/useSkeletonBuffer.js'
 import { request } from '@/utils/request.js'
+import { currentLocaleRef, localePrefsRef } from '@/i18n/index.js'
+import { translatePaymentChannel, translateRangeLabel } from '@/i18n/enums.js'
+import { getCurrencySymbol } from '@/utils/localePrefs.js'
 import { isBillDateDisabled, buildBillRangeShortcuts } from '@/utils/billFilter.js'
 import {
   DEFAULT_EXPENSE_PALETTE,
@@ -286,16 +291,18 @@ echarts.use([
   CanvasRenderer
 ])
 
+const { t } = useI18n()
 const PAYMENT_DONUT_PALETTE = ['#6366f1', '#1677ff', '#10b981', '#06b6d4', '#f59e0b']
 
-const RANGE_OPTIONS = [
-  { key: '30d', label: '近 30 天' },
-  { key: '90d', label: '近 90 天' },
-  { key: '365d', label: '近 1 年' },
-  { key: 'all', label: '全部' }
-]
+const rangeOptions = computed(() => [
+  { key: '30d', label: t('dashboard.range30d') },
+  { key: '90d', label: t('dashboard.range90d') },
+  { key: '365d', label: t('dashboard.range365d') },
+  { key: 'all', label: t('dashboard.rangeAll') }
+])
 
-const rangeShortcuts = buildBillRangeShortcuts()
+const rangeShortcuts = computed(() => buildBillRangeShortcuts(currentLocaleRef.value))
+const currencySym = computed(() => getCurrencySymbol(localePrefsRef.value?.currency))
 const { showSkeleton, wrapLoad } = useSkeletonBuffer()
 
 const activeRange = ref('all')
@@ -314,11 +321,22 @@ const dashboard = ref({
   donuts: {}
 })
 
+const rangeBadgeLabel = computed(() => {
+  const raw = dashboard.value.rangeMeta?.label
+  return raw ? translateRangeLabel(raw, currentLocaleRef.value) : t('dashboard.defaultRange90d')
+})
+
+const topChannelDisplay = computed(() => {
+  const raw = dashboard.value.summary?.topPaymentChannel
+  if (!raw || raw === '暂无流水') return translatePaymentChannel('暂无流水', currentLocaleRef.value)
+  return translatePaymentChannel(raw, currentLocaleRef.value)
+})
+
 const granularityLabel = computed(() => {
   const g = dashboard.value.trend?.granularity
-  if (g === 'day') return '日'
-  if (g === 'month') return '月'
-  return '周'
+  if (g === 'day') return t('dashboard.granularity.day')
+  if (g === 'month') return t('dashboard.granularity.month')
+  return t('dashboard.granularity.week')
 })
 
 const isTrendEmpty = computed(() => {
@@ -345,7 +363,8 @@ const paymentDistributionItems = computed(() => dashboard.value.donuts?.paymentD
 const dataStamp = computed(() => {
   const rm = dashboard.value.rangeMeta || {}
   const sm = dashboard.value.summary || {}
-  return `${rm.rangeKey || ''}::${rm.startDate || ''}::${rm.endDate || ''}::${sm.billCount || 0}::${sm.totalExpense || 0}::${sm.totalIncome || 0}`
+  const lp = localePrefsRef.value || {}
+  return `${lp.locale || ''}::${lp.currency || ''}::${lp.dateFormat || ''}::${rm.rangeKey || ''}::${rm.startDate || ''}::${rm.endDate || ''}::${sm.billCount || 0}::${sm.totalExpense || 0}::${sm.totalIncome || 0}`
 })
 
 const rightMiddleWatchKey = computed(() => `${rightMiddleTab.value}::${dataStamp.value}`)
