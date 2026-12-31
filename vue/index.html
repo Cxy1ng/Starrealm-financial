@@ -79,6 +79,23 @@
           : false;
 
         var root = document.documentElement;
+        try {
+          var rawPrefs = localStorage.getItem('sr_locale_prefs_v1');
+          if (rawPrefs) {
+            var parsedPrefs = JSON.parse(rawPrefs);
+            var loc = String(parsedPrefs && parsedPrefs.locale ? parsedPrefs.locale : '');
+            var titleMap = {
+              'zh-CN': '星界 (Star Realm) - 智能财务与资产管理系统',
+              'en-US': 'Star Realm - Personal Finance Management Platform',
+              'ja-JP': 'Star Realm - スマート個人財務管理プラットフォーム',
+              'de-DE': 'Star Realm - Intelligente Finanzplattform'
+            };
+            if (titleMap[loc]) {
+              root.lang = loc;
+              document.title = titleMap[loc];
+            }
+          }
+        } catch (e) {}
         root.classList.toggle('dark', isDark);
         root.setAttribute('data-accent', resolvedKey);
         root.style.setProperty('--theme-primary', palette.primary);

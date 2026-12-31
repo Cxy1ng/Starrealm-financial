@@ -1,4 +1,12 @@
 import imagePlaceholder from '@/assets/image-placeholder.png'
+import { getLocalePrefs, normalizeLocaleCode } from './localePrefs.js'
+
+const ALT_TEXT_MAP = {
+  'zh-CN': '图片加载失败',
+  'en-US': 'Image failed to load',
+  'ja-JP': '画像の読み込みに失敗しました',
+  'de-DE': 'Bild konnte nicht geladen werden'
+}
 
 /**
  * 客户端非封面图片加载失败时的默认碎裂占位图
@@ -20,7 +28,8 @@ export function applyImageFallback(imgEl, fallbackSrc = IMAGE_FALLBACK_SRC) {
   imgEl.src = fallbackSrc
   imgEl.classList?.add('sr-img-fallback')
   if (!imgEl.alt) {
-    imgEl.alt = '图片加载失败'
+    const lang = normalizeLocaleCode(getLocalePrefs().locale)
+    imgEl.alt = ALT_TEXT_MAP[lang] || ALT_TEXT_MAP['zh-CN']
   }
 }
 

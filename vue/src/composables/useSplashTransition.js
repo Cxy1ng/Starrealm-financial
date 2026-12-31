@@ -1,4 +1,26 @@
 import { readonly, ref } from 'vue'
+import { getLocalePrefs, normalizeLocaleCode } from '../utils/localePrefs.js'
+
+const SPLASH_HINTS_I18N = {
+  boot: {
+    'zh-CN': '正在唤醒星界工作台…',
+    'en-US': 'Waking up Star Realm workspace...',
+    'ja-JP': 'ワークスペースを起動しています…',
+    'de-DE': 'Arbeitsbereich wird gestartet…'
+  },
+  login: {
+    'zh-CN': '身份核验通过，正在进入星界…',
+    'en-US': 'Verified. Entering Star Realm...',
+    'ja-JP': '認証完了。星界へ移動します…',
+    'de-DE': 'Verifiziert. Star Realm wird geladen…'
+  },
+  logout: {
+    'zh-CN': '正在安全擦除本地会话…',
+    'en-US': 'Clearing local session safely...',
+    'ja-JP': 'セッションを安全に消去しています…',
+    'de-DE': 'Sitzung wird sicher beendet…'
+  }
+}
 
 /**
  * 方案五「卫星旋切塑形」三种触发场景与双节奏时序配置
@@ -83,7 +105,10 @@ const END_ANGLE = 29
  * @param {'boot' | 'login' | 'logout'} mode 转场场景标识
  */
 export function getSplashSceneConfig(mode) {
-  return SPLASH_SCENES[mode] || SPLASH_SCENES.boot
+  const scene = SPLASH_SCENES[mode] || SPLASH_SCENES.boot
+  const lang = normalizeLocaleCode(getLocalePrefs().locale)
+  const hint = SPLASH_HINTS_I18N[scene.mode]?.[lang] || scene.hint
+  return { ...scene, hint }
 }
 
 /**
@@ -225,7 +250,7 @@ const splashState = ref({
   direction: 'expand',
   allowSkip: false,
   reducedMotion: false,
-  hint: SPLASH_SCENES.boot.hint,
+  hint: getSplashSceneConfig('boot').hint,
   runId: 0,
   animAnchorMs: 0,
   planetShownImmediately: false,
@@ -379,7 +404,7 @@ export function startBootTransition(waitReadyPromise) {
   const bootMeta = typeof window !== 'undefined' ? (window.__SR_BOOT_META__ || null) : null
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
   const bootElapsedMs = bootMeta?.startTs ? Math.max(0, now - bootMeta.startTs) : 0
-  const scene = SPLASH_SCENES.boot
+  const scene = getSplashSceneConfig('boot')
   const reducedMotion = Boolean(bootMeta?.reducedMotion ?? detectReducedMotion())
   const handoff = resolveBootHandoffTiming(bootElapsedMs, scene.timing)
   const nextRunId = splashState.value.runId + 1

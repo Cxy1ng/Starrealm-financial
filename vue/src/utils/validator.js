@@ -1,3 +1,5 @@
+import { getLocalePrefs, normalizeLocaleCode } from './localePrefs.js';
+
 /**
  * 星界 (Star Realm) 全局密码与表单校验工具
  * 规范：
@@ -12,22 +14,70 @@ export const PHONE_REGEX = /^1[3-9]\d{9}$/;
 
 export const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
-export function validatePasswordStrength(pwd) {
-  if (!pwd) return { valid: false, message: '请输入密码' };
+const VALIDATOR_MSGS = {
+  'zh-CN': {
+    pwdEmpty: '请输入密码',
+    pwdLength: '密码长度必须为 8-20 位',
+    pwdLower: '密码必须包含至少一个小写字母 (a-z)',
+    pwdUpper: '密码必须包含至少一个大写字母 (A-Z)',
+    pwdDigit: '密码必须包含至少一个数字 (0-9)',
+    pwdSpecial: '密码必须包含至少一个特殊符号（如 !@#$%^&* 等）',
+    phoneInvalid: '请输入规范的11位手机号（以1开头的有效号段）',
+    emailInvalid: '请输入有效的邮箱地址（格式如 user@domain.com）',
+  },
+  'en-US': {
+    pwdEmpty: 'Please enter a password',
+    pwdLength: 'Password must be 8–20 characters long',
+    pwdLower: 'Include at least one lowercase letter (a-z)',
+    pwdUpper: 'Include at least one uppercase letter (A-Z)',
+    pwdDigit: 'Include at least one digit (0-9)',
+    pwdSpecial: 'Include at least one special character (e.g. !@#$%^&*)',
+    phoneInvalid: 'Enter a valid 11-digit mobile number',
+    emailInvalid: 'Enter a valid email address (e.g. user@domain.com)',
+  },
+  'ja-JP': {
+    pwdEmpty: 'パスワードを入力してください',
+    pwdLength: 'パスワードは8〜20文字で入力してください',
+    pwdLower: '小文字 (a-z) を1文字以上含めてください',
+    pwdUpper: '大文字 (A-Z) を1文字以上含めてください',
+    pwdDigit: '数字 (0-9) を1文字以上含めてください',
+    pwdSpecial: '記号 (!@#$%^&* など) を1文字以上含めてください',
+    phoneInvalid: '有効な11桁の携帯電話番号を入力してください',
+    emailInvalid: '有効なメールアドレスを入力してください（例: user@domain.com）',
+  },
+  'de-DE': {
+    pwdEmpty: 'Bitte Passwort eingeben',
+    pwdLength: 'Passwort muss 8–20 Zeichen lang sein',
+    pwdLower: 'Mindestens ein Kleinbuchstabe (a-z) erforderlich',
+    pwdUpper: 'Mindestens ein Großbuchstabe (A-Z) erforderlich',
+    pwdDigit: 'Mindestens eine Ziffer (0-9) erforderlich',
+    pwdSpecial: 'Mindestens ein Sonderzeichen (z. B. !@#$%^&*) erforderlich',
+    phoneInvalid: 'Bitte gültige 11-stellige Mobilnummer eingeben',
+    emailInvalid: 'Bitte gültige E-Mail-Adresse eingeben (z. B. user@domain.com)',
+  },
+};
+
+function msgSet(locale) {
+  return VALIDATOR_MSGS[normalizeLocaleCode(locale || getLocalePrefs().locale)];
+}
+
+export function validatePasswordStrength(pwd, locale) {
+  const m = msgSet(locale);
+  if (!pwd) return { valid: false, message: m.pwdEmpty };
   if (pwd.length < 8 || pwd.length > 20) {
-    return { valid: false, message: '密码长度必须为 8-20 位' };
+    return { valid: false, message: m.pwdLength };
   }
   if (!/[a-z]/.test(pwd)) {
-    return { valid: false, message: '密码必须包含至少一个小写字母 (a-z)' };
+    return { valid: false, message: m.pwdLower };
   }
   if (!/[A-Z]/.test(pwd)) {
-    return { valid: false, message: '密码必须包含至少一个大写字母 (A-Z)' };
+    return { valid: false, message: m.pwdUpper };
   }
   if (!/\d/.test(pwd)) {
-    return { valid: false, message: '密码必须包含至少一个数字 (0-9)' };
+    return { valid: false, message: m.pwdDigit };
   }
   if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(pwd)) {
-    return { valid: false, message: '密码必须包含至少一个特殊符号（如 !@#$%^&* 等）' };
+    return { valid: false, message: m.pwdSpecial };
   }
   return { valid: true };
 }
@@ -36,8 +86,9 @@ export function validatePasswordStrength(pwd) {
  * Element Plus 表单校验规则函数：强密码校验
  */
 export const validatePasswordRule = (rule, value, callback) => {
+  const m = msgSet();
   if (!value) {
-    return callback(new Error('请输入密码'));
+    return callback(new Error(m.pwdEmpty));
   }
   const check = validatePasswordStrength(value);
   if (!check.valid) {
@@ -54,7 +105,7 @@ export const validatePhoneRule = (rule, value, callback) => {
     return callback(); // 非必填时由 required 规则控制；若填写则校验格式
   }
   if (!PHONE_REGEX.test(value)) {
-    return callback(new Error('请输入规范的11位手机号（以1开头的有效号段）'));
+    return callback(new Error(msgSet().phoneInvalid));
   }
   callback();
 };
@@ -67,7 +118,7 @@ export const validateEmailRule = (rule, value, callback) => {
     return callback(); // 非必填时由 required 规则控制；若填写则校验格式
   }
   if (!EMAIL_REGEX.test(value)) {
-    return callback(new Error('请输入有效的邮箱地址（格式如 user@domain.com）'));
+    return callback(new Error(msgSet().emailInvalid));
   }
   callback();
 };

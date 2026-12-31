@@ -1,5 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { getStoredLoginUser } from '@/utils/auth.js'
+import { i18n } from '@/i18n/index.js'
+import { getLocalePrefs } from '@/utils/localePrefs.js'
+import { buildDocumentTitle } from '@/utils/breadcrumb.js'
 import {
   createSkeletonBufferController,
   resolveRouteSkeletonVariant,
@@ -43,34 +46,34 @@ const router = createRouter({
   routes: [
     { path: '/', redirect: '/login'},
     { path: '/main' ,redirect: '/main/home', component: () => import('../views/MainFrame.vue'), children: [
-        { path: 'home', name: 'home', meta:{ title: '星界 - 工作台总览'}, component: () => import('../views/Home.vue')},
-        { path: 'user', name: 'user', meta:{ title: '星界 - 普通用户管理'}, component: () => import('../views/User.vue')},
-        { path: 'admin', name: 'admin', meta:{ title: '星界 - 管理员管理'}, component: () => import('../views/Admin.vue')},
-        { path: 'stats', name: 'stats', meta:{ title: '星界 - 个人中心'}, component: () => import('../views/Personal.vue')},
-        { path: 'sessions', name: 'sessions', meta:{ title: '星界 - 登录设备与会话'}, component: () => import('../views/LoginSessions.vue')},
+        { path: 'home', name: 'home', meta:{ title: '星界 - 工作台总览', titleKey: 'routes.home' }, component: () => import('../views/Home.vue')},
+        { path: 'user', name: 'user', meta:{ title: '星界 - 普通用户管理', titleKey: 'routes.user' }, component: () => import('../views/User.vue')},
+        { path: 'admin', name: 'admin', meta:{ title: '星界 - 管理员管理', titleKey: 'routes.admin' }, component: () => import('../views/Admin.vue')},
+        { path: 'stats', name: 'stats', meta:{ title: '星界 - 个人中心', titleKey: 'routes.personal' }, component: () => import('../views/Personal.vue')},
+        { path: 'sessions', name: 'sessions', meta:{ title: '星界 - 登录设备与会话', titleKey: 'routes.loginSessions' }, component: () => import('../views/LoginSessions.vue')},
         { path: 'stats/password', name: 'password', redirect: { path: '/main/stats', query: { action: 'pwd' } }},
-        { path: 'detail', name: 'detail', meta:{ title: '星界 - 账户资产总览'}, component: () => import('../views/AccountDetail.vue')},
-        { path: 'category', name: 'category', meta:{ title: '星界 - 收支分类字典'}, component: () => import('../views/Category.vue')},
-        { path: 'notice', name: 'notice', meta:{ title: '星界 - 系统公告'}, component: () => import('../views/Notice.vue')},
-        { path: 'siteConfig', name: 'siteConfig', meta:{ title: '星界 - 网站公共配置'}, component: () => import('../views/SiteConfig.vue')},
-        { path: 'blog', name: 'blog', meta:{ title: '星界 - 理财博客'}, component: () => import('../views/Blog.vue')},
-        { path: 'blog/new', name: 'blogNew', meta:{ title: '星界 - 编辑器'}, component: () => import('../views/BlogEditorPage.vue')},
-        { path: 'blog/preview', name: 'blogPreview', meta:{ title: '星界 - 展示预览'}, component: () => import('../views/BlogDetail.vue')},
-        { path: 'blog/:id/edit', name: 'blogEdit', meta:{ title: '星界 - 编辑器'}, component: () => import('../views/BlogEditorPage.vue')},
-        { path: 'blog/:id', name: 'blogDetail', meta:{ title: '星界 - 博客详情'}, component: () => import('../views/BlogDetail.vue')},
-        { path: 'plan', name: 'plan', meta:{ title: '星界 - 存钱计划'}, component: () => import('../views/Plan.vue')},
-        { path: 'planDetail', name: 'planDetail', meta:{ title: '星界 - 存钱计划明细'}, component: () => import('../views/PlanDetail.vue')},
-        { path: 'black-room', name: 'blackRoom', meta:{ title: '星界 - 小黑屋'}, component: () => import('../views/BlackRoom.vue')},
-        { path: 'exile-logs', name: 'exileLogs', meta:{ title: '星界 - 陶片放逐'}, component: () => import('../views/ExileLogs.vue')},
-        { path: 'notifications', name: 'notifications', meta:{ title: '星界 - 消息通知'}, component: () => import('../views/Notifications.vue')},
-        { path: 'AIAnalysis', name: 'AIAnalysis', meta:{ title: '星界 - AI 智能分析', lockPageScroll: true}, component: () => import('../views/AIAnalysis.vue')},
-        { path: 'charts', name: 'charts', meta:{ title: '星界 - 数据看板', role: 'USER'}, component: () => import('../views/UserDashboard.vue')},
-        { path: 'site-analytics', name: 'siteAnalytics', meta:{ title: '星界 - 数据看板', requireAdmin: true}, component: () => import('../views/AdminSiteAnalytics.vue')},
-        { path: 'bill', name: 'bill', meta:{ title: '星界 - 收支账单'}, component: () => import('../views/Bill.vue')},
+        { path: 'detail', name: 'detail', meta:{ title: '星界 - 账户资产总览', titleKey: 'routes.detail' }, component: () => import('../views/AccountDetail.vue')},
+        { path: 'category', name: 'category', meta:{ title: '星界 - 收支分类字典', titleKey: 'routes.category' }, component: () => import('../views/Category.vue')},
+        { path: 'notice', name: 'notice', meta:{ title: '星界 - 系统公告', titleKey: 'routes.notice' }, component: () => import('../views/Notice.vue')},
+        { path: 'siteConfig', name: 'siteConfig', meta:{ title: '星界 - 网站公共配置', titleKey: 'routes.siteConfig' }, component: () => import('../views/SiteConfig.vue')},
+        { path: 'blog', name: 'blog', meta:{ title: '星界 - 理财博客', titleKey: 'routes.blog' }, component: () => import('../views/Blog.vue')},
+        { path: 'blog/new', name: 'blogNew', meta:{ title: '星界 - 编辑器', titleKey: 'routes.blogNew' }, component: () => import('../views/BlogEditorPage.vue')},
+        { path: 'blog/preview', name: 'blogPreview', meta:{ title: '星界 - 展示预览', titleKey: 'routes.blogPreview' }, component: () => import('../views/BlogDetail.vue')},
+        { path: 'blog/:id/edit', name: 'blogEdit', meta:{ title: '星界 - 编辑器', titleKey: 'routes.blogEdit' }, component: () => import('../views/BlogEditorPage.vue')},
+        { path: 'blog/:id', name: 'blogDetail', meta:{ title: '星界 - 博客详情', titleKey: 'routes.blogDetail' }, component: () => import('../views/BlogDetail.vue')},
+        { path: 'plan', name: 'plan', meta:{ title: '星界 - 存钱计划', titleKey: 'routes.plan' }, component: () => import('../views/Plan.vue')},
+        { path: 'planDetail', name: 'planDetail', meta:{ title: '星界 - 存钱计划明细', titleKey: 'routes.planDetail' }, component: () => import('../views/PlanDetail.vue')},
+        { path: 'black-room', name: 'blackRoom', meta:{ title: '星界 - 小黑屋', titleKey: 'routes.blackRoom' }, component: () => import('../views/BlackRoom.vue')},
+        { path: 'exile-logs', name: 'exileLogs', meta:{ title: '星界 - 陶片放逐', titleKey: 'routes.exileLogs' }, component: () => import('../views/ExileLogs.vue')},
+        { path: 'notifications', name: 'notifications', meta:{ title: '星界 - 消息通知', titleKey: 'nav.notificationsTitle' }, component: () => import('../views/Notifications.vue')},
+        { path: 'AIAnalysis', name: 'AIAnalysis', meta:{ title: '星界 - AI 智能分析', titleKey: 'routes.aiAnalysis', lockPageScroll: true}, component: () => import('../views/AIAnalysis.vue')},
+        { path: 'charts', name: 'charts', meta:{ title: '星界 - 数据看板', titleKey: 'routes.charts', role: 'USER'}, component: () => import('../views/UserDashboard.vue')},
+        { path: 'site-analytics', name: 'siteAnalytics', meta:{ title: '星界 - 数据看板', titleKey: 'routes.siteAnalytics', requireAdmin: true}, component: () => import('../views/AdminSiteAnalytics.vue')},
+        { path: 'bill', name: 'bill', meta:{ title: '星界 - 收支账单', titleKey: 'routes.bill' }, component: () => import('../views/Bill.vue')},
     ]},
-    { path: '/login',name: 'login', meta:{ title: '星界 - 登录'}, component: () => import('../views/Login.vue')},
-    { path: '/register',name: 'register', meta:{ title: '星界 - 注册'}, component: () => import('../views/Register.vue')},
-    { path: '/404',name: 'NotFound', meta:{title: '页面迷路了...'}, component: () => import('../views/404.vue')},
+    { path: '/login',name: 'login', meta:{ title: '星界 - 登录', titleKey: 'routes.login' }, component: () => import('../views/Login.vue')},
+    { path: '/register',name: 'register', meta:{ title: '星界 - 注册', titleKey: 'routes.register' }, component: () => import('../views/Register.vue')},
+    { path: '/404',name: 'NotFound', meta:{title: '页面迷路了...', titleKey: 'routes.notFound' }, component: () => import('../views/404.vue')},
     { path: '/:pathMatch(.*)', redirect: '/404' }
   ]
 })
@@ -87,7 +90,14 @@ const routeSkeletonController = createSkeletonBufferController({
 
 router.beforeEach((to, from, next) => {
   startRouteProgress()
-  document.title = to.meta.title || '星界'
+  const locale = getLocalePrefs().locale
+  const appName = i18n.global?.te?.('routes.appName') ? i18n.global.t('routes.appName') : '星界'
+  if (to.meta?.titleKey && i18n.global?.te?.(to.meta.titleKey)) {
+    const label = i18n.global.t(to.meta.titleKey)
+    document.title = to.name === 'NotFound' ? label : `${appName} - ${label}`
+  } else {
+    document.title = buildDocumentTitle([], to.meta.title || appName, locale)
+  }
 
   // 读取并校验 JWT 有效期（过期或无效会被就地清理并返回空对象）
   const user = getStoredLoginUser()

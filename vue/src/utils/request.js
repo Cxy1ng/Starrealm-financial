@@ -3,6 +3,7 @@ import router from "@/router/index.js";
 import {ElMessage} from "element-plus";
 import { getStoredLoginUser, clearLoginSession } from "@/utils/auth.js";
 import { API_BASE_URL } from "@/utils/apiBase.js";
+import { getLocalePrefs } from "@/utils/localePrefs.js";
 
 export const request = axios.create({
     baseURL: API_BASE_URL,
@@ -20,6 +21,7 @@ request.interceptors.request.use(config => {
     if (user && user.token) {
         config.headers['token'] = user.token;
     }
+    config.headers['Accept-Language'] = getLocalePrefs().locale || 'zh-CN';
     return config
 }, error => {
     console.error('request error: ' + error)

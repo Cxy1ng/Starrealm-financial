@@ -162,28 +162,20 @@ export function clearBreadcrumbContext(key) {
  * @param {string} [options.previewReturnPath] 博客预览模式的返回编辑页路径
  * @returns {Array<{ label: string, to?: string | { path: string, query?: Record<string, any> } }>}
  */
-export function buildBreadcrumbs({
-  name = '',
-  path = '',
-  params = {},
-  query = {},
-  metaTitle = '',
-  isAdmin = false,
-  dynamicTitle = '',
-  previewReturnPath = ''
-} = {}) {
-  const root = { label: '星界', to: '/main/home' }
-  const cleanDynamic = String(dynamicTitle || '').trim()
-  const fromBlackRoom = query?.from === 'blackroom'
+import { getLocalePrefs, normalizeLocaleCode } from './localePrefs.js'
 
-  const staticRoutes = {
+const BREADCRUMB_TEXTS = {
+  'zh-CN': {
+    brand: '星界',
     home: '工作台总览',
-    bill: isAdmin ? '账单审核' : '收支账单',
+    billUser: '收支账单',
+    billAdmin: '账单审核',
     charts: '数据看板',
-    siteAnalytics: '数据看板',
     AIAnalysis: 'AI 智能分析',
-    plan: isAdmin ? '存钱计划审核' : '存钱计划',
-    blog: isAdmin ? '理财博客审核' : '理财博客',
+    planUser: '存钱计划',
+    planAdmin: '存钱计划审核',
+    blogUser: '理财博客',
+    blogAdmin: '理财博客审核',
     blackRoom: '小黑屋',
     exileLogs: '陶片放逐',
     notifications: '消息通知',
@@ -193,7 +185,135 @@ export function buildBreadcrumbs({
     notice: '系统公告',
     detail: '账户资产总览',
     category: '收支分类字典',
-    stats: '个人中心'
+    stats: '个人中心',
+    sessions: '登录设备与会话',
+    planDetail: '存钱计划明细',
+    editor: '编辑器',
+    preview: '展示预览',
+    blogDetail: '博客详情',
+    currentPage: '当前页面'
+  },
+  'en-US': {
+    brand: 'Star Realm',
+    home: 'Dashboard',
+    billUser: 'Bills',
+    billAdmin: 'Bill Audit',
+    charts: 'Analytics',
+    AIAnalysis: 'AI Analysis',
+    planUser: 'Savings Plans',
+    planAdmin: 'Plan Audit',
+    blogUser: 'Finance Blog',
+    blogAdmin: 'Blog Audit',
+    blackRoom: 'Quarantine',
+    exileLogs: 'Audit Logs',
+    notifications: 'Notifications',
+    user: 'User Management',
+    admin: 'Admin Management',
+    siteConfig: 'Site Config',
+    notice: 'Notices',
+    detail: 'Account Summary',
+    category: 'Categories',
+    stats: 'Personal Center',
+    sessions: 'Devices & Sessions',
+    planDetail: 'Plan Details',
+    editor: 'Editor',
+    preview: 'Preview',
+    blogDetail: 'Article',
+    currentPage: 'Current Page'
+  },
+  'ja-JP': {
+    brand: '星界',
+    home: 'ホーム概要',
+    billUser: '収支明細',
+    billAdmin: '明細審査',
+    charts: 'データ分析',
+    AIAnalysis: 'AI分析',
+    planUser: '貯蓄プラン',
+    planAdmin: 'プラン審査',
+    blogUser: '資産ブログ',
+    blogAdmin: 'ブログ審査',
+    blackRoom: '非公開審査',
+    exileLogs: '監査ログ',
+    notifications: 'お知らせ',
+    user: 'ユーザー管理',
+    admin: '管理者管理',
+    siteConfig: 'サイト設定',
+    notice: 'システム通知',
+    detail: '資産概要',
+    category: 'カテゴリ辞書',
+    stats: 'パーソナル設定',
+    sessions: 'ログイン端末',
+    planDetail: 'プラン詳細',
+    editor: 'エディタ',
+    preview: 'プレビュー',
+    blogDetail: '記事詳細',
+    currentPage: '現在のページ'
+  },
+  'de-DE': {
+    brand: 'Star Realm',
+    home: 'Übersicht',
+    billUser: 'Buchungen',
+    billAdmin: 'Buchungsprüfung',
+    charts: 'Analyse',
+    AIAnalysis: 'KI-Analyse',
+    planUser: 'Sparziele',
+    planAdmin: 'Sparzielprüfung',
+    blogUser: 'Finanzblog',
+    blogAdmin: 'Blogprüfung',
+    blackRoom: 'Prüfbox',
+    exileLogs: 'Audit-Protokoll',
+    notifications: 'Mitteilungen',
+    user: 'Benutzer',
+    admin: 'Admins',
+    siteConfig: 'Konfiguration',
+    notice: 'Meldungen',
+    detail: 'Kontostand',
+    category: 'Kategorien',
+    stats: 'Mein Konto',
+    sessions: 'Geräte & Sitzungen',
+    planDetail: 'Sparziel-Details',
+    editor: 'Editor',
+    preview: 'Vorschau',
+    blogDetail: 'Beitrag',
+    currentPage: 'Aktuelle Seite'
+  }
+}
+
+export function buildBreadcrumbs({
+  name = '',
+  path = '',
+  params = {},
+  query = {},
+  metaTitle = '',
+  isAdmin = false,
+  dynamicTitle = '',
+  previewReturnPath = '',
+  locale
+} = {}) {
+  const lang = normalizeLocaleCode(locale || getLocalePrefs().locale)
+  const dict = BREADCRUMB_TEXTS[lang] || BREADCRUMB_TEXTS['zh-CN']
+  const root = { label: dict.brand, to: '/main/home' }
+  const cleanDynamic = String(dynamicTitle || '').trim()
+  const fromBlackRoom = query?.from === 'blackroom'
+
+  const staticRoutes = {
+    home: dict.home,
+    bill: isAdmin ? dict.billAdmin : dict.billUser,
+    charts: dict.charts,
+    siteAnalytics: dict.charts,
+    AIAnalysis: dict.AIAnalysis,
+    plan: isAdmin ? dict.planAdmin : dict.planUser,
+    blog: isAdmin ? dict.blogAdmin : dict.blogUser,
+    blackRoom: dict.blackRoom,
+    exileLogs: dict.exileLogs,
+    notifications: dict.notifications,
+    user: dict.user,
+    admin: dict.admin,
+    siteConfig: dict.siteConfig,
+    notice: dict.notice,
+    detail: dict.detail,
+    category: dict.category,
+    stats: dict.stats
   }
 
   if (staticRoutes[name]) {
@@ -203,31 +323,31 @@ export function buildBreadcrumbs({
   if (name === 'sessions') {
     return [
       root,
-      { label: '个人中心', to: '/main/stats' },
-      { label: '登录设备与会话' }
+      { label: dict.stats, to: '/main/stats' },
+      { label: dict.sessions }
     ]
   }
 
   if (name === 'planDetail') {
     return [
       root,
-      { label: isAdmin ? '存钱计划审核' : '存钱计划', to: '/main/plan' },
-      { label: cleanDynamic || '存钱计划明细' }
+      { label: isAdmin ? dict.planAdmin : dict.planUser, to: '/main/plan' },
+      { label: cleanDynamic || dict.planDetail }
     ]
   }
 
   if (name === 'blogNew') {
     return [
       root,
-      { label: '理财博客', to: '/main/blog' },
-      { label: '编辑器' }
+      { label: dict.blogUser, to: '/main/blog' },
+      { label: dict.editor }
     ]
   }
 
   if (name === 'blogEdit') {
     const parent = fromBlackRoom
-      ? { label: '小黑屋', to: '/main/black-room' }
-      : { label: '理财博客', to: '/main/blog' }
+      ? { label: dict.blackRoom, to: '/main/black-room' }
+      : { label: dict.blogUser, to: '/main/blog' }
     const items = [root, parent]
     const id = params?.id
     if (id && cleanDynamic) {
@@ -238,39 +358,39 @@ export function buildBreadcrumbs({
           : `/main/blog/${id}`
       })
     }
-    items.push({ label: '编辑器' })
+    items.push({ label: dict.editor })
     return items
   }
 
   if (name === 'blogPreview') {
     const parent = fromBlackRoom
-      ? { label: '小黑屋', to: '/main/black-room' }
-      : { label: '理财博客', to: '/main/blog' }
+      ? { label: dict.blackRoom, to: '/main/black-room' }
+      : { label: dict.blogUser, to: '/main/blog' }
     const editorReturn = String(previewReturnPath || '').startsWith('/main/blog/')
       ? String(previewReturnPath)
       : '/main/blog/new'
     return [
       root,
       parent,
-      { label: '编辑器', to: editorReturn },
-      { label: cleanDynamic ? `${cleanDynamic} · 展示预览` : '展示预览' }
+      { label: dict.editor, to: editorReturn },
+      { label: cleanDynamic ? `${cleanDynamic} · ${dict.preview}` : dict.preview }
     ]
   }
 
   if (name === 'blogDetail') {
     const parent = fromBlackRoom
-      ? { label: '小黑屋', to: '/main/black-room' }
-      : { label: isAdmin ? '理财博客审核' : '理财博客', to: '/main/blog' }
+      ? { label: dict.blackRoom, to: '/main/black-room' }
+      : { label: isAdmin ? dict.blogAdmin : dict.blogUser, to: '/main/blog' }
     return [
       root,
       parent,
-      { label: cleanDynamic || '博客详情' }
+      { label: cleanDynamic || dict.blogDetail }
     ]
   }
 
-  const fallbackLabel = String(metaTitle || '').replace(/^星界\s*-\s*/, '').trim() || '当前页面'
+  const fallbackLabel = String(metaTitle || '').replace(/^(星界|Star Realm)\s*-\s*/, '').trim() || dict.currentPage
   if (path === '/main/home') {
-    return [root, { label: '工作台总览' }]
+    return [root, { label: dict.home }]
   }
   return [root, { label: fallbackLabel }]
 }
@@ -279,21 +399,26 @@ export function buildBreadcrumbs({
  * 依据当前面包屑末端节点生成同步的浏览器文档标题
  * @param {Array<{ label: string }>} breadcrumbs
  * @param {string} [fallbackMetaTitle]
+ * @param {string} [locale]
  * @returns {string}
  */
-export function buildDocumentTitle(breadcrumbs, fallbackMetaTitle = '星界') {
+export function buildDocumentTitle(breadcrumbs, fallbackMetaTitle, locale) {
+  const lang = normalizeLocaleCode(locale || getLocalePrefs().locale)
+  const dict = BREADCRUMB_TEXTS[lang] || BREADCRUMB_TEXTS['zh-CN']
+  const brand = dict.brand
+  const defaultTitle = fallbackMetaTitle || brand
   if (!Array.isArray(breadcrumbs) || breadcrumbs.length === 0) {
-    return fallbackMetaTitle || '星界'
+    return defaultTitle
   }
   const tail = breadcrumbs[breadcrumbs.length - 1]
   if (!tail?.label) {
-    return fallbackMetaTitle || '星界'
+    return defaultTitle
   }
-  if (tail.label === '编辑器' && breadcrumbs.length >= 2) {
+  if (tail.label === dict.editor && breadcrumbs.length >= 2) {
     const prev = breadcrumbs[breadcrumbs.length - 2]?.label
-    if (prev && prev !== '理财博客' && prev !== '小黑屋') {
-      return `星界 - ${prev} · 编辑器`
+    if (prev && prev !== dict.blogUser && prev !== dict.blackRoom) {
+      return `${brand} - ${prev} · ${dict.editor}`
     }
   }
-  return `星界 - ${tail.label}`
+  return `${brand} - ${tail.label}`
 }

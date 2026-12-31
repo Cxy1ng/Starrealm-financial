@@ -29,6 +29,7 @@ export default defineConfig({
     include: [
       'vue',
       'vue-router',
+      'vue-i18n',
       'axios',
       'dayjs',
       'echarts/core',

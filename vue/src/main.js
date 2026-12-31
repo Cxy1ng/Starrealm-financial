@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import '@/utils/theme.js'
 import router from './router'
+import { i18n, initI18n } from '@/i18n/index.js'
 import { ElLoading, ElMessage } from 'element-plus'
 import '@/assets/global.css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
@@ -23,10 +24,10 @@ if (typeof window !== 'undefined') {
       document.execCommand('copy')
       document.body.removeChild(input)
     }
-    ElMessage.success('密码已成功复制到剪贴板！')
+    ElMessage.success(i18n.global.t('main.copyTempPasswordSuccess'))
     if (btn) {
       const orig = btn.innerHTML
-      btn.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;">已复制 ✓</span>'
+      btn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;">${i18n.global.t('main.copiedCheck')}</span>`
       btn.style.backgroundColor = '#10b981'
       setTimeout(() => {
         btn.innerHTML = orig
@@ -42,5 +43,9 @@ const app = createApp(App)
 
 app.use(MotionPlugin)
 app.use(ElLoading)
+app.use(i18n)
 app.use(router)
-app.mount('#app')
+
+initI18n().finally(() => {
+  app.mount('#app')
+})
