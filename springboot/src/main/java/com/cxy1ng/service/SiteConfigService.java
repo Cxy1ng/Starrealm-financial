@@ -60,7 +60,8 @@ public class SiteConfigService {
             String k = item.getConfigKey();
             if (k != null && (k.startsWith("user_ban_") || k.startsWith("account_ban_") || k.startsWith("ai_ban_")
                     || k.startsWith("user_violations_") || k.startsWith("ai_chat_state_")
-                    || k.startsWith("ai_user_prefs_") || "ai_model_display_mappings".equals(k))) {
+                    || k.startsWith("ai_user_prefs_") || k.startsWith("user_locale_prefs_")
+                    || "ai_model_display_mappings".equals(k))) {
                 continue;
             }
             boolean hasVal = StrUtil.isNotBlank(item.getConfigValue());

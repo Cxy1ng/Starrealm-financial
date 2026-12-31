@@ -101,6 +101,7 @@ public class JwtInterceptor implements HandlerInterceptor {
             boolean isAllowed = uri.endsWith("/updatePwd")
                     || uri.endsWith("/password")
                     || uri.endsWith("/logout")
+                    || uri.endsWith("/account/locale-prefs")
                     || (account.getId() != null && (uri.contains("/users/" + account.getId()) || uri.contains("/user/selectById/" + account.getId())))
                     || (account.getId() != null && (uri.contains("/admins/" + account.getId()) || uri.contains("/admin/selectById/" + account.getId())));
             if (!isAllowed) {
